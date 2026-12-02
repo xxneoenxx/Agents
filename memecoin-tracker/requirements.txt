@@ -1,2 +1,3 @@
-# Nur für Push-Benachrichtigungen der iPhone-App nötig (scan/watch/check laufen ohne Zusatzpakete)
-cryptography>=41
+# Optional – scan/watch/check laufen ohne Zusatzpakete.
+cryptography>=41   # Push-Benachrichtigungen der iPhone-App
+qrcode>=7          # QR-Code im Terminal zum Öffnen der App auf dem iPhone

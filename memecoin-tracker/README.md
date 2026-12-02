@@ -93,37 +93,47 @@ App aus dem App Store. Ein Mac, Xcode oder ein Apple-Developer-Account sind nich
 Raspberry Pi oder kleiner Cloud-Server). Er scannt, liefert die App aus und schickt die Pushes.
 Das iPhone verbindet sich über eine **HTTPS-Adresse**. Ohne HTTPS erlaubt iOS keine Push-Mitteilungen.
 
-### 1. Server starten
+### Schnellstart auf dem Laptop (2 Schritte)
+
+Vorher den Code auf den Laptop holen: auf GitHub im Repository den richtigen Branch wählen, dann
+**Code → Download ZIP** und entpacken (oder `git clone`).
+
+1. **[Tailscale](https://tailscale.com/download) installieren und anmelden.** Das ist kostenlos und liefert
+   die HTTPS-Adresse. Auf dem iPhone brauchst du **kein** Tailscale.
+2. Im Ordner `memecoin-tracker` doppelklicken:
+   - **Mac:** `Meme-Radar-starten.command`. Blockiert macOS die Datei, öffne das Terminal, tippe `bash `
+     (mit Leerzeichen), zieh die Datei ins Fenster und drück Enter.
+   - **Windows:** `Meme-Radar-starten.bat`
+   - Linux: `bash Meme-Radar-starten.command`
+
+Beim ersten Start richtet das Skript alles ein (eigene Python-Umgebung, Push- und QR-Pakete). Danach
+schaltet es Tailscale Funnel ein und zeigt im Fenster **den iPhone-Link als QR-Code** an. Beim allerersten
+Mal zeigt Tailscale evtl. einen Link, um Funnel freizuschalten: einmal öffnen und bestätigen.
+Das Fenster muss offen bleiben, solange der Radar laufen soll.
+
+<details><summary>Manuell statt per Doppelklick</summary>
 
 ```bash
-pip install cryptography          # einmalig, für die Push-Verschlüsselung
-python3 -m memetracker server
+pip install -r requirements.txt   # cryptography (Push) + qrcode (QR-Code)
+python3 -m memetracker server --tailscale
 ```
 
-Im Terminal erscheint dein **Zugangsschlüssel** (z. B. `FQWE-G2EZ-HXDU`). Nur wer ihn kennt, sieht die
-Daten und kann sich für Push anmelden. Am PC kannst du die App sofort unter
-`http://localhost:8080/?key=DEIN-SCHLÜSSEL` ausprobieren.
+Ohne `--tailscale` startet nur der Server. Die HTTPS-Adresse richtest du dann selbst ein, z. B. mit
+`tailscale funnel --bg 8080`, und trägst sie in `config.json` unter `server.public_url` ein.
+Am Laptop kannst du die App jederzeit unter `http://localhost:8080/?key=DEIN-SCHLÜSSEL` ansehen.
+</details>
 
-### 2. HTTPS-Adresse einrichten (empfohlen: Tailscale Funnel, kostenlos)
-
-1. [Tailscale](https://tailscale.com/download) auf dem Rechner mit dem Server installieren und anmelden.
-2. In einem zweiten Terminal ausführen:
-   ```bash
-   tailscale funnel --bg 8080
-   ```
-   Beim ersten Mal zeigt Tailscale einen Link, über den du HTTPS bzw. Funnel einmalig freischaltest.
-   Danach bekommst du eine feste Adresse wie `https://mein-pc.tail1234.ts.net`. Auf dem iPhone brauchst
-   du **kein** Tailscale, die Adresse ist ganz normal im Internet erreichbar.
-3. Optional die Adresse in `config.json` unter `server.public_url` eintragen. Dann zeigt der Server beim
-   Start den fertigen iPhone-Link an.
+Im Fenster erscheint auch dein **Zugangsschlüssel** (z. B. `FQWE-G2EZ-HXDU`). Nur wer ihn kennt, sieht
+die Daten und kann sich für Push anmelden.
 
 Alternative mit eigenem Cloud-Server und eigener Domain: `caddy reverse-proxy --from deine-domain.de --to localhost:8080`.
 Nimm keine Adresse, die sich bei jedem Start ändert (z. B. Cloudflare-„Quick Tunnels“). App und Push hängen
 an der Adresse.
 
-### 3. Auf dem iPhone installieren (iOS 16.4 oder neuer)
+### Auf dem iPhone installieren (iOS 16.4 oder neuer)
 
-1. In **Safari** `https://deine-adresse/?key=DEIN-SCHLÜSSEL` öffnen.
+1. Den **QR-Code mit der iPhone-Kamera scannen** und in **Safari** öffnen (oder den Link
+   `https://deine-adresse/?key=DEIN-SCHLÜSSEL` aufrufen).
 2. **Teilen** (Quadrat mit Pfeil) → **„Zum Home-Bildschirm“**. Achte darauf, dass „Als Web-App öffnen“
    eingeschaltet ist, dann auf **Hinzufügen** tippen.
 3. **Meme Radar vom Home-Bildschirm öffnen** und den Zugangsschlüssel eingeben. iOS trennt den Speicher

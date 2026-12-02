@@ -132,6 +132,7 @@ def cmd_bilanz(args, cfg) -> int:
 def cmd_server(args, cfg) -> int:
     from . import webpush
     from .server import AppContext, PushManager, create_server, load_secrets, scan_loop
+    from .tunnel import print_qr, setup_funnel
 
     c = make_colors()
     srv = cfg["server"]
@@ -152,12 +153,20 @@ def cmd_server(args, cfg) -> int:
         return 1
 
     key = secret["access_key"]
+    say = lambda msg, err: print(c(msg, "91" if err else "92"))  # noqa: E731
     public = (args.public_url or srv.get("public_url") or "").rstrip("/")
+    if args.tailscale and not public:
+        public = setup_funnel(port, say) or ""
     print(c("Meme Radar – Server läuft", "1;92"))
     print(f"  Zugangsschlüssel:  {c(key, '1;36')}")
     print(f"  Lokal öffnen:      http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/?key={key}")
     if public:
-        print(f"  iPhone-Link:       {c(f'{public}/?key={key}', '1;36')}")
+        link = f"{public}/?key={key}"
+        print(f"  iPhone-Link:       {c(link, '1;36')}")
+        print(c("\n  Mit der iPhone-Kamera scannen, in Safari öffnen, dann Teilen → „Zum Home-Bildschirm“:", "1"))
+        if not print_qr(link):
+            print(c("  (QR-Code: `pip install qrcode` – oder den Link oben aufs iPhone schicken)", "90"))
+        print()
     else:
         print(c("  Für das iPhone brauchst du eine HTTPS-Adresse (README: „iPhone-App“, z. B. Tailscale Funnel).", "93"))
     if push.available:
@@ -172,8 +181,7 @@ def cmd_server(args, cfg) -> int:
         print_stats(result.stats, c)
         print_table(result.evaluations, c, show_all=False, limit=args.limit)
 
-    loop = threading.Thread(target=scan_loop, daemon=True, args=(
-        ctx, telegram, on_result, lambda msg, err: print(c(msg, "91" if err else "92"))))
+    loop = threading.Thread(target=scan_loop, daemon=True, args=(ctx, telegram, on_result, say))
     loop.start()
     try:
         httpd.serve_forever()
@@ -230,6 +238,8 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--host", help="Standard: 127.0.0.1 (0.0.0.0 = im WLAN erreichbar)")
     sv.add_argument("--port", type=int, help="Standard: 8080")
     sv.add_argument("--public-url", help="HTTPS-Adresse, unter der die App erreichbar ist (für den Link)")
+    sv.add_argument("--tailscale", action="store_true",
+                    help="HTTPS-Adresse automatisch per Tailscale Funnel einrichten und QR-Code anzeigen")
     sv.add_argument("--intervall", type=int, help="Sekunden zwischen Scans (min. 30)")
     sv.add_argument("--limit", type=int, default=10)
     sv.add_argument("--ohne-telegram", action="store_true")
