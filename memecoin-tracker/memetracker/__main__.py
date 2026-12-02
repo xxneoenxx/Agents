@@ -6,6 +6,7 @@
   python -m memetracker bilanz               wie haben sich frühere Signale entwickelt?
   python -m memetracker telegram-test        Test-Nachricht an Telegram schicken
   python -m memetracker server               iPhone-App + Push-Benachrichtigungen (siehe README)
+  python -m memetracker link                 iPhone-Link + QR-Code anzeigen
 """
 from __future__ import annotations
 
@@ -132,7 +133,7 @@ def cmd_bilanz(args, cfg) -> int:
 def cmd_server(args, cfg) -> int:
     from . import webpush
     from .server import AppContext, PushManager, create_server, load_secrets, scan_loop
-    from .tunnel import print_qr, setup_funnel
+    from .tunnel import print_qr, setup_funnel, tailscale_url
 
     c = make_colors()
     srv = cfg["server"]
@@ -157,6 +158,8 @@ def cmd_server(args, cfg) -> int:
     public = (args.public_url or srv.get("public_url") or "").rstrip("/")
     if args.tailscale and not public:
         public = setup_funnel(port, say) or ""
+    if not public:
+        public = tailscale_url() or ""  # Funnel läuft evtl. schon dauerhaft (z. B. als Dienst eingerichtet)
     print(c("Meme Radar – Server läuft", "1;92"))
     print(f"  Zugangsschlüssel:  {c(key, '1;36')}")
     print(f"  Lokal öffnen:      http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/?key={key}")
@@ -190,6 +193,28 @@ def cmd_server(args, cfg) -> int:
     finally:
         ctx.stop.set()
         httpd.server_close()
+    return 0
+
+
+def cmd_link(args, cfg) -> int:
+    """Zeigt Zugangsschlüssel, iPhone-Link und QR-Code – praktisch, wenn der Server im Hintergrund läuft."""
+    from .server import load_secrets
+    from .tunnel import print_qr, tailscale_url
+
+    c = make_colors()
+    key = load_secrets(cfg["server_secrets"])["access_key"]
+    port = cfg["server"]["port"]
+    public = (cfg["server"].get("public_url") or "").rstrip("/") or tailscale_url()
+    print(f"Zugangsschlüssel:  {c(key, '1;36')}")
+    print(f"Am Laptop:         http://localhost:{port}/?key={key}")
+    if not public:
+        print(c("Keine HTTPS-Adresse gefunden. Läuft Tailscale (angemeldet) bzw. ist server.public_url gesetzt?", "93"))
+        return 1
+    link = f"{public}/?key={key}"
+    print(f"iPhone-Link:       {c(link, '1;36')}")
+    print(c("\nMit der iPhone-Kamera scannen, in Safari öffnen, dann Teilen → „Zum Home-Bildschirm“:", "1"))
+    if not print_qr(link):
+        print(c("(QR-Code: `pip install qrcode`)", "90"))
     return 0
 
 
@@ -233,6 +258,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--limit", type=int, default=50)
 
     sub.add_parser("telegram-test", help="Telegram-Verbindung testen")
+    sub.add_parser("link", help="iPhone-Link + QR-Code anzeigen (z. B. wenn der Server im Hintergrund läuft)")
 
     sv = sub.add_parser("server", help="iPhone-App + Push-Benachrichtigungen")
     sv.add_argument("--host", help="Standard: 127.0.0.1 (0.0.0.0 = im WLAN erreichbar)")
@@ -261,7 +287,7 @@ def main(argv: List[str] | None = None) -> int:
     if args.cmd is None:
         args = parser.parse_args(list(argv if argv is not None else sys.argv[1:]) + ["scan"])
     handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz,
-                "telegram-test": cmd_telegram_test, "server": cmd_server}
+                "telegram-test": cmd_telegram_test, "server": cmd_server, "link": cmd_link}
     return handlers[args.cmd](args, cfg)
 
 

@@ -39,6 +39,20 @@ def parse_status(raw: str) -> dict:
     }
 
 
+def tailscale_url(exe: Optional[str] = None, run=subprocess.run) -> Optional[str]:
+    """Öffentliche Adresse dieses Rechners laut Tailscale (ohne etwas einzuschalten), sonst None."""
+    exe = exe or find_tailscale()
+    if not exe:
+        return None
+    try:
+        info = parse_status(run([exe, "status", "--json"], capture_output=True, text=True, timeout=20).stdout or "{}")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if info["state"] != "Running" or not info["dns_name"]:
+        return None
+    return f"https://{info['dns_name']}"
+
+
 def setup_funnel(port: int, say: Callable[[str, bool], None], exe: Optional[str] = None,
                  run=subprocess.run) -> Optional[str]:
     """Startet Tailscale Funnel für ``port`` und gibt die öffentliche HTTPS-Adresse zurück (oder None)."""

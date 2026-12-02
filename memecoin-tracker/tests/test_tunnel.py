@@ -7,7 +7,7 @@ import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
 
-from memetracker.tunnel import parse_status, print_qr, setup_funnel
+from memetracker.tunnel import parse_status, print_qr, setup_funnel, tailscale_url
 
 RUNNING = json.dumps({"BackendState": "Running", "Self": {"DNSName": "mein-laptop.tail1234.ts.net."}})
 NEEDS_LOGIN = json.dumps({"BackendState": "NeedsLogin", "AuthURL": "https://login.tailscale.com/a/abc", "Self": {}})
@@ -61,6 +61,13 @@ class TunnelTest(unittest.TestCase):
         finally:
             tunnel.CANDIDATES = original
         self.assertIn("tailscale.com/download", self.messages[-1][0])
+
+    def test_tailscale_url_only_reads_status(self):
+        run, calls = fake_run(RUNNING)
+        self.assertEqual(tailscale_url(exe="tailscale", run=run), "https://mein-laptop.tail1234.ts.net")
+        self.assertEqual(len(calls), 1)  # nur `status`, kein Funnel
+        run, _ = fake_run(NEEDS_LOGIN)
+        self.assertIsNone(tailscale_url(exe="tailscale", run=run))
 
     def test_qr_code(self):
         buf = io.StringIO()

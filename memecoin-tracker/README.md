@@ -38,6 +38,7 @@ python3 -m memetracker scan
 | `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale seitdem entwickelt haben, mit Trefferquote. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |
 | `python3 -m memetracker server` | Startet die **iPhone-App** samt Push-Benachrichtigungen. Scannt dabei dauerhaft wie `watch` (siehe unten). |
+| `python3 -m memetracker link` | Zeigt den iPhone-Link, den Zugangsschlüssel und den QR-Code an, auch wenn der Server unsichtbar im Hintergrund läuft. |
 
 ## So nutzt du es mit Fomo
 
@@ -144,10 +145,46 @@ an der Adresse.
 > Hast du „Nicht erlauben“ getippt, fragt iOS kein zweites Mal. Freigeben kannst du es dann unter
 > iPhone-Einstellungen → Mitteilungen → Meme Radar.
 
+### Dauerbetrieb
+
+Der Radar läuft nur, solange der Rechner **an und online** ist. Ist er aus oder im Energiesparmodus, gibt
+es keine Scans und keine Pushes. Die App zeigt dann die letzten Daten und „Server nicht erreichbar“.
+
+**Variante A: auf dem Laptop, automatisch bei jedem Start (Windows)**
+1. Einmal `Meme-Radar-starten.bat` ausgeführt haben, damit Python und Tailscale eingerichtet sind.
+   Danach das Fenster schließen.
+2. Doppelklick auf **`Autostart-einrichten.bat`**. Ab jetzt startet der Radar bei jeder Anmeldung
+   unsichtbar im Hintergrund. Auf Wunsch stellt das Skript den Laptop so ein, dass er am Netzteil nicht
+   mehr in den Energiesparmodus geht, auch bei zugeklapptem Deckel. Der Akku-Betrieb bleibt unverändert.
+   Den laufenden Laptop nicht in die Tasche stecken.
+3. Den iPhone-Link zeigt jederzeit `python -m memetracker link` an (oder das Ende von
+   `Autostart-einrichten.bat`). Was der Server tut, steht in `meme-radar.log`.
+4. Abschalten: **`Autostart-entfernen.bat`**.
+
+Tailscale Funnel bleibt nach einem Neustart aktiv, weil es mit `--bg` eingerichtet wurde.
+
+**Variante B: rund um die Uhr, auch wenn der Laptop aus ist**
+
+Dafür braucht es ein Gerät, das immer läuft:
+- einen **Raspberry Pi** zu Hause (einmalig ca. 50–80 €, braucht nur wenige Watt), oder
+- einen kleinen **Cloud-Server** (VPS, ab ca. 4 € im Monat, z. B. mit Ubuntu).
+
+Dort den Code ablegen und im Ordner `memecoin-tracker` einmal ausführen:
+
+```bash
+bash linux-server-einrichten.sh
+```
+
+Das Skript installiert alles und richtet den Radar als **Dienst** ein, der nach jedem Neustart und nach
+Abstürzen automatisch wieder startet. Dazu schaltet es Tailscale Funnel ein (beim ersten Mal den
+Anmelde-Link öffnen) und zeigt am Ende den iPhone-Link mit QR-Code an. Den Status siehst du mit
+`systemctl status meme-radar`, das Live-Log mit `journalctl -u meme-radar -f`.
+
+> Ziehst du vom Laptop auf einen Server um, bekommt die App eine neue Adresse. Dann auf dem iPhone die
+> App einmal neu zum Home-Bildschirm hinzufügen und Push wieder aktivieren.
+
 ### Gut zu wissen
 
-- **Der Rechner muss laufen**, sonst gibt es keine Scans und keine Pushes. Am PC den Ruhezustand
-  abschalten. Ideal ist ein Raspberry Pi oder ein kleiner Cloud-Server (ab ca. 4 €/Monat).
 - **Telegram** kann parallel laufen. Sind die Telegram-Variablen gesetzt, schickt der Server beides.
 - **Schlüssel neu erzeugen:** Server stoppen und `.memetracker_server.json` löschen. Danach gibt es einen
   neuen Zugangsschlüssel und neue Push-Schlüssel, und die Geräte müssen Push einmal neu aktivieren.
@@ -199,6 +236,7 @@ behält den Standardwert. Häufige Anpassungen:
 | `signale.json` | Letzter Scan für die App, damit nach einem Neustart sofort Daten da sind |
 | `.memetracker_server.json` | **Geheim:** Zugangsschlüssel und Push-Schlüssel des Servers. Nicht weitergeben. |
 | `push_subscriptions.json` | Für Push angemeldete Geräte |
+| `meme-radar.log` | Ausgabe des Servers, wenn er per Autostart unsichtbar läuft (Windows) |
 
 ## Grenzen (ehrlich)
 

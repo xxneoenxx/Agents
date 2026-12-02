@@ -4,6 +4,7 @@ config.json
 signale.html
 signale.json
 signal_log.csv
+meme-radar.log
 .memetracker_state.json
 *.json.tmp
 # Server-Geheimnisse (Zugangsschlüssel, Push-Schlüssel) und angemeldete Geräte
