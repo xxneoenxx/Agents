@@ -1,0 +1,103 @@
+"""Kleiner HTTP-Client nur mit der Standardbibliothek: Rate-Limits, Retries, Cache."""
+from __future__ import annotations
+
+import json
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any, Dict, Optional, Tuple
+
+USER_AGENT = "memecoin-tracker/1.0 (+python-urllib)"
+
+# Anfragen pro Minute je Host (vorsichtig unter den öffentlichen Limits)
+HOST_LIMITS = {
+    "api.dexscreener.com": 240,
+    "api.geckoterminal.com": 25,
+    "api.rugcheck.xyz": 60,
+    "api.gopluslabs.io": 30,
+    "api.honeypot.is": 60,
+    "api.telegram.org": 30,
+}
+
+
+class HttpError(Exception):
+    pass
+
+
+class _RateLimiter:
+    def __init__(self, per_minute: int) -> None:
+        self.interval = 60.0 / max(1, per_minute)
+        self.lock = threading.Lock()
+        self.next_slot = 0.0
+
+    def wait(self) -> None:
+        with self.lock:
+            now = time.monotonic()
+            slot = max(now, self.next_slot)
+            self.next_slot = slot + self.interval
+        delay = slot - now
+        if delay > 0:
+            time.sleep(delay)
+
+
+class HttpClient:
+    def __init__(self, timeout: float = 20.0, retries: int = 2) -> None:
+        self.timeout = timeout
+        self.retries = retries
+        self._limiters: Dict[str, _RateLimiter] = {}
+        self._cache: Dict[str, Tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+
+    def _limiter(self, host: str) -> _RateLimiter:
+        with self._lock:
+            if host not in self._limiters:
+                self._limiters[host] = _RateLimiter(HOST_LIMITS.get(host, 60))
+            return self._limiters[host]
+
+    def get_json(self, url: str, params: Optional[Dict[str, Any]] = None, ttl: float = 0) -> Any:
+        if params:
+            url = f"{url}?{urllib.parse.urlencode(params)}"
+        if ttl > 0:
+            with self._lock:
+                hit = self._cache.get(url)
+            if hit and hit[0] > time.time():
+                return hit[1]
+        data = self._request("GET", url)
+        if ttl > 0:
+            with self._lock:
+                self._cache[url] = (time.time() + ttl, data)
+        return data
+
+    def post_json(self, url: str, payload: Dict[str, Any]) -> Any:
+        return self._request("POST", url, payload)
+
+    def _request(self, method: str, url: str, payload: Optional[Dict[str, Any]] = None) -> Any:
+        host = urllib.parse.urlparse(url).hostname or ""
+        body = json.dumps(payload).encode("utf-8") if payload is not None else None
+        headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+
+        last_error: Optional[Exception] = None
+        for attempt in range(self.retries + 1):
+            self._limiter(host).wait()
+            req = urllib.request.Request(url, data=body, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    raw = resp.read()
+                return json.loads(raw.decode("utf-8")) if raw else None
+            except urllib.error.HTTPError as exc:
+                last_error = exc
+                # 429 / 5xx: kurz warten und erneut versuchen, sonst aufgeben
+                if exc.code == 429 or exc.code >= 500:
+                    retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                    wait = float(retry_after) if retry_after and retry_after.isdigit() else 2.0 * (attempt + 1)
+                    time.sleep(min(wait, 20))
+                    continue
+                break
+            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
+                last_error = exc
+                time.sleep(1.0 * (attempt + 1))
+        raise HttpError(f"{method} {url} fehlgeschlagen: {last_error}")

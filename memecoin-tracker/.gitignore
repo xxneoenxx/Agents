@@ -1,0 +1,11 @@
+# Persönliche Einstellungen (kann den Telegram-Token enthalten)
+config.json
+# Vom Tracker erzeugt
+signale.html
+signal_log.csv
+.memetracker_state.json
+*.json.tmp
+# Python
+__pycache__/
+*.pyc
+.venv/

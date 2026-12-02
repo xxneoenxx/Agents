@@ -1,0 +1,117 @@
+"""Einstellungen des Trackers.
+
+Alle Werte lassen sich in einer ``config.json`` überschreiben (siehe
+``config.example.json``). Nicht gesetzte Werte nehmen die Defaults von hier.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+from typing import Any, Dict
+
+# Chains, die die Fomo-App unterstützt (Stand Ende 2026: Solana, Base, BNB, Monad).
+# - dexscreener / gecko: Chain-IDs der jeweiligen API
+# - kind: "solana" -> RugCheck (+GoPlus als Fallback), "evm" -> GoPlus + Honeypot.is
+CHAINS: Dict[str, Dict[str, Any]] = {
+    "solana": {"label": "Solana", "dexscreener": "solana", "gecko": "solana", "kind": "solana"},
+    "base": {"label": "Base", "dexscreener": "base", "gecko": "base", "kind": "evm",
+             "evm_id": 8453, "honeypot": True},
+    "bsc": {"label": "BNB Chain", "dexscreener": "bsc", "gecko": "bsc", "kind": "evm",
+            "evm_id": 56, "honeypot": True},
+    "monad": {"label": "Monad", "dexscreener": "monad", "gecko": "monad", "kind": "evm",
+              "evm_id": 143, "honeypot": False},
+    "ethereum": {"label": "Ethereum", "dexscreener": "ethereum", "gecko": "eth", "kind": "evm",
+                 "evm_id": 1, "honeypot": True},
+}
+
+DEFAULTS: Dict[str, Any] = {
+    # Welche Chains gescannt werden
+    "chains": ["solana", "base", "bsc", "monad"],
+
+    # --- Vorfilter (billig, vor den Sicherheits-Checks) ---
+    "filters": {
+        "min_liquidity_usd": 10_000,
+        "min_mcap_usd": 20_000,
+        "max_mcap_usd": 50_000_000,
+        "min_age_minutes": 15,
+        "max_age_hours": 168,          # 0 = keine Obergrenze
+        "min_volume_h1_usd": 5_000,
+        "min_txns_h1": 40,
+        # Tokens, die noch auf der pump.fun-Bonding-Curve sind (keine echte LP)
+        "include_bonding_curve": False,
+    },
+
+    # Wie viele der vielversprechendsten Kandidaten pro Scan tief geprüft werden
+    "max_safety_checks": 30,
+
+    # --- Schwellen für die Sicherheitsbewertung ---
+    "safety": {
+        "max_tax_pct": 10,            # darüber: Ausschluss
+        "warn_tax_pct": 5,
+        "min_lp_locked_pct": 90,      # darunter: Warnung
+        "danger_lp_locked_pct": 50,   # darunter: Gefahr
+        "max_single_holder_pct": 10,  # größter Einzel-Wallet (ohne LP/Locker)
+        "danger_single_holder_pct": 20,
+        "max_top10_pct": 30,
+        "danger_top10_pct": 45,
+        "danger_insider_pct": 20,     # Insider-/Bundle-Netzwerke halten mehr als x %
+        "min_holders": 150,
+        "young_minutes": 60,          # jünger: Warnung
+        "thin_liquidity_usd": 15_000,
+        "min_liq_mcap_ratio": 0.03,
+        "wash_volume_liq_ratio": 60,  # 24h-Volumen / Liquidität
+    },
+
+    # --- Signal-Schwellen ---
+    "signals": {
+        "strong": {"momentum": 72, "safety": 80},
+        "buy": {"momentum": 60, "safety": 65},
+        "watch": {"momentum": 45, "safety": 50},
+        "overheated_h1_pct": 300,     # +300 % in 1h -> "überhitzt", Signal eine Stufe runter
+        "dumping_m5_pct": -15,        # fällt gerade stark -> Signal eine Stufe runter
+    },
+
+    # --- Ausgabe / Alarme ---
+    "watch_interval_seconds": 90,
+    "html_report": "signale.html",
+    "state_file": ".memetracker_state.json",
+    "signal_log": "signal_log.csv",
+    "alert_min_signal": "BUY",        # STRONG_BUY oder BUY
+    "alert_cooldown_hours": 6,
+    "telegram": {
+        "bot_token": "",              # oder Umgebungsvariable TELEGRAM_BOT_TOKEN
+        "chat_id": "",                # oder Umgebungsvariable TELEGRAM_CHAT_ID
+    },
+}
+
+
+def _merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    out = copy.deepcopy(base)
+    for key, value in override.items():
+        if key.startswith("_"):
+            continue  # Kommentare in der config.json
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def load_config(path: str | None = None) -> Dict[str, Any]:
+    """Lädt Defaults + optionale config.json + Umgebungsvariablen."""
+    cfg = copy.deepcopy(DEFAULTS)
+    candidate = path or ("config.json" if os.path.exists("config.json") else None)
+    if candidate:
+        with open(candidate, "r", encoding="utf-8") as fh:
+            cfg = _merge(cfg, json.load(fh))
+
+    tg = cfg.setdefault("telegram", {})
+    tg["bot_token"] = os.environ.get("TELEGRAM_BOT_TOKEN", tg.get("bot_token", ""))
+    tg["chat_id"] = os.environ.get("TELEGRAM_CHAT_ID", tg.get("chat_id", ""))
+
+    unknown = [c for c in cfg["chains"] if c not in CHAINS]
+    if unknown:
+        raise ValueError(f"Unbekannte Chain(s) in der Konfiguration: {', '.join(unknown)}. "
+                         f"Möglich: {', '.join(CHAINS)}")
+    return cfg

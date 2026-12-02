@@ -1,0 +1,177 @@
+"""Scan-Pipeline: Entdecken -> Marktdaten -> Vorfilter -> Momentum -> Sicherheit -> Signal."""
+from __future__ import annotations
+
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from .config import CHAINS
+from .http import HttpClient
+from .models import Evaluation, Market, signal_rank
+from .safety import assess
+from .scoring import evaluate, momentum
+from .sources import DexScreener, GeckoTerminal, GoPlus, Honeypot, RugCheck, is_excluded, norm_address
+
+FILTER_LABELS = {
+    "excluded": "Stablecoin/Major/Aktien-Token",
+    "bonding_curve": "noch auf Bonding-Curve",
+    "liquidity": "zu wenig Liquidität",
+    "mcap": "Market Cap außerhalb des Bereichs",
+    "too_young": "zu jung",
+    "too_old": "zu alt",
+    "volume": "zu wenig Volumen (1h)",
+    "txns": "zu wenige Trades (1h)",
+}
+
+
+@dataclass
+class ScanResult:
+    evaluations: List[Evaluation] = field(default_factory=list)
+    stats: Dict[str, Any] = field(default_factory=dict)
+    started_at: float = field(default_factory=time.time)
+
+
+def prefilter(m: Market, f: Dict[str, Any]) -> Optional[str]:
+    """Gibt den Ausschlussgrund zurück oder None, wenn der Token weiter geprüft wird."""
+    if is_excluded(m.chain, m.address, m.symbol, m.name):
+        return "excluded"
+    if m.is_bonding_curve:
+        if not f["include_bonding_curve"]:
+            return "bonding_curve"
+    elif (m.liquidity_usd or 0) < f["min_liquidity_usd"]:
+        return "liquidity"
+    mc = m.market_cap or 0
+    if mc < f["min_mcap_usd"] or mc > f["max_mcap_usd"]:
+        return "mcap"
+    age = m.age_minutes
+    if age is not None:
+        if age < f["min_age_minutes"]:
+            return "too_young"
+        if f["max_age_hours"] and age > f["max_age_hours"] * 60:
+            return "too_old"
+    if m.vol("h1") < f["min_volume_h1_usd"]:
+        return "volume"
+    if m.txns("h1") < f["min_txns_h1"]:
+        return "txns"
+    return None
+
+
+def sort_key(ev: Evaluation) -> Tuple[int, int, int]:
+    return (signal_rank(ev.signal), ev.chance, ev.momentum)
+
+
+class Scanner:
+    def __init__(self, cfg: Dict[str, Any], http: Optional[HttpClient] = None) -> None:
+        self.cfg = cfg
+        self.http = http or HttpClient()
+        self.dex = DexScreener(self.http)
+        self.gecko = GeckoTerminal(self.http)
+        self.clients = {
+            "rugcheck": RugCheck(self.http),
+            "goplus": GoPlus(self.http),
+            "honeypot": Honeypot(self.http),
+        }
+
+    # -- Schritt 1: Kandidaten sammeln ------------------------------------
+    def discover(self) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+        chains = self.cfg["chains"]
+        found = self.dex.discover(chains)
+        gt_found, pool_stats = self.gecko.discover(chains)
+        found += gt_found
+        if "solana" in chains:
+            found += self.clients["rugcheck"].discover()
+
+        candidates: Dict[str, Dict[str, Any]] = {}
+        for chain, address, source in found:
+            if is_excluded(chain, address):
+                continue
+            key = f"{chain}:{norm_address(chain, address)}"
+            entry = candidates.setdefault(key, {"chain": chain, "address": address, "sources": set()})
+            entry["sources"].add(source)
+        return candidates, pool_stats
+
+    # -- Schritt 2: Marktdaten -------------------------------------------
+    def load_markets(self, candidates: Dict[str, Dict[str, Any]],
+                     pool_stats: Dict[str, Dict[str, Any]]) -> List[Market]:
+        by_chain: Dict[str, List[str]] = {}
+        for entry in candidates.values():
+            by_chain.setdefault(entry["chain"], []).append(entry["address"])
+        markets: List[Market] = []
+        for chain, addresses in by_chain.items():
+            for norm, market in self.dex.best_markets(chain, addresses).items():
+                entry = candidates.get(f"{chain}:{norm}")
+                if entry:
+                    market.sources = sorted(entry["sources"])
+                stats = pool_stats.get(f"{chain}:{norm_address(chain, market.pair_address)}")
+                if stats:
+                    market.buyers, market.sellers = stats["buyers"], stats["sellers"]
+                markets.append(market)
+        return markets
+
+    # -- Gesamter Scan ---------------------------------------------------
+    def scan(self, progress: Optional[Callable[[str], None]] = None) -> ScanResult:
+        say = progress or (lambda _msg: None)
+        result = ScanResult()
+        say("Suche Kandidaten (DexScreener, GeckoTerminal, RugCheck) …")
+        candidates, pool_stats = self.discover()
+        say(f"{len(candidates)} Kandidaten gefunden – lade Marktdaten …")
+        markets = self.load_markets(candidates, pool_stats)
+
+        rejected: Counter = Counter()
+        passed: List[Market] = []
+        for m in markets:
+            reason = prefilter(m, self.cfg["filters"])
+            if reason:
+                rejected[reason] += 1
+            else:
+                passed.append(m)
+
+        # Momentum zuerst (billig), dann nur die besten tief prüfen (teuer)
+        ranked = sorted(passed, key=lambda mk: momentum(mk)[0], reverse=True)
+        deep = ranked[: self.cfg["max_safety_checks"]]
+        say(f"{len(passed)} Tokens nach Vorfilter – Sicherheits-Check für die Top {len(deep)} …")
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            reports = list(pool.map(lambda mk: assess(mk, self.clients, self.cfg), deep))
+
+        evaluations = [evaluate(mk, rep, self.cfg) for mk, rep in zip(deep, reports)]
+        evaluations += [evaluate(mk, None, self.cfg) for mk in ranked[len(deep):]]
+        evaluations.sort(key=sort_key, reverse=True)
+
+        result.evaluations = evaluations
+        result.stats = {
+            "candidates": len(candidates),
+            "with_market_data": len(markets),
+            "passed_filter": len(passed),
+            "safety_checked": len(deep),
+            "rejected": {FILTER_LABELS.get(k, k): v for k, v in rejected.most_common()},
+            "signals": dict(Counter(ev.signal for ev in evaluations)),
+            "duration_s": round(time.time() - result.started_at, 1),
+            "chains": [CHAINS[c]["label"] for c in self.cfg["chains"]],
+        }
+        return result
+
+    # -- Einzelner Token -------------------------------------------------
+    def find_market(self, address: str, chain: Optional[str] = None) -> Optional[Market]:
+        address = address.strip()
+        if chain:
+            chains = [chain]
+        elif address.startswith("0x"):
+            chains = [c for c, v in CHAINS.items() if v["kind"] == "evm"]
+            chains.sort(key=lambda c: (c not in self.cfg["chains"], self.cfg["chains"].index(c)
+                                       if c in self.cfg["chains"] else 99))
+        else:
+            chains = ["solana"]
+        for c in chains:
+            found = self.dex.best_markets(c, [address])
+            if found:
+                return next(iter(found.values()))
+        return None
+
+    def check(self, address: str, chain: Optional[str] = None) -> Optional[Evaluation]:
+        market = self.find_market(address, chain)
+        if market is None:
+            return None
+        report = assess(market, self.clients, self.cfg)
+        return evaluate(market, report, self.cfg)

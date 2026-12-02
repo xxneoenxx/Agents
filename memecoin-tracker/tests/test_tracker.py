@@ -1,0 +1,329 @@
+"""Offline-Tests mit echten API-Antworten (tests/fixtures). Start: python -m unittest -v"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import tempfile
+import time
+import unittest
+
+from memetracker.alerts import AlertState, log_signal, read_log, telegram_text
+from memetracker.config import DEFAULTS, load_config
+from memetracker.models import Market, SafetyReport
+from memetracker.output import write_html
+from memetracker.safety import evaluate_goplus_evm, evaluate_honeypot, evaluate_market, evaluate_rugcheck
+from memetracker.scanner import prefilter
+from memetracker.scoring import decide, evaluate, momentum
+from memetracker.sources import clean_text, is_excluded, market_from_dexscreener, parse_gecko_pool
+
+FIX = os.path.join(os.path.dirname(__file__), "fixtures")
+CFG = copy.deepcopy(DEFAULTS)
+
+
+def fixture(name):
+    with open(os.path.join(FIX, name), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def make_market(**kw) -> Market:
+    """Gesunder Beispiel-Token, einzelne Felder per kw überschreiben."""
+    base = dict(
+        chain="solana", address="Tok1111111111111111111111111111111111111pump", symbol="TEST", name="Test",
+        pair_address="Pair111", dex="pumpswap", url="https://dexscreener.com/solana/pair111",
+        price_usd=0.0001, mcap=400_000, liquidity_usd=60_000,
+        created_at_ms=int(time.time() * 1000) - 5 * 3600 * 1000,
+        price_change={"m5": 3, "h1": 45, "h6": 120, "h24": 120},
+        volume={"m5": 12_000, "h1": 90_000, "h6": 250_000, "h24": 300_000},
+        buys={"m5": 60, "h1": 700, "h6": 2500, "h24": 3000},
+        sells={"m5": 35, "h1": 420, "h6": 1800, "h24": 2200},
+        websites=["https://example.org"], socials=[{"type": "twitter", "url": "https://x.com/test"}],
+    )
+    base.update(kw)
+    return Market(**base)
+
+
+def clean_report() -> SafetyReport:
+    rep = SafetyReport(checked=True, sources=["Test"])
+    rep.add("ok", "MINT", "Mint-Authority deaktiviert")
+    return rep
+
+
+class SourcesTest(unittest.TestCase):
+    def test_dexscreener_pair_parsing(self):
+        m = market_from_dexscreener("solana", fixture("tokens_v1.json")[0])
+        self.assertEqual(m.symbol, "CatBoy")
+        self.assertEqual(m.dex, "pumpswap")
+        self.assertGreater(m.liquidity_usd, 100_000)
+        self.assertEqual(m.buys["h1"], 5402)
+        self.assertEqual(m.socials[0]["type"], "twitter")
+        self.assertFalse(m.is_bonding_curve)
+
+    def test_gecko_pool_parsing(self):
+        pool = fixture("gt_base_trending.json")["data"][0]
+        token, pool_addr, stats = parse_gecko_pool("base", "base", pool)
+        self.assertTrue(token.startswith("0x"))
+        self.assertEqual(pool_addr, pool["attributes"]["address"])
+        self.assertIn("h1", stats["buyers"])
+
+    def test_exclusions(self):
+        self.assertTrue(is_excluded("solana", "So11111111111111111111111111111111111111112"))
+        self.assertTrue(is_excluded("base", "0x4200000000000000000000000000000000000006".upper().replace("X", "x")))
+        self.assertTrue(is_excluded("base", "0xabc", "NVDAc", "NVIDIA Corporation"))
+        self.assertTrue(is_excluded("solana", "abc", "AAPLx"))
+        self.assertTrue(is_excluded("base", "0xabc", "USDC"))
+        self.assertFalse(is_excluded("solana", "abc", "BONK", "Bonk"))
+        self.assertFalse(is_excluded("solana", "abc", "CatBoy", "CatBoy"))
+
+    def test_control_characters_are_removed(self):
+        self.assertEqual(clean_text("EVIL\x1b[2J‮COIN"), "EVIL[2JCOIN")
+
+
+class RugCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.report = fixture("rc_report.json")
+        self.market = make_market(address=self.report["mint"], pair_address=self.report["markets"][0]["pubkey"])
+
+    def run_eval(self, report):
+        rep = SafetyReport(checked=True)
+        evaluate_rugcheck(report, self.market, rep, CFG["safety"])
+        return rep
+
+    def test_clean_token_passes(self):
+        rep = self.run_eval(self.report)
+        codes = {f.code: f.level for f in rep.flags}
+        self.assertEqual(codes["MINT"], "ok")
+        self.assertEqual(codes["FREEZE"], "ok")
+        self.assertEqual(codes["LP"], "ok")
+        self.assertFalse(rep.fatal)
+        self.assertEqual(rep.details["lp_locked_pct"], 100)
+        # Der Pool-Account (2,7 %) darf nicht als Holder zählen
+        self.assertLess(rep.details["top1_pct"], 2.0)
+
+    def test_freeze_authority_is_fatal(self):
+        r = copy.deepcopy(self.report)
+        r["freezeAuthority"] = "SomeAuthority1111111111111111111111111111111"
+        rep = self.run_eval(r)
+        self.assertTrue(rep.fatal)
+        self.assertEqual(rep.score, 0)
+
+    def test_mint_authority_is_fatal(self):
+        r = copy.deepcopy(self.report)
+        r["mintAuthority"] = "SomeAuthority1111111111111111111111111111111"
+        self.assertTrue(self.run_eval(r).fatal)
+
+    def test_insider_network_is_danger(self):
+        r = copy.deepcopy(self.report)
+        supply = r["token"]["supply"]
+        r["insiderNetworks"] = [{"id": "x", "size": 9, "tokenAmount": supply * 0.4, "currentHolding": supply * 0.4}]
+        rep = self.run_eval(r)
+        flag = next(f for f in rep.flags if f.code == "INSIDERS")
+        self.assertEqual(flag.level, "danger")
+
+    def test_unlocked_lp_is_danger(self):
+        r = copy.deepcopy(self.report)
+        r["markets"][0]["lp"]["lpLockedPct"] = 10
+        flag = next(f for f in self.run_eval(r).flags if f.code == "LP")
+        self.assertEqual(flag.level, "danger")
+
+    def test_creator_rug_history(self):
+        r = copy.deepcopy(self.report)
+        r["risks"] = [{"name": "Creator history of rugged tokens", "level": "danger", "score": 1}]
+        flag = next(f for f in self.run_eval(r).flags if f.code == "CREATOR_RUGS")
+        self.assertEqual(flag.level, "danger")
+
+    def test_rugged_flag(self):
+        r = copy.deepcopy(self.report)
+        r["rugged"] = True
+        self.assertTrue(self.run_eval(r).fatal)
+
+
+class EvmTest(unittest.TestCase):
+    def setUp(self):
+        data = fixture("gp_base.json")["result"]
+        self.gp = next(iter(data.values()))
+        self.market = make_market(chain="base", address="0x532f27101965dd16442e59d40670faf5ebb142e4",
+                                  pair_address="0xba3f945812a83471d709bce9c3ca699a19fb46f7")
+
+    def test_goplus_established_token(self):
+        rep = SafetyReport(checked=True)
+        taxes = evaluate_goplus_evm(self.gp, self.market, rep, CFG["safety"])
+        codes = {f.code: f.level for f in rep.flags}
+        self.assertEqual(codes["RENOUNCED"], "ok")
+        self.assertEqual(codes["OPEN_SOURCE"], "ok")
+        self.assertEqual(taxes, {"buy": 0.0, "sell": 0.0})
+        self.assertFalse(rep.fatal)
+        # V3-Pool: LP-Lock nicht klassisch prüfbar -> nur Warnung, keine Gefahr
+        self.assertEqual(codes["LP"], "warn")
+
+    def test_goplus_honeypot_and_tax(self):
+        gp = dict(self.gp, is_honeypot="1")
+        rep = SafetyReport(checked=True)
+        evaluate_goplus_evm(gp, self.market, rep, CFG["safety"])
+        self.assertTrue(rep.fatal)
+
+    def test_hidden_owner_is_danger(self):
+        gp = dict(self.gp, hidden_owner="1", owner_address="0x1234567890123456789012345678901234567890")
+        rep = SafetyReport(checked=True)
+        evaluate_goplus_evm(gp, self.market, rep, CFG["safety"])
+        self.assertEqual(next(f for f in rep.flags if f.code == "HIDDEN_OWNER").level, "danger")
+
+    def test_honeypot_is(self):
+        rep = SafetyReport()
+        evaluate_honeypot({"honeypotResult": {"isHoneypot": True, "honeypotReason": "TRANSFER_FAILED"}}, rep)
+        self.assertTrue(rep.fatal)
+
+        rep = SafetyReport()
+        hp = {"simulationSuccess": False, "flags": ["high_fail_rate"],
+              "summary": {"flags": [{"flag": "high_fail_rate", "severity": "critical",
+                                     "description": "A very high amount of users cannot sell their tokens."}]}}
+        evaluate_honeypot(hp, rep)
+        levels = sorted(f.level for f in rep.flags)
+        self.assertEqual(levels, ["danger", "danger"])  # keine Doppelzählung der Kürzel-Liste
+
+        rep = SafetyReport()
+        taxes = evaluate_honeypot({"simulationSuccess": True, "simulationResult": {"buyTax": 1, "sellTax": 3}}, rep)
+        self.assertEqual(taxes, {"buy": 1.0, "sell": 3.0})
+
+
+class MarketChecksTest(unittest.TestCase):
+    def test_crash_and_thin_liquidity(self):
+        m = make_market(liquidity_usd=8_000, price_change={"m5": 0, "h1": 5, "h6": -80, "h24": -85})
+        rep = SafetyReport(checked=True)
+        evaluate_market(m, rep, CFG["safety"])
+        codes = {f.code: f.level for f in rep.flags}
+        self.assertEqual(codes["CRASHED"], "danger")
+        self.assertEqual(codes["THIN_LIQ"], "warn")
+
+
+class ScoringTest(unittest.TestCase):
+    def test_uptrend_beats_dump(self):
+        up = momentum(make_market())[0]
+        down = momentum(make_market(price_change={"m5": -12, "h1": -30, "h6": -45, "h24": -50},
+                                    buys={"m5": 10, "h1": 200}, sells={"m5": 40, "h1": 500}))[0]
+        self.assertGreater(up, 60)
+        self.assertLess(down, 35)
+
+    def test_buy_signal_for_clean_uptrend(self):
+        ev = evaluate(make_market(), clean_report(), CFG)
+        self.assertIn(ev.signal, ("BUY", "STRONG_BUY"))
+        self.assertTrue(ev.reasons)
+
+    def test_fatal_means_avoid(self):
+        rep = clean_report()
+        rep.add("fatal", "FREEZE", "Freeze aktiv")
+        ev = evaluate(make_market(), rep, CFG)
+        self.assertEqual(ev.signal, "AVOID")
+        self.assertEqual(ev.chance, 0)
+
+    def test_open_danger_caps_at_watch(self):
+        rep = clean_report()
+        rep.add("danger", "CREATOR_RUGS", "Ersteller hat schon gerugged", 10)
+        ev = evaluate(make_market(), rep, CFG)
+        self.assertEqual(ev.signal, "WATCH")
+        self.assertIn("⛔", ev.signal_note)
+
+    def test_overheated_caps_at_watch(self):
+        m = make_market(price_change={"m5": 5, "h1": 450, "h6": 600, "h24": 600})
+        ev = evaluate(m, clean_report(), CFG)
+        self.assertEqual(ev.signal, "WATCH")
+        self.assertTrue(any("Überhitzt" in c for c in ev.cautions))
+
+    def test_falling_hour_is_no_buy(self):
+        m = make_market(price_change={"m5": 1, "h1": -3, "h6": 150, "h24": 150})
+        ev = evaluate(m, clean_report(), CFG)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+
+    def test_young_token_never_strong(self):
+        m = make_market(created_at_ms=int(time.time() * 1000) - 30 * 60 * 1000)
+        signal = decide(m, 95, {"kaufdruck": 1.0}, clean_report(), CFG)[0]
+        self.assertEqual(signal, "BUY")
+
+    def test_unchecked_is_never_buy(self):
+        ev = evaluate(make_market(), SafetyReport(checked=False), CFG)
+        self.assertEqual(ev.signal, "UNCHECKED")
+
+
+class FilterTest(unittest.TestCase):
+    def test_prefilter(self):
+        f = CFG["filters"]
+        self.assertIsNone(prefilter(make_market(), f))
+        self.assertEqual(prefilter(make_market(liquidity_usd=2_000), f), "liquidity")
+        self.assertEqual(prefilter(make_market(mcap=5e9), f), "mcap")
+        self.assertEqual(prefilter(make_market(created_at_ms=int(time.time() * 1000) - 60_000), f), "too_young")
+        self.assertEqual(prefilter(make_market(dex="pumpfun", liquidity_usd=None), f), "bonding_curve")
+        self.assertEqual(prefilter(make_market(symbol="USDC"), f), "excluded")
+
+
+class OutputTest(unittest.TestCase):
+    def test_html_escapes_token_names(self):
+        m = make_market(symbol='<script>alert(1)</script>', name='"><img src=x onerror=alert(1)>',
+                        url="javascript:alert(1)")
+        ev = evaluate(m, clean_report(), CFG)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "out.html")
+            write_html(path, [ev], {"candidates": 1, "chains": ["Solana"]})
+            with open(path, encoding="utf-8") as fh:
+                page = fh.read()
+        self.assertNotIn("<script>alert(1)</script>", page)
+        self.assertNotIn("<img src=x", page)
+        self.assertNotIn('href="javascript:', page)
+        self.assertIn("&lt;script&gt;", page)
+
+    def test_telegram_text_escapes(self):
+        ev = evaluate(make_market(symbol="<b>X</b>"), clean_report(), CFG)
+        text = telegram_text(ev)
+        self.assertIn("&lt;b&gt;X&lt;/b&gt;", text)
+        self.assertIn(ev.market.address, text)
+
+
+class AlertTest(unittest.TestCase):
+    def test_cooldown_and_upgrade(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = AlertState(os.path.join(tmp, "state.json"))
+            self.assertTrue(state.should_alert("solana:A", "BUY", 6))
+            state.mark("solana:A", "BUY")
+            self.assertFalse(state.should_alert("solana:A", "BUY", 6))
+            self.assertTrue(state.should_alert("solana:A", "STRONG_BUY", 6))
+            state.save()
+            reloaded = AlertState(os.path.join(tmp, "state.json"))
+            self.assertFalse(reloaded.should_alert("solana:A", "BUY", 6))
+
+    def test_signal_log_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "log.csv")
+            ev = evaluate(make_market(), clean_report(), CFG)
+            log_signal(path, ev)
+            log_signal(path, ev)
+            rows = read_log(path)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["symbol"], "TEST")
+
+
+class ConfigTest(unittest.TestCase):
+    def test_override_and_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "c.json")
+            with open(path, "w") as fh:
+                json.dump({"chains": ["solana"], "filters": {"min_liquidity_usd": 1}, "_kommentar": "x"}, fh)
+            os.environ["TELEGRAM_CHAT_ID"] = "42"
+            try:
+                cfg = load_config(path)
+            finally:
+                del os.environ["TELEGRAM_CHAT_ID"]
+        self.assertEqual(cfg["chains"], ["solana"])
+        self.assertEqual(cfg["filters"]["min_liquidity_usd"], 1)
+        self.assertEqual(cfg["filters"]["min_mcap_usd"], DEFAULTS["filters"]["min_mcap_usd"])
+        self.assertEqual(cfg["telegram"]["chat_id"], "42")
+
+    def test_unknown_chain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "c.json")
+            with open(path, "w") as fh:
+                json.dump({"chains": ["dogechain"]}, fh)
+            with self.assertRaises(ValueError):
+                load_config(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
