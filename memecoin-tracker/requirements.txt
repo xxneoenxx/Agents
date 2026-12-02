@@ -1,0 +1,2 @@
+# Nur für Push-Benachrichtigungen der iPhone-App nötig (scan/watch/check laufen ohne Zusatzpakete)
+cryptography>=41

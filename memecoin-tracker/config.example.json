@@ -52,5 +52,16 @@
     "_kommentar": "Besser als Umgebungsvariablen TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID setzen.",
     "bot_token": "",
     "chat_id": ""
-  }
+  },
+
+  "server": {
+    "_kommentar": "Für die iPhone-App (python3 -m memetracker server). public_url = deine HTTPS-Adresse, z. B. von Tailscale Funnel.",
+    "host": "127.0.0.1",
+    "port": 8080,
+    "public_url": "",
+    "push_contact": "mailto:memeradar@example.org"
+  },
+  "json_report": "signale.json",
+  "push_subscriptions": "push_subscriptions.json",
+  "server_secrets": ".memetracker_server.json"
 }

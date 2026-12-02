@@ -83,6 +83,17 @@ DEFAULTS: Dict[str, Any] = {
         "bot_token": "",              # oder Umgebungsvariable TELEGRAM_BOT_TOKEN
         "chat_id": "",                # oder Umgebungsvariable TELEGRAM_CHAT_ID
     },
+
+    # --- iPhone-App (Web-App + Push) ---
+    "server": {
+        "host": "127.0.0.1",          # 0.0.0.0 = auch im WLAN erreichbar
+        "port": 8080,
+        "public_url": "",             # z. B. https://mein-pc.tail1234.ts.net (nur für den Installations-Link)
+        "push_contact": "mailto:memeradar@example.org",  # Kontakt im VAPID-Token, gern eigene E-Mail
+    },
+    "json_report": "signale.json",
+    "push_subscriptions": "push_subscriptions.json",
+    "server_secrets": ".memetracker_server.json",
 }
 
 

@@ -5,17 +5,18 @@
   python -m memetracker check <ADRESSE>      einen bestimmten Token komplett prüfen
   python -m memetracker bilanz               wie haben sich frühere Signale entwickelt?
   python -m memetracker telegram-test        Test-Nachricht an Telegram schicken
+  python -m memetracker server               iPhone-App + Push-Benachrichtigungen (siehe README)
 """
 from __future__ import annotations
 
 import argparse
-import statistics
 import sys
+import threading
 import time
 from typing import Any, Dict, List
 
 from . import __version__
-from .alerts import AlertState, log_signal, read_log, send_telegram, telegram_text
+from .alerts import AlertState, compute_bilanz, dispatch_signals, send_telegram
 from .config import CHAINS, load_config
 from .models import SIGNAL_LABELS, signal_rank
 from .output import make_colors, pct, price, print_details, print_stats, print_table, write_html, write_json
@@ -32,22 +33,8 @@ def _progress(c):
 def _handle_signals(result: ScanResult, cfg: Dict[str, Any], state: AlertState, scanner: Scanner,
                     telegram: bool, c) -> None:
     """Neue Kaufsignale ins Logbuch schreiben und optional per Telegram melden."""
-    min_rank = signal_rank(cfg["alert_min_signal"])
-    tg = cfg["telegram"]
-    for ev in result.evaluations:
-        if signal_rank(ev.signal) < min_rank:
-            continue
-        if not state.should_alert(ev.market.key, ev.signal, cfg["alert_cooldown_hours"]):
-            continue
-        log_signal(cfg["signal_log"], ev)
-        if telegram:
-            err = send_telegram(scanner.http, tg["bot_token"], tg["chat_id"], telegram_text(ev))
-            if err:
-                print(c(f"Telegram-Fehler: {err}", "91"))
-            else:
-                print(c(f"→ Telegram-Alarm gesendet: ${ev.market.symbol}", "92"))
-        state.mark(ev.market.key, ev.signal)
-    state.save()
+    dispatch_signals(result.evaluations, cfg, state, scanner.http, telegram=telegram,
+                     say=lambda msg, err: print(c(msg, "91" if err else "92")))
 
 
 def cmd_scan(args, cfg) -> int:
@@ -122,48 +109,79 @@ def cmd_check(args, cfg) -> int:
 
 def cmd_bilanz(args, cfg) -> int:
     c = make_colors()
-    rows = read_log(cfg["signal_log"])
-    first: Dict[str, Dict[str, str]] = {}
-    for row in rows:
-        if row.get("signal") in ("BUY", "STRONG_BUY"):
-            first.setdefault(f"{row['chain']}:{row['adresse']}", row)
-    if not first:
+    data = compute_bilanz(cfg, Scanner(cfg).dex, limit=args.limit)
+    if not data["rows"]:
         print(c(f"Noch keine Kaufsignale im Logbuch ({cfg['signal_log']}). Erst `scan` oder `watch` laufen lassen.", "93"))
         return 0
-    scanner = Scanner(cfg)
-    by_chain: Dict[str, List[str]] = {}
-    for row in first.values():
-        by_chain.setdefault(row["chain"], []).append(row["adresse"])
-    now: Dict[str, Any] = {}
-    for chain, addrs in by_chain.items():
-        if chain not in CHAINS:
-            continue
-        for market in scanner.dex.best_markets(chain, addrs).values():
-            now[market.key.lower()] = market
-
     print(c(f"{'ZEIT':<17} {'TOKEN':<12} {'CHAIN':<9} {'SIGNAL':<19} {'PREIS DAMALS':>14} {'JETZT':>14} {'ÄNDERUNG':>9}", "1"))
-    changes: List[float] = []
-    for key, row in sorted(first.items(), key=lambda kv: kv[1]["zeit"], reverse=True)[: args.limit]:
-        then = float(row["preis_usd"]) if row.get("preis_usd") else None
-        market = now.get(key.lower())
-        current = market.price_usd if market else None
-        change = (current / then - 1) * 100 if then and current else None
-        if market is not None and (market.liquidity_usd or 0) < 1000 and not market.is_bonding_curve:
-            change = -100.0  # Liquidität weg -> praktisch Totalverlust
-        if change is not None:
-            changes.append(change)
-        col = "92" if (change or 0) > 0 else "91"
-        shown = c(f"{pct(change) if change is not None else 'keine Daten':>9}", col)
-        label = SIGNAL_LABELS.get(row["signal"], row["signal"])
-        print(f"{row['zeit'][:16]:<17} {('$' + row['symbol'])[:12]:<12} {CHAINS.get(row['chain'], {}).get('label', row['chain'])[:9]:<9} "
-              f"{label:<19} {price(then):>14} {price(current):>14} {shown}")
-    if changes:
-        wins = sum(1 for x in changes if x > 0)
+    for row in data["rows"]:
+        change = row["change_pct"]
+        shown = c(f"{pct(change) if change is not None else 'keine Daten':>9}", "92" if (change or 0) > 0 else "91")
+        print(f"{row['time'][:16]:<17} {('$' + row['symbol'])[:12]:<12} {row['chain_label'][:9]:<9} "
+              f"{SIGNAL_LABELS.get(row['signal'], row['signal']):<19} {price(row['price_then']):>14} "
+              f"{price(row['price_now']):>14} {shown}")
+    s = data["summary"]
+    if s:
         print()
-        print(c(f"{len(changes)} Signale · Trefferquote {wins / len(changes) * 100:.0f} % im Plus · "
-                f"Ø {statistics.mean(changes):+.1f} % · Median {statistics.median(changes):+.1f} % · "
-                f"≥ +50 %: {sum(1 for x in changes if x >= 50)} · ≤ −50 %: {sum(1 for x in changes if x <= -50)}", "1"))
+        print(c(f"{s['count']} Signale · Trefferquote {s['win_rate']:.0f} % im Plus · Ø {s['avg']:+.1f} % · "
+                f"Median {s['median']:+.1f} % · ≥ +50 %: {s['big_wins']} · ≤ −50 %: {s['big_losses']}", "1"))
         print(c("Gemessen: Preis beim Signal vs. jetzt (ohne Gebühren/Slippage, ohne Zwischenhochs).", "90"))
+    return 0
+
+
+def cmd_server(args, cfg) -> int:
+    from . import webpush
+    from .server import AppContext, PushManager, create_server, load_secrets, scan_loop
+
+    c = make_colors()
+    srv = cfg["server"]
+    host = args.host or srv["host"]
+    port = args.port or srv["port"]
+    interval = max(30, args.intervall or cfg["watch_interval_seconds"])
+    tg = cfg["telegram"]
+    telegram = bool(tg["bot_token"] and tg["chat_id"]) and not args.ohne_telegram
+
+    secret = load_secrets(cfg["server_secrets"])
+    scanner = Scanner(cfg)
+    push = PushManager(cfg, secret)
+    ctx = AppContext(cfg, scanner, push, secret["access_key"], interval)
+    try:
+        httpd = create_server(ctx, host, port)
+    except OSError as exc:
+        print(c(f"Server konnte nicht starten ({host}:{port}): {exc}", "91"))
+        return 1
+
+    key = secret["access_key"]
+    public = (args.public_url or srv.get("public_url") or "").rstrip("/")
+    print(c("Meme Radar – Server läuft", "1;92"))
+    print(f"  Zugangsschlüssel:  {c(key, '1;36')}")
+    print(f"  Lokal öffnen:      http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/?key={key}")
+    if public:
+        print(f"  iPhone-Link:       {c(f'{public}/?key={key}', '1;36')}")
+    else:
+        print(c("  Für das iPhone brauchst du eine HTTPS-Adresse (README: „iPhone-App“, z. B. Tailscale Funnel).", "93"))
+    if push.available:
+        print(f"  Push:              aktiv · {len(push.subs)} Gerät(e) angemeldet")
+    else:
+        print(c(f"  Push:              nicht verfügbar – {webpush.IMPORT_ERROR}", "91"))
+    print(f"  Scan alle {interval} s · Telegram: {'an' if telegram else 'aus'} · Beenden mit Strg+C")
+    print(c(DISCLAIMER, "90"))
+
+    def on_result(result: ScanResult) -> None:
+        print(c(f"\n━━━ {time.strftime('%d.%m.%Y %H:%M:%S')} ━━━", "1"))
+        print_stats(result.stats, c)
+        print_table(result.evaluations, c, show_all=False, limit=args.limit)
+
+    loop = threading.Thread(target=scan_loop, daemon=True, args=(
+        ctx, telegram, on_result, lambda msg, err: print(c(msg, "91" if err else "92"))))
+    loop.start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print(c("\nBeendet.", "90"))
+    finally:
+        ctx.stop.set()
+        httpd.server_close()
     return 0
 
 
@@ -207,6 +225,14 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--limit", type=int, default=50)
 
     sub.add_parser("telegram-test", help="Telegram-Verbindung testen")
+
+    sv = sub.add_parser("server", help="iPhone-App + Push-Benachrichtigungen")
+    sv.add_argument("--host", help="Standard: 127.0.0.1 (0.0.0.0 = im WLAN erreichbar)")
+    sv.add_argument("--port", type=int, help="Standard: 8080")
+    sv.add_argument("--public-url", help="HTTPS-Adresse, unter der die App erreichbar ist (für den Link)")
+    sv.add_argument("--intervall", type=int, help="Sekunden zwischen Scans (min. 30)")
+    sv.add_argument("--limit", type=int, default=10)
+    sv.add_argument("--ohne-telegram", action="store_true")
     return p
 
 
@@ -225,7 +251,7 @@ def main(argv: List[str] | None = None) -> int:
     if args.cmd is None:
         args = parser.parse_args(list(argv if argv is not None else sys.argv[1:]) + ["scan"])
     handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz,
-                "telegram-test": cmd_telegram_test}
+                "telegram-test": cmd_telegram_test, "server": cmd_server}
     return handlers[args.cmd](args, cfg)
 
 

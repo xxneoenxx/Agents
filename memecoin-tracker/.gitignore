@@ -2,9 +2,13 @@
 config.json
 # Vom Tracker erzeugt
 signale.html
+signale.json
 signal_log.csv
 .memetracker_state.json
 *.json.tmp
+# Server-Geheimnisse (Zugangsschlüssel, Push-Schlüssel) und angemeldete Geräte
+.memetracker_server.json
+push_subscriptions.json
 # Python
 __pycache__/
 *.pyc

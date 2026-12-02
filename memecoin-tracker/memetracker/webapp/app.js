@@ -1,0 +1,740 @@
+/* Meme Radar – iPhone-Web-App für den Meme-Coin-Tracker. Kein Framework, keine Abhängigkeiten. */
+'use strict';
+
+// ---------------------------------------------------------------------------
+// Grundlagen
+// ---------------------------------------------------------------------------
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : '');
+
+const RANK = { STRONG_BUY: 5, BUY: 4, WATCH: 3, NEUTRAL: 2, UNCHECKED: 1, AVOID: 0 };
+const LABEL = { STRONG_BUY: 'STARKES KAUFSIGNAL', BUY: 'KAUFSIGNAL', WATCH: 'BEOBACHTEN', NEUTRAL: 'NEUTRAL',
+  UNCHECKED: 'UNGEPRÜFT', AVOID: 'MEIDEN' };
+const SHORT = { STRONG_BUY: 'STARK', BUY: 'KAUFEN', WATCH: 'BEOBACHTEN', NEUTRAL: 'NEUTRAL', UNCHECKED: 'UNGEPRÜFT',
+  AVOID: 'MEIDEN' };
+const FILTERS = [['buy', 'Kaufsignale', 4], ['watch', '+ Beobachten', 3], ['all', 'Alle', 0]];
+const LEVEL_ORDER = { fatal: 0, danger: 1, warn: 2, info: 3, ok: 4 };
+
+const store = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privat-Modus */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* egal */ } },
+};
+
+const S = {
+  data: null, error: null, loading: false, filter: store.get('filter', 'buy'),
+  tokenCache: {}, tokenLoading: {}, bilanz: null, bilanzAt: 0, bilanzLoading: false,
+  check: { address: '', chain: '', loading: false, result: null, error: null },
+  push: { key: null, state: null, busy: false },
+};
+
+const isStandalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const normKey = (k) => String(k || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+// Zugangsschlüssel aus dem Link (?key=…) übernehmen und aus der Adresszeile entfernen
+(function takeKeyFromUrl() {
+  const url = new URL(location.href);
+  const key = url.searchParams.get('key');
+  if (key) {
+    store.set('key', normKey(key));
+    url.searchParams.delete('key');
+    history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || '#/signale'));
+  }
+})();
+
+// ---------------------------------------------------------------------------
+// Formatierung
+// ---------------------------------------------------------------------------
+function usd(x) {
+  if (x == null) return '–';
+  if (x >= 1e9) return `$${(x / 1e9).toFixed(2)}B`;
+  if (x >= 1e6) return `$${(x / 1e6).toFixed(2)}M`;
+  if (x >= 1e3) return `$${Math.round(x / 1e3)}k`;
+  return `$${Math.round(x)}`;
+}
+function price(x) {
+  if (x == null) return '–';
+  if (x === 0) return '$0';
+  if (x >= 1) return `$${x.toLocaleString('de-DE', { maximumFractionDigits: 4 })}`;
+  return `$${x.toPrecision(4).replace(/0+$/, '')}`;
+}
+function pct(x) {
+  if (x == null) return '–';
+  const s = Math.abs(x) >= 10 ? Math.round(x).toString() : x.toFixed(1);
+  return `${x > 0 ? '+' : ''}${s.replace('.', ',')} %`;
+}
+function age(min) {
+  if (min == null) return '–';
+  if (min < 60) return `${Math.round(min)} min`;
+  if (min < 2880) return `${Math.round(min / 60)} h`;
+  return `${Math.round(min / 1440)} T`;
+}
+function ago(ts) {
+  if (!ts) return 'noch nie';
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return 'gerade eben';
+  if (s < 3600) return `vor ${Math.round(s / 60)} min`;
+  return `vor ${Math.round(s / 3600)} h`;
+}
+const cls = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
+function buyRatio(t, tf = 'h1') {
+  const ub = (t.buyers || {})[tf], us = (t.sellers || {})[tf];
+  const b = ub || us ? ub || 0 : (t.buys || {})[tf] || 0;
+  const s = ub || us ? us || 0 : (t.sells || {})[tf] || 0;
+  return b + s ? `${Math.round((b / (b + s)) * 100)} %` : '–';
+}
+function meter(v) {
+  const n = v == null ? 0 : v;
+  const level = v == null ? '' : n >= 70 ? 'hi' : n >= 50 ? 'mid' : 'lo';
+  return `<div class="meter ${level}"><i style="width:${Math.max(0, Math.min(100, n))}%"></i></div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Server-API
+// ---------------------------------------------------------------------------
+class AuthError extends Error {}
+
+async function api(path, { method = 'GET', body } = {}) {
+  const headers = { 'X-Access-Key': store.get('key', '') };
+  if (body) headers['Content-Type'] = 'application/json';
+  let res;
+  try {
+    res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  } catch (e) {
+    throw new Error('Server nicht erreichbar – läuft der Tracker?');
+  }
+  if (res.status === 401) throw new AuthError('Zugangsschlüssel ungültig');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
+  return data;
+}
+
+function handleError(e) {
+  if (e instanceof AuthError) {
+    store.del('key');
+    render();
+    toast('Zugangsschlüssel ungültig – bitte neu eingeben');
+    return true;
+  }
+  return false;
+}
+
+async function loadSignals({ quiet = false } = {}) {
+  if (S.loading || !store.get('key')) return;
+  S.loading = true;
+  $('#refresh').classList.add('spin');
+  try {
+    S.data = await api('/api/signals');
+    S.error = null;
+    updateBadge();
+  } catch (e) {
+    if (!handleError(e)) S.error = e.message;
+    if (!quiet && !(e instanceof AuthError)) toast(e.message);
+  } finally {
+    S.loading = false;
+    $('#refresh').classList.remove('spin');
+    const r = route().name;
+    if (r === 'signale' || r === 'token') render();
+    else updateStatus();
+  }
+}
+
+function updateBadge() {
+  if (!('setAppBadge' in navigator) || !S.data) return;
+  const n = (S.data.tokens || []).filter((t) => RANK[t.signal] >= 4).length;
+  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+
+// ---------------------------------------------------------------------------
+// Routing
+// ---------------------------------------------------------------------------
+function route() {
+  const parts = (location.hash || '#/signale').replace(/^#\/?/, '').split('/');
+  return { name: parts[0] || 'signale', args: parts.slice(1).map((p) => decodeURIComponent(p)) };
+}
+
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+function render() {
+  const view = $('#view');
+  const hasKey = !!store.get('key');
+  $('#tabs').hidden = !hasKey;
+  $('#refresh').hidden = !hasKey;
+  if (!hasKey) {
+    $('#title').textContent = 'Meme Radar';
+    $('#back').hidden = true;
+    $('#status').textContent = 'Nicht verbunden';
+    view.innerHTML = viewSetup();
+    return;
+  }
+  const r = route();
+  const tab = r.name === 'token' ? (r.args[2] === 'b' ? 'bilanz' : r.args[2] === 'p' ? 'pruefen' : 'signale') : r.name;
+  document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
+  $('#back').hidden = r.name !== 'token';
+  const titles = { signale: 'Signale', pruefen: 'Token prüfen', bilanz: 'Bilanz', einstellungen: 'Einstellungen' };
+  if (r.name === 'token') view.innerHTML = viewToken(r.args[0], r.args[1]);
+  else if (r.name === 'pruefen') view.innerHTML = viewCheck();
+  else if (r.name === 'bilanz') view.innerHTML = viewBilanz();
+  else if (r.name === 'einstellungen') view.innerHTML = viewSettings();
+  else view.innerHTML = viewSignals();
+  if (r.name !== 'token') $('#title').textContent = titles[r.name] || 'Signale';
+  updateStatus();
+}
+
+function updateStatus() {
+  const el = $('#status');
+  if (!S.data) { el.innerHTML = S.error ? `<span class="dot err"></span>${esc(S.error)}` : 'Lade …'; return; }
+  const d = S.data;
+  let next = '';
+  if (d.scanning) next = ' · scannt gerade …';
+  else if (d.next_scan_at) {
+    const s = Math.round(d.next_scan_at - Date.now() / 1000);
+    next = s > 0 ? ` · nächster Scan in ${s} s` : ' · Scan startet …';
+  }
+  const dot = S.error || d.last_error ? 'err' : d.scanning ? 'busy' : '';
+  const text = S.error || (d.last_error ? `Letzter Scan fehlgeschlagen: ${d.last_error}` : `Aktualisiert ${ago(d.generated_at)}${next}`);
+  el.innerHTML = `<span class="dot ${dot}"></span>${esc(text)}`;
+}
+
+function tokenHref(t, origin = '') {
+  return `#/token/${encodeURIComponent(t.chain)}/${encodeURIComponent(t.address)}${origin ? `/${origin}` : ''}`;
+}
+
+function avatar(t) {
+  const src = safeUrl(t.image_url);
+  const letter = esc((String(t.symbol || '?').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
+  return `<div class="avatar"><span>${letter}</span>${src
+    ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback>` : ''}</div>`;
+}
+
+function card(t) {
+  const reason = (t.reasons || [])[0];
+  return `
+  <a class="card s-${esc(t.signal)}" href="${tokenHref(t)}">
+    <div class="row">
+      ${avatar(t)}
+      <div class="name"><b>$${esc(t.symbol)}</b><small>${esc(t.name)} · ${esc(t.chain_label)}</small></div>
+      <span class="badge">${esc(SHORT[t.signal] || t.signal)}</span>
+    </div>
+    <div class="scores">
+      <div class="score"><span>Chance <b>${esc(t.chance)}</b></span>${meter(t.chance)}</div>
+      <div class="score"><span>Momentum <b>${esc(t.momentum)}</b></span>${meter(t.momentum)}</div>
+      <div class="score"><span>Sicherheit <b>${t.safety == null ? '–' : esc(t.safety)}</b></span>${meter(t.safety)}</div>
+    </div>
+    <div class="metrics">
+      <span>MCap <b>${usd(t.market_cap)}</b></span><span>Liq <b>${usd(t.liquidity_usd)}</b></span>
+      <span><b>${age(t.age_minutes)}</b></span>
+      <span>1h <b class="${cls((t.price_change || {}).h1)}">${pct((t.price_change || {}).h1)}</b></span>
+      <span>Käufe <b>${buyRatio(t)}</b></span>
+    </div>
+    ${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
+    ${t.signal_note ? `<p class="note">→ ${esc(t.signal_note)}</p>` : ''}
+  </a>`;
+}
+
+function viewSignals() {
+  if (!S.data) {
+    return S.error ? `<div class="callout err">${esc(S.error)}</div>`
+      : '<div class="list"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>';
+  }
+  const tokens = S.data.tokens || [];
+  const min = (FILTERS.find((f) => f[0] === S.filter) || FILTERS[0])[2];
+  const shown = tokens.filter((t) => RANK[t.signal] >= min);
+  const chips = FILTERS.map(([id, label, m]) => {
+    const n = tokens.filter((t) => RANK[t.signal] >= m).length;
+    return `<button class="chip ${S.filter === id ? 'on' : ''}" data-filter="${id}">${label}<span class="n">${n}</span></button>`;
+  }).join('');
+  const stats = S.data.stats || {};
+  const empty = S.data.generated_at
+    ? `<div class="empty">Gerade keine ${S.filter === 'buy' ? 'Kaufsignale' : 'Tokens in dieser Ansicht'}.<br>Der Radar sucht weiter – neue Signale kommen per Push.</div>`
+    : '<div class="empty">Der erste Scan läuft gerade (ca. 1 Minute) …</div>';
+  return `
+    <div class="chips">${chips}</div>
+    <div class="list">${shown.map(card).join('') || empty}</div>
+    <p class="disclaimer">${esc(stats.candidates || 0)} Kandidaten · ${esc(stats.passed_filter || 0)} nach Vorfilter ·
+      ${esc(stats.safety_checked || 0)} sicherheitsgeprüft${stats.chains ? ` · ${esc(stats.chains.join(', '))}` : ''}<br>
+      Keine Anlageberatung. Signale bewerten Momentum und Sicherheit – sie sagen keine Kurse voraus.</p>`;
+}
+
+function findToken(chain, address) {
+  const key = `${chain}:${address}`;
+  const live = ((S.data && S.data.tokens) || []).find((t) => t.chain === chain && t.address === address);
+  return live || S.tokenCache[key] || null;
+}
+
+async function fetchToken(chain, address, { force = false } = {}) {
+  const key = `${chain}:${address}`;
+  if (S.tokenLoading[key]) return;
+  if (!force && S.tokenCache[key]) return;
+  S.tokenLoading[key] = true;
+  render();
+  try {
+    const res = await api(`/api/token?chain=${encodeURIComponent(chain)}&address=${encodeURIComponent(address)}`);
+    S.tokenCache[key] = res.token;
+    if (S.data && S.data.tokens) {
+      const i = S.data.tokens.findIndex((t) => t.chain === chain && t.address === address);
+      if (i >= 0) S.data.tokens[i] = res.token;
+    }
+    if (force) toast('Neu geprüft ✓');
+  } catch (e) {
+    if (!handleError(e)) toast(e.message);
+  } finally {
+    S.tokenLoading[key] = false;
+    render();
+  }
+}
+
+function detail(t, { refreshable = true } = {}) {
+  const pc = t.price_change || {};
+  const flags = (t.safety_flags || []).slice().sort((a, b) => (LEVEL_ORDER[a.level] ?? 9) - (LEVEL_ORDER[b.level] ?? 9));
+  const d = t.safety_details || {};
+  const links = [['DexScreener', t.url], ...Object.entries(t.safety_links || {})]
+    .map(([k, u]) => [k, safeUrl(u)]).filter(([, u]) => u);
+  for (const w of t.websites || []) links.push(['Website', safeUrl(w)]);
+  for (const s of t.socials || []) links.push([s.type === 'twitter' ? 'X / Twitter' : (s.type || 'Link'), safeUrl(s.url)]);
+  const loading = S.tokenLoading[`${t.chain}:${t.address}`];
+  return `
+  <div class="hero s-${esc(t.signal)}">
+    <div class="row">
+      ${avatar(t)}
+      <div class="name"><b>$${esc(t.symbol)}</b><small>${esc(t.name)} · ${esc(t.chain_label)} · ${esc(t.dex)}</small></div>
+    </div>
+    <div style="margin-top:12px"><span class="badge s-${esc(t.signal)}">${esc(LABEL[t.signal] || t.signal)}</span></div>
+    ${t.signal_note ? `<p class="note">→ ${esc(t.signal_note)}</p>` : ''}
+    <div class="scores">
+      <div class="score"><span>Chance <b>${esc(t.chance)}</b></span>${meter(t.chance)}</div>
+      <div class="score"><span>Momentum <b>${esc(t.momentum)}</b></span>${meter(t.momentum)}</div>
+      <div class="score"><span>Sicherheit <b>${t.safety == null ? '–' : esc(t.safety)}</b></span>${meter(t.safety)}</div>
+    </div>
+    <div class="addr"><code>${esc(t.address)}</code></div>
+    <div class="inline" style="margin-top:8px">
+      <button class="btn green block" data-copy="${esc(t.address)}">Adresse kopieren</button>
+      ${refreshable ? `<button class="btn secondary" data-recheck="${esc(t.chain)}|${esc(t.address)}" ${loading ? 'disabled' : ''}>${loading ? 'Prüfe …' : 'Neu prüfen'}</button>` : ''}
+    </div>
+    <p class="note">Kopieren, in Fomo die Suche öffnen und einfügen. Prüfe dort, dass Name, Chain und Market Cap übereinstimmen.</p>
+  </div>
+
+  <div class="grid3">
+    <div class="tile"><span>Preis</span><b>${price(t.price_usd)}</b></div>
+    <div class="tile"><span>Market Cap</span><b>${usd(t.market_cap)}</b></div>
+    <div class="tile"><span>Liquidität</span><b>${usd(t.liquidity_usd)}</b></div>
+    <div class="tile"><span>Alter</span><b>${age(t.age_minutes)}</b></div>
+    <div class="tile"><span>Holder</span><b>${esc(d.holders || '–')}</b></div>
+    <div class="tile"><span>Käufer 1h</span><b>${buyRatio(t)}</b></div>
+    <div class="tile"><span>Volumen 1h</span><b>${usd((t.volume || {}).h1)}</b></div>
+    <div class="tile"><span>Volumen 24h</span><b>${usd((t.volume || {}).h24)}</b></div>
+    <div class="tile"><span>Trades 1h</span><b>${((t.buys || {}).h1 || 0) + ((t.sells || {}).h1 || 0)}</b></div>
+  </div>
+  <div class="grid4">
+    ${['m5', 'h1', 'h6', 'h24'].map((tf) => `<div class="tile"><span>${tf}</span><b class="${cls(pc[tf])}">${pct(pc[tf])}</b></div>`).join('')}
+  </div>
+
+  ${(t.reasons || []).length ? `<h3 class="section-title">Was dafür spricht</h3>
+    <div class="panel"><ul class="items">${t.reasons.map((r) => `<li class="pos">${esc(r)}</li>`).join('')}</ul></div>` : ''}
+  ${(t.cautions || []).length ? `<h3 class="section-title">Markt-Warnungen</h3>
+    <div class="panel"><ul class="items">${t.cautions.map((r) => `<li class="neg">${esc(r)}</li>`).join('')}</ul></div>` : ''}
+  <h3 class="section-title">Sicherheits-Checks${(t.safety_flags || []).length ? '' : ''}</h3>
+  <div class="panel">${flags.length
+    ? `<ul class="items">${flags.map((f) => `<li class="${esc(f.level)}">${esc(f.text)}${f.penalty ? ` <small>(−${esc(f.penalty)})</small>` : ''}</li>`).join('')}</ul>`
+    : '<p>Nicht tief geprüft (Momentum zu schwach). Tippe auf „Neu prüfen“.</p>'}
+    ${(t.safety_errors || []).length ? `<p class="note">Nicht erreichbar: ${esc(t.safety_errors.length)} Quelle(n)</p>` : ''}
+  </div>
+  ${links.length ? `<h3 class="section-title">Links</h3><div class="links">${links.map(([k, u]) =>
+    `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(k)}</a>`).join('')}</div>` : ''}
+  <p class="disclaimer">Keine Anlageberatung. Nur einsetzen, was du verlieren kannst, und vorher einen Exit-Plan festlegen.</p>`;
+}
+
+function viewToken(chain, address) {
+  const t = findToken(chain, address);
+  if (!t) {
+    if (!S.tokenLoading[`${chain}:${address}`]) setTimeout(() => fetchToken(chain, address), 0);
+    $('#title').textContent = 'Token';
+    return '<div class="list"><div class="skeleton"></div><div class="skeleton"></div></div>';
+  }
+  $('#title').textContent = `$${t.symbol}`;
+  return detail(t);
+}
+
+function viewCheck() {
+  const c = S.check;
+  const chains = [['', 'Automatisch'], ['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain'], ['monad', 'Monad'],
+    ['ethereum', 'Ethereum']];
+  return `
+  <div class="panel">
+    <div class="field">
+      <label for="check-addr">Contract-Adresse (z. B. aus Fomo kopiert)</label>
+      <div class="inline">
+        <input class="input mono" id="check-addr" autocomplete="off" autocapitalize="off" spellcheck="false"
+          placeholder="Adresse einfügen" value="${esc(c.address)}">
+        <button class="btn secondary" data-action="paste">Einfügen</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="check-chain">Chain</label>
+      <select class="input" id="check-chain">${chains.map(([v, l]) => `<option value="${v}" ${c.chain === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    </div>
+    <p><button class="btn block" data-action="check" ${c.loading ? 'disabled' : ''}>${c.loading ? 'Prüfe … (bis zu 20 s)' : 'Token prüfen'}</button></p>
+  </div>
+  ${c.error ? `<div class="callout err">${esc(c.error)}</div>` : ''}
+  ${c.result ? `<div style="margin-top:14px">${detail(c.result, { refreshable: false })}</div>` : `
+  <p class="disclaimer">Prüft Mint/Freeze, Honeypot, Steuern, LP-Lock, Holder-Verteilung, Insider und Momentum – genau wie beim automatischen Scan.</p>`}`;
+}
+
+async function runCheck() {
+  const address = ($('#check-addr').value || '').trim();
+  const chain = $('#check-chain').value;
+  S.check = { address, chain, loading: true, result: null, error: null };
+  if (!/^[A-Za-z0-9]{20,64}$/.test(address)) {
+    S.check.loading = false;
+    S.check.error = 'Das sieht nicht wie eine Contract-Adresse aus.';
+    render();
+    return;
+  }
+  render();
+  try {
+    const res = await api(`/api/token?address=${encodeURIComponent(address)}${chain ? `&chain=${chain}` : ''}`);
+    S.check.result = res.token;
+    S.tokenCache[`${res.token.chain}:${res.token.address}`] = res.token;
+  } catch (e) {
+    if (!handleError(e)) S.check.error = e.message;
+  } finally {
+    S.check.loading = false;
+    if (route().name === 'pruefen') render();
+  }
+}
+
+function viewBilanz() {
+  if (Date.now() - S.bilanzAt > 60000 && !S.bilanzLoading) setTimeout(loadBilanz, 0);
+  const b = S.bilanz;
+  if (!b) return '<div class="list"><div class="skeleton"></div></div>';
+  if (!b.rows.length) {
+    return '<div class="empty">Noch keine Kaufsignale im Logbuch.<br>Sobald der Radar ein Kaufsignal findet, siehst du hier, wie es sich entwickelt.</div>';
+  }
+  const s = b.summary;
+  const tiles = s ? `
+  <div class="grid3" style="margin-top:0">
+    <div class="tile"><span>Signale</span><b>${s.count}</b></div>
+    <div class="tile"><span>Im Plus</span><b>${String(s.win_rate).replace('.', ',')} %</b></div>
+    <div class="tile"><span>Median</span><b class="${cls(s.median)}">${pct(s.median)}</b></div>
+    <div class="tile"><span>Durchschnitt</span><b class="${cls(s.avg)}">${pct(s.avg)}</b></div>
+    <div class="tile"><span>≥ +50 %</span><b class="up">${s.big_wins}</b></div>
+    <div class="tile"><span>≤ −50 %</span><b class="down">${s.big_losses}</b></div>
+  </div>` : '';
+  const rows = b.rows.map((r) => `
+    <a class="bil-row" href="${tokenHref(r, 'b')}">
+      <div class="name"><b>$${esc(r.symbol)}</b><small>${esc(r.time.slice(5, 16))} · ${esc(r.chain_label)} · ${esc(SHORT[r.signal] || r.signal)}</small></div>
+      <div class="chg ${cls(r.change_pct)}">${r.change_pct == null ? '–' : pct(r.change_pct)}</div>
+    </a>`).join('');
+  return `${tiles}
+    <h3 class="section-title">Seit dem Signal</h3>
+    <div class="panel">${rows}</div>
+    <p class="disclaimer">Preis beim Signal vs. jetzt – ohne Gebühren, Slippage und Zwischenhochs.<br>
+    Vertraue den Signalen erst, wenn sie sich über Wochen bewährt haben.</p>`;
+}
+
+async function loadBilanz() {
+  S.bilanzLoading = true;
+  try {
+    S.bilanz = await api('/api/bilanz');
+    S.bilanzAt = Date.now();
+  } catch (e) {
+    if (!handleError(e)) toast(e.message);
+  } finally {
+    S.bilanzLoading = false;
+    if (route().name === 'bilanz') render();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Push-Benachrichtigungen
+// ---------------------------------------------------------------------------
+function b64ToBytes(b64) {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+async function readPushState() {
+  const secure = window.isSecureContext;
+  if (!secure) return { supported: false, reason: 'Push braucht eine HTTPS-Adresse (siehe README: „iPhone-App“).' };
+  if (!('serviceWorker' in navigator)) return { supported: false, reason: 'Dieser Browser unterstützt keine Service Worker.' };
+  if (!('PushManager' in window) || !('Notification' in window)) {
+    return {
+      supported: false,
+      reason: isIOS() && !isStandalone()
+        ? 'Auf dem iPhone funktioniert Push nur in der installierten App: erst zum Home-Bildschirm hinzufügen (siehe unten), dann die App von dort öffnen.'
+        : 'Dieser Browser unterstützt kein Web Push (iPhone: iOS 16.4 oder neuer nötig).',
+    };
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  let server = null;
+  if (sub) {
+    try { server = await api('/api/push/status', { method: 'POST', body: { endpoint: sub.endpoint } }); } catch (e) { server = null; }
+  }
+  return { supported: true, permission: Notification.permission, sub, subscribed: !!(sub && server && server.subscribed),
+    minSignal: (server && server.minSignal) || store.get('minSignal', 'BUY') };
+}
+
+async function refreshPush() {
+  try {
+    if (!S.push.key) S.push.key = await api('/api/push/key');
+    S.push.state = await readPushState();
+  } catch (e) {
+    if (!handleError(e)) S.push.state = { supported: false, reason: e.message };
+  }
+  if (route().name === 'einstellungen') render();
+}
+
+async function enablePush() {
+  // Wichtig für iOS: die Erlaubnis direkt im Tipp-Ereignis anfragen, vor allem anderen.
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    toast('Benachrichtigungen sind nicht erlaubt – in den iPhone-Einstellungen unter „Mitteilungen“ freigeben.');
+    return refreshPush();
+  }
+  S.push.busy = true;
+  render();
+  try {
+    const info = S.push.key || (S.push.key = await api('/api/push/key'));
+    if (!info.available) throw new Error(info.reason || 'Push ist auf dem Server nicht verfügbar');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    const appKey = b64ToBytes(info.publicKey);
+    if (sub) {
+      const current = sub.options && sub.options.applicationServerKey
+        ? new Uint8Array(sub.options.applicationServerKey) : null;
+      if (current && current.join() !== appKey.join()) { await sub.unsubscribe(); sub = null; }
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+    await api('/api/push/subscribe', { method: 'POST',
+      body: { subscription: sub.toJSON(), minSignal: store.get('minSignal', 'BUY') } });
+    toast('Push ist aktiv ✓');
+  } catch (e) {
+    if (!handleError(e)) toast(`Push konnte nicht aktiviert werden: ${e.message}`);
+  } finally {
+    S.push.busy = false;
+    await refreshPush();
+  }
+}
+
+async function disablePush() {
+  S.push.busy = true;
+  render();
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {});
+      await sub.unsubscribe();
+    }
+    toast('Push ausgeschaltet');
+  } finally {
+    S.push.busy = false;
+    await refreshPush();
+  }
+}
+
+async function setMinSignal(value) {
+  store.set('minSignal', value);
+  const st = S.push.state;
+  if (st && st.subscribed && st.sub) {
+    try {
+      await api('/api/push/subscribe', { method: 'POST', body: { subscription: st.sub.toJSON(), minSignal: value } });
+      toast(value === 'STRONG_BUY' ? 'Nur noch starke Kaufsignale' : 'Alle Kaufsignale');
+    } catch (e) { if (!handleError(e)) toast(e.message); }
+  }
+  await refreshPush();
+}
+
+async function testPush() {
+  const st = S.push.state;
+  if (!st || !st.sub) return;
+  try {
+    await api('/api/push/test', { method: 'POST', body: { endpoint: st.sub.endpoint } });
+    toast('Test-Push gesendet – kommt in wenigen Sekunden');
+  } catch (e) { if (!handleError(e)) toast(e.message); }
+}
+
+function viewSettings() {
+  if (!S.push.state) setTimeout(refreshPush, 0);
+  const st = S.push.state;
+  const key = store.get('key', '');
+  let push;
+  if (!st) push = '<p>Prüfe …</p>';
+  else if (!st.supported) push = `<p>${esc(st.reason)}</p>`;
+  else {
+    const min = st.minSignal || 'BUY';
+    push = `
+      <div class="setting"><div><b>Status</b><small>${st.subscribed ? 'Aktiv – neue Signale kommen als Mitteilung'
+        : st.permission === 'denied' ? 'Blockiert – in den iPhone-Einstellungen unter Mitteilungen → Meme Radar erlauben'
+          : 'Aus'}</small></div>
+        ${st.subscribed
+          ? `<button class="btn danger" data-action="push-off" ${S.push.busy ? 'disabled' : ''}>Ausschalten</button>`
+          : `<button class="btn green" data-action="push-on" ${S.push.busy || st.permission === 'denied' ? 'disabled' : ''}>${S.push.busy ? '…' : 'Aktivieren'}</button>`}
+      </div>
+      <div class="setting"><div><b>Melden bei</b><small>Welche Signale eine Mitteilung auslösen</small></div>
+        <div class="seg"><button data-min="BUY" class="${min === 'BUY' ? 'on' : ''}">Kaufsignal</button><button data-min="STRONG_BUY" class="${min === 'STRONG_BUY' ? 'on' : ''}">Nur stark</button></div>
+      </div>
+      ${st.subscribed ? `<div class="setting"><div><b>Test</b><small>Prüft, ob Mitteilungen ankommen</small></div>
+        <button class="btn secondary" data-action="push-test">Test-Push</button></div>` : ''}`;
+  }
+  const install = isStandalone() ? '' : `
+    <h3 class="section-title">Als App installieren</h3>
+    <div class="callout info">${isIOS() ? `So kommt Meme Radar auf deinen Home-Bildschirm:
+      <ol><li>Unten in Safari auf <b>Teilen</b> tippen (Quadrat mit Pfeil).</li>
+      <li><b>„Zum Home-Bildschirm“</b> wählen und „Hinzufügen“ tippen.</li>
+      <li>Meme Radar vom Home-Bildschirm öffnen, Schlüssel eingeben, dann hier Push aktivieren.</li></ol>`
+      : 'Im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ wählen.'}</div>`;
+  return `
+    ${install}
+    <h3 class="section-title">Push-Benachrichtigungen</h3>
+    <div class="panel">${push}</div>
+    <h3 class="section-title">Verbindung</h3>
+    <div class="panel">
+      <div class="setting"><div><b>Server</b><small>${esc(location.host)}</small></div><span class="badge s-BUY">verbunden</span></div>
+      <div class="setting"><div><b>Zugangsschlüssel</b><small>•••• •••• ${esc(key.slice(-4))}</small></div>
+        <button class="btn secondary" data-action="logout">Trennen</button></div>
+      <div class="setting"><div><b>Scan-Intervall</b><small>${S.data ? `${esc(S.data.interval)} s · Version ${esc(S.data.version)}` : '–'}</small></div></div>
+    </div>
+    <h3 class="section-title">Wichtig</h3>
+    <div class="callout warn">Keine Anlageberatung. Die Signale messen, was gerade passiert – sie sagen keine Kurse voraus.
+      Meme-Coins können jederzeit 90 % und mehr verlieren. Kaufe nur, was du verlieren kannst, und lege vorher fest, wann du verkaufst.</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Einrichtung (Zugangsschlüssel)
+// ---------------------------------------------------------------------------
+function viewSetup() {
+  return `
+  <div class="setup">
+    <img src="/icons/icon-192.png" alt="">
+    <h2>Mit deinem Radar verbinden</h2>
+    <p>Gib den Zugangsschlüssel ein. Er steht im Terminal, in dem <code>python3 -m memetracker server</code> läuft.</p>
+    <div class="field"><input class="input mono setup-key" id="setup-key" placeholder="XXXX-XXXX-XXXX" autocomplete="off"
+      autocapitalize="characters" spellcheck="false"></div>
+    <button class="btn block" data-action="connect">Verbinden</button>
+  </div>`;
+}
+
+async function connect() {
+  const key = normKey($('#setup-key').value);
+  if (key.length < 8) { toast('Bitte den vollständigen Schlüssel eingeben'); return; }
+  store.set('key', key);
+  S.data = null;
+  S.error = null;
+  render();
+  await loadSignals();
+  if (store.get('key')) {
+    toast('Verbunden ✓');
+    if (!location.hash) location.hash = '#/signale';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ereignisse
+// ---------------------------------------------------------------------------
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (err) { /* egal */ }
+    ta.remove();
+  }
+  toast('Adresse kopiert – jetzt in Fomo einfügen');
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-filter],[data-copy],[data-recheck],[data-action],[data-min]');
+  if (!el) return;
+  if (el.dataset.filter) {
+    S.filter = el.dataset.filter;
+    store.set('filter', S.filter);
+    render();
+  } else if (el.dataset.copy) {
+    copy(el.dataset.copy);
+  } else if (el.dataset.recheck) {
+    const [chain, address] = el.dataset.recheck.split('|');
+    fetchToken(chain, address, { force: true });
+  } else if (el.dataset.min) {
+    setMinSignal(el.dataset.min);
+  } else {
+    const a = el.dataset.action;
+    if (a === 'connect') connect();
+    else if (a === 'check') runCheck();
+    else if (a === 'paste') {
+      navigator.clipboard.readText().then((t) => { $('#check-addr').value = (t || '').trim(); })
+        .catch(() => toast('Einfügen nicht erlaubt – lange ins Feld tippen und „Einfügen“ wählen'));
+    } else if (a === 'push-on') enablePush();
+    else if (a === 'push-off') disablePush();
+    else if (a === 'push-test') testPush();
+    else if (a === 'logout') {
+      store.del('key');
+      S.data = null;
+      render();
+    }
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'setup-key') connect();
+  if (e.target.id === 'check-addr') runCheck();
+});
+
+// Kaputte Token-Bilder ausblenden (CSP erlaubt keine Inline-Handler)
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img && img.tagName === 'IMG' && img.hasAttribute('data-fallback')) img.remove();
+}, true);
+
+$('#refresh').addEventListener('click', () => loadSignals());
+$('#back').addEventListener('click', () => {
+  const r = route();
+  if (history.length > 1) history.back();
+  else location.hash = r.args[2] === 'b' ? '#/bilanz' : '#/signale';
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') loadSignals({ quiet: true });
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'open') {
+      const url = new URL(e.data.url, location.origin);
+      location.hash = url.hash || '#/signale';
+      loadSignals({ quiet: true });
+    }
+  });
+}
+
+// Start
+render();
+loadSignals({ quiet: true });
+setInterval(() => { if (document.visibilityState === 'visible') loadSignals({ quiet: true }); }, 30000);
+setInterval(() => { if (document.visibilityState === 'visible') updateStatus(); }, 1000);

@@ -99,13 +99,6 @@ def momentum(m: Market) -> Tuple[int, Dict[str, float], List[str], List[str]]:
     return round(score), {k: round(v, 3) for k, v in comps.items()}, reasons, cautions
 
 
-def _down(signal: str) -> str:
-    """Eine Stufe abwerten (nicht unter NEUTRAL)."""
-    idx = SIGNAL_ORDER.index(signal)
-    floor = SIGNAL_ORDER.index("NEUTRAL")
-    return SIGNAL_ORDER[max(floor, idx - 1)] if idx > floor else signal
-
-
 def _cap(signal: str, maximum: str) -> str:
     return maximum if SIGNAL_ORDER.index(signal) > SIGNAL_ORDER.index(maximum) else signal
 
@@ -119,7 +112,7 @@ def decide(m: Market, mom: int, parts: Dict[str, float], safety: Optional[Safety
       - überhitzt (+300 % in 1h)        -> höchstens BEOBACHTEN (nicht dem Top hinterherrennen)
       - Kurs 1h nicht im Plus oder
         mehr Verkäufer als Käufer       -> höchstens BEOBACHTEN
-      - Dump läuft (−15 % in 5 min)     -> eine Stufe runter
+      - Dump läuft (−15 % in 5 min)     -> höchstens BEOBACHTEN
       - jünger als 60 min               -> höchstens KAUFSIGNAL (nie "stark")
     """
     s = cfg["signals"]
@@ -165,10 +158,7 @@ def decide(m: Market, mom: int, parts: Dict[str, float], safety: Optional[Safety
         limit("WATCH", "Kurs oder Kaufdruck der letzten Stunde nicht positiv")
     if m.change("m5") <= s["dumping_m5_pct"]:
         extra.append(f"Wird gerade abverkauft ({m.change('m5'):+.0f} % in 5 min)")
-        before = signal
-        signal = _down(signal)
-        if signal != before:
-            notes.append("eine Stufe abgewertet (Dump läuft)")
+        limit("WATCH", "Dump läuft – erst Stabilisierung abwarten")
     age = m.age_minutes
     if age is not None and age < cfg["safety"]["young_minutes"]:
         limit("BUY", "sehr jung – höchstens normales Kaufsignal")

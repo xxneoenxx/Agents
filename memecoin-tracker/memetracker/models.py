@@ -5,6 +5,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from .config import CHAINS
+
 TIMEFRAMES = ("m5", "h1", "h6", "h24")
 
 # Reihenfolge = Rang (höher = besser)
@@ -185,4 +187,10 @@ class Evaluation:
             "safety_links": s.links if s else {},
             "safety_errors": s.errors if s else [],
             "sources": m.sources,
+            "chain_label": CHAINS.get(m.chain, {}).get("label", m.chain),
+            "quote_symbol": m.quote_symbol,
+            "image_url": m.image_url if m.image_url.startswith("https://") else "",
+            "websites": [w for w in m.websites if w.startswith("https://")],
+            "socials": [s_ for s_ in m.socials if (s_.get("url") or "").startswith("https://")],
+            "boosts": m.boosts,
         }

@@ -5,8 +5,9 @@ import csv
 import html
 import json
 import os
+import statistics
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from .config import CHAINS
 from .http import HttpClient, HttpError
@@ -110,3 +111,87 @@ def read_log(path: str) -> List[Dict[str, str]]:
         return []
     with open(path, "r", encoding="utf-8") as fh:
         return list(csv.DictReader(fh, delimiter=";"))
+
+
+def dispatch_signals(evaluations: Iterable[Evaluation], cfg: Dict[str, Any], state: AlertState, http: HttpClient,
+                     telegram: bool = False, push: Any = None,
+                     say: Callable[[str, bool], None] = lambda msg, err: None) -> List[Evaluation]:
+    """Neue Kaufsignale ins Logbuch schreiben und per Telegram/Push melden.
+
+    ``push`` ist ein Objekt mit ``notify(ev) -> int`` (Anzahl erreichter Geräte), z. B. der PushManager
+    des Servers. ``say(text, ist_fehler)`` bekommt Statusmeldungen für die Konsole.
+    """
+    min_rank = signal_rank(cfg["alert_min_signal"])
+    tg = cfg["telegram"]
+    sent: List[Evaluation] = []
+    for ev in evaluations:
+        if signal_rank(ev.signal) < min_rank:
+            continue
+        if not state.should_alert(ev.market.key, ev.signal, cfg["alert_cooldown_hours"]):
+            continue
+        log_signal(cfg["signal_log"], ev)
+        if telegram:
+            err = send_telegram(http, tg["bot_token"], tg["chat_id"], telegram_text(ev))
+            say(f"Telegram-Fehler: {err}" if err else f"→ Telegram-Alarm gesendet: ${ev.market.symbol}", bool(err))
+        if push is not None:
+            reached = push.notify(ev)
+            if reached:
+                say(f"→ Push an {reached} Gerät(e) gesendet: ${ev.market.symbol}", False)
+        state.mark(ev.market.key, ev.signal)
+        sent.append(ev)
+    state.save()
+    return sent
+
+
+def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50) -> Dict[str, Any]:
+    """Wie haben sich die geloggten Kaufsignale seitdem entwickelt? (Preis beim Signal vs. jetzt)"""
+    first: Dict[str, Dict[str, str]] = {}
+    for row in read_log(cfg["signal_log"]):
+        if row.get("signal") in ("BUY", "STRONG_BUY"):
+            first.setdefault(f"{row['chain']}:{row['adresse']}", row)
+
+    by_chain: Dict[str, List[str]] = {}
+    for row in first.values():
+        if row["chain"] in CHAINS:
+            by_chain.setdefault(row["chain"], []).append(row["adresse"])
+    now: Dict[str, Any] = {}
+    for chain, addrs in by_chain.items():
+        for market in dex.best_markets(chain, addrs).values():
+            now[market.key.lower()] = market
+
+    rows: List[Dict[str, Any]] = []
+    for key, row in sorted(first.items(), key=lambda kv: kv[1]["zeit"], reverse=True)[:limit]:
+        then = _float(row.get("preis_usd"))
+        market = now.get(key.lower())
+        current = market.price_usd if market else None
+        change = (current / then - 1) * 100 if then and current else None
+        if market is not None and (market.liquidity_usd or 0) < 1000 and not market.is_bonding_curve:
+            change = -100.0  # Liquidität weg -> praktisch Totalverlust
+        rows.append({
+            "time": row["zeit"], "chain": row["chain"],
+            "chain_label": CHAINS.get(row["chain"], {}).get("label", row["chain"]),
+            "address": row["adresse"], "symbol": row["symbol"], "signal": row["signal"],
+            "price_then": then, "price_now": current,
+            "change_pct": None if change is None else round(change, 2),
+            "url": row.get("dexscreener", ""),
+        })
+
+    changes = [r["change_pct"] for r in rows if r["change_pct"] is not None]
+    summary = None
+    if changes:
+        summary = {
+            "count": len(changes),
+            "win_rate": round(sum(1 for x in changes if x > 0) / len(changes) * 100, 1),
+            "avg": round(statistics.mean(changes), 2),
+            "median": round(statistics.median(changes), 2),
+            "big_wins": sum(1 for x in changes if x >= 50),
+            "big_losses": sum(1 for x in changes if x <= -50),
+        }
+    return {"rows": rows, "summary": summary}
+
+
+def _float(value: Any) -> Optional[float]:
+    try:
+        return float(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None

@@ -5,6 +5,10 @@ Fomo unterstützt. Er prüft jeden Kandidaten auf **Sicherheit** (Rug Pull, Hone
 und auf **Momentum** (Trend, Kaufdruck, Volumen). Für die besten Treffer gibt er ein **Kaufsignal** mit
 Begründung aus. Ob du kaufst, entscheidest du: Die Contract-Adresse kopieren und in Fomo suchen.
 
+**Neu: die iPhone-App „Meme Radar“.** Alle Signale, Details und Sicherheits-Checks aufs Handy, dazu
+Push-Benachrichtigungen bei neuen Kaufsignalen. Die Einrichtung steht im Abschnitt
+[iPhone-App](#iphone-app-mit-push-benachrichtigungen).
+
 > **Keine Anlageberatung.** Die Signale messen, was *jetzt gerade* passiert. Sie sagen keine Kurse voraus.
 > Meme-Coins können jederzeit 90 % und mehr verlieren. Lies vorher [SICHERHEIT.md](SICHERHEIT.md).
 
@@ -33,6 +37,7 @@ python3 -m memetracker scan
 | `python3 -m memetracker check <ADRESSE>` | Prüft einen bestimmten Token komplett, zum Beispiel einen, den du in Fomo gesehen hast. Bei EVM-Adressen wird die Chain automatisch gesucht, sonst `--chain base`. |
 | `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale seitdem entwickelt haben, mit Trefferquote. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |
+| `python3 -m memetracker server` | Startet die **iPhone-App** samt Push-Benachrichtigungen. Scannt dabei dauerhaft wie `watch` (siehe unten). |
 
 ## So nutzt du es mit Fomo
 
@@ -68,6 +73,76 @@ kopiert, und du kannst sie in Fomo einfügen.
 GeckoTerminal-Trending und neue Pools, RugCheck meistgesehen) → Marktdaten laden → Vorfilter
 (Liquidität, Market Cap, Alter, Volumen, Stablecoins und Aktien-Token raus) → Momentum berechnen → die
 Top 30 tief prüfen (RugCheck bzw. GoPlus + Honeypot.is) → Signal.
+
+## iPhone-App mit Push-Benachrichtigungen
+
+Die App heißt **Meme Radar**. Sie ist eine Web-App: Du fügst sie über Safari zum Home-Bildschirm hinzu,
+danach hat sie ein eigenes Icon, läuft im Vollbild und bekommt **echte Push-Mitteilungen**, wie eine
+App aus dem App Store. Ein Mac, Xcode oder ein Apple-Developer-Account sind nicht nötig.
+
+**Was die App kann:**
+- **Signale:** alle Kauf- und Beobachtungssignale live, mit Filter. Sie aktualisiert sich alle 30 Sekunden.
+- **Details zu jedem Token:** Scores, Kurse, Holder, alle Sicherheits-Checks, Links und ein großer Button
+  **„Adresse kopieren“**, um die Adresse direkt in Fomo einzufügen.
+- **Prüfen:** Adresse einfügen (z. B. aus Fomo) und den kompletten Check bekommen.
+- **Bilanz:** wie sich die bisherigen Signale entwickelt haben, mit Trefferquote.
+- **Push:** Mitteilung bei jedem neuen Kaufsignal, wahlweise nur bei starken. Ein Tipp auf die
+  Mitteilung öffnet direkt den Token. Das App-Icon zeigt als Badge die Zahl der aktuellen Kaufsignale.
+
+**So funktioniert es:** Der Tracker läuft als Server auf einem Rechner, der an bleibt (PC, Mac,
+Raspberry Pi oder kleiner Cloud-Server). Er scannt, liefert die App aus und schickt die Pushes.
+Das iPhone verbindet sich über eine **HTTPS-Adresse**. Ohne HTTPS erlaubt iOS keine Push-Mitteilungen.
+
+### 1. Server starten
+
+```bash
+pip install cryptography          # einmalig, für die Push-Verschlüsselung
+python3 -m memetracker server
+```
+
+Im Terminal erscheint dein **Zugangsschlüssel** (z. B. `FQWE-G2EZ-HXDU`). Nur wer ihn kennt, sieht die
+Daten und kann sich für Push anmelden. Am PC kannst du die App sofort unter
+`http://localhost:8080/?key=DEIN-SCHLÜSSEL` ausprobieren.
+
+### 2. HTTPS-Adresse einrichten (empfohlen: Tailscale Funnel, kostenlos)
+
+1. [Tailscale](https://tailscale.com/download) auf dem Rechner mit dem Server installieren und anmelden.
+2. In einem zweiten Terminal ausführen:
+   ```bash
+   tailscale funnel --bg 8080
+   ```
+   Beim ersten Mal zeigt Tailscale einen Link, über den du HTTPS bzw. Funnel einmalig freischaltest.
+   Danach bekommst du eine feste Adresse wie `https://mein-pc.tail1234.ts.net`. Auf dem iPhone brauchst
+   du **kein** Tailscale, die Adresse ist ganz normal im Internet erreichbar.
+3. Optional die Adresse in `config.json` unter `server.public_url` eintragen. Dann zeigt der Server beim
+   Start den fertigen iPhone-Link an.
+
+Alternative mit eigenem Cloud-Server und eigener Domain: `caddy reverse-proxy --from deine-domain.de --to localhost:8080`.
+Nimm keine Adresse, die sich bei jedem Start ändert (z. B. Cloudflare-„Quick Tunnels“). App und Push hängen
+an der Adresse.
+
+### 3. Auf dem iPhone installieren (iOS 16.4 oder neuer)
+
+1. In **Safari** `https://deine-adresse/?key=DEIN-SCHLÜSSEL` öffnen.
+2. **Teilen** (Quadrat mit Pfeil) → **„Zum Home-Bildschirm“**. Achte darauf, dass „Als Web-App öffnen“
+   eingeschaltet ist, dann auf **Hinzufügen** tippen.
+3. **Meme Radar vom Home-Bildschirm öffnen** und den Zugangsschlüssel eingeben. iOS trennt den Speicher
+   der installierten App von Safari, deshalb fragt die App einmal nach dem Schlüssel.
+4. **Einstellungen → Push-Benachrichtigungen → Aktivieren** und Mitteilungen erlauben.
+5. Mit **„Test-Push“** prüfen, ob alles ankommt.
+
+> Hast du „Nicht erlauben“ getippt, fragt iOS kein zweites Mal. Freigeben kannst du es dann unter
+> iPhone-Einstellungen → Mitteilungen → Meme Radar.
+
+### Gut zu wissen
+
+- **Der Rechner muss laufen**, sonst gibt es keine Scans und keine Pushes. Am PC den Ruhezustand
+  abschalten. Ideal ist ein Raspberry Pi oder ein kleiner Cloud-Server (ab ca. 4 €/Monat).
+- **Telegram** kann parallel laufen. Sind die Telegram-Variablen gesetzt, schickt der Server beides.
+- **Schlüssel neu erzeugen:** Server stoppen und `.memetracker_server.json` löschen. Danach gibt es einen
+  neuen Zugangsschlüssel und neue Push-Schlüssel, und die Geräte müssen Push einmal neu aktivieren.
+- `--host 0.0.0.0` macht den Server auch im WLAN erreichbar. Zum Anschauen reicht das, für Push braucht
+  das iPhone trotzdem HTTPS.
 
 ## Telegram-Alarme einrichten (optional, 3 Minuten)
 
@@ -111,6 +186,9 @@ behält den Standardwert. Häufige Anpassungen:
 | `signale.html` | Dashboard mit allen geprüften Tokens (Filter: Kaufsignale / Beobachten / Alle) |
 | `signal_log.csv` | Logbuch aller Kaufsignale (Zeit, Preis, Scores). Grundlage für `bilanz`, lässt sich in Excel öffnen. |
 | `.memetracker_state.json` | Merkt sich, welche Signale schon gemeldet wurden |
+| `signale.json` | Letzter Scan für die App, damit nach einem Neustart sofort Daten da sind |
+| `.memetracker_server.json` | **Geheim:** Zugangsschlüssel und Push-Schlüssel des Servers. Nicht weitergeben. |
+| `push_subscriptions.json` | Für Push angemeldete Geräte |
 
 ## Grenzen (ehrlich)
 
@@ -133,3 +211,5 @@ python3 -m unittest -v      # Offline-Tests mit echten API-Antworten in tests/fi
 
 Aufbau: `sources.py` (APIs) → `scanner.py` (Ablauf) → `safety.py` (Sicherheit) + `scoring.py`
 (Momentum/Signal) → `output.py` (Terminal/HTML) und `alerts.py` (Telegram/Logbuch).
+iPhone-App: `server.py` (Scan-Schleife, JSON-API, Push-Verwaltung), `webpush.py` (Web-Push-Verschlüsselung
+nach RFC 8291/8292, nur mit `cryptography`) und `webapp/` (App-Oberfläche, Service Worker, Icons).
