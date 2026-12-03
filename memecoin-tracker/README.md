@@ -107,9 +107,10 @@ Push kommt → innerhalb von einer Minute kaufen oder auslassen.
 4 % für Kauf und Verkauf. Ein Trade muss also über 4 % steigen, bevor er Gewinn bringt. Größere Einsätze senken
 die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
-> **Stand nach 6 Stunden Papiertest:** „Meiden“ und das Mindestalter schützen zuverlässig vor Rugs. Einen
-> Gewinn nach Kosten hat aber noch keine Kaufregel in allen Testphasen gebracht. Die aktuelle Regel verliert am
-> wenigsten. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
+> **Stand nach 8 Stunden Papiertest (4 Phasen):** „Meiden“, Mindestalter und Liquiditätsgrenze schützen vor den
+> meisten Rugs, und die aktuelle Regel (v4) verliert von allen getesteten Regeln am wenigsten. Mit Fomos Gebühr bei
+> kleinen Orders (2 % je Seite) hat aber noch keine Regel Gewinn gemacht: 100 € wurden mit v4 in der Simulation zu
+> 88,68 €, ohne Gebühr wären es 110,28 € gewesen. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
 
 | Signal | Bedeutung |
 |---|---|

@@ -1,7 +1,7 @@
 # Papiertest: Wie gut sind die Signale wirklich?
 
-Der Bot wurde live gegen den echten Markt getestet, ohne echtes Geld. Jede Minute ein Scan, alle 30 Sekunden
-die Kurse aller gesehenen Coins. Danach wurde für jedes Signal ausgerechnet, was passiert wäre:
+Der Bot wurde live gegen den echten Markt getestet, ohne echtes Geld. Jede Minute ein Scan (ab Phase 4 alle
+30 Sekunden), alle 30 Sekunden die Kurse aller gesehenen Coins. Danach wurde für jedes Signal ausgerechnet, was passiert wäre:
 Einstieg **60 Sekunden nach dem Signal** (Reaktionszeit), Kosten für Gebühr und Slippage, Ausstieg nach 30 Minuten
 oder nach Take-Profit/Stop-Loss.
 
@@ -210,3 +210,94 @@ Mit 100 € und dem Plan zusammengezählt über alle drei Phasen: v3 −6,52 €
 Gewinnmaschine. Echtes Geld höchstens in kleinen Beträgen, die du verlieren kannst. Für bessere Regeln braucht es
 einen längeren Papiertest über mehrere Tage, inklusive Abend und Wochenende (US-Handelszeit), damit genug Trades
 in verschiedenen Marktphasen zusammenkommen.
+
+## Verbesserungssuche nach Phase 3 → Strategie v4
+
+Auf den 6 Stunden Kursdaten aus Phase 1–3 getestet, **ohne stabilen Vorteil** über alle Phasen:
+
+- **Trailing-Stop** (verkaufen, wenn der Kurs 5–20 % unter sein Hoch fällt): jede Variante schlechter als
+  einfach nach 10 Minuten zu verkaufen.
+- **Dips kaufen** bei Coins, die in 6 Stunden stark gestiegen sind: im Schnitt im Minus.
+- **Neu in Trending, Boosts oder Profilen:** zu wenige Fälle, kein erkennbarer Vorteil.
+- **Länger halten** (20, 30, 60 Minuten): jedes Mal schlechter.
+- **Weitere Kennzahlen** (Kaufdruck der letzten 5 Minuten, Volumen-Beschleunigung, Ab- und Zufluss von
+  Liquidität): kein stabiler Vorteil.
+
+Gut belegt und als **v4** eingebaut:
+
+1. **Echte Fomo-Gebühren.** Auf Solana kostet eine Order zwischen 5 und 47,50 USDC 2 % Gebühr, von 47,50 bis
+   190 USDC pauschal 0,95 USDC, darüber 0,5 %
+   ([CryptoSlate](https://cryptoslate.com/fomo-fees-erased-gains-for-32-of-its-pre-fee-winning-solana-wallets/)).
+   Bei 15 € Einsatz sind das zusammen etwa 4 % für Kauf und Verkauf, plus Slippage. Die Auswertung rechnet
+   seitdem mit dieser Staffel statt mit pauschal 2 %.
+2. **Schnell kaufen.** Einstieg nach 60 Sekunden lag ungefähr bei null, nach 120 Sekunden im Schnitt 4–6 % pro
+   Trade schlechter. Der Bot scannt deshalb alle 30 statt alle 60 Sekunden, und im Plan steht „nur innerhalb von
+   60 s kaufen“.
+3. **Mindestens 25.000 $ Liquidität.** Die schlimmsten Abstürze (−27 % bis −44 % in 10 Minuten) kamen aus dünnen
+   Pools.
+
+## Phase 4 (03.12.2026, 12:55–14:47 UTC, Strategie v4, Scan alle 30 Sekunden)
+
+224 Scans, 1.908 Coins beobachtet, 141.954 Kurspunkte. Zusätzlich wurden junge Coins ab 3 Minuten tief geprüft,
+um die Vermutung „junge Coins mit hoher Sicherheit laufen gut“ aus Phase 1–3 zu testen.
+
+### Die drei v4-Trades (15 € Einsatz, nach 10 min verkaufen, Notbremse −25 %)
+
+| Einstieg (UTC) | Coin | Signal | Ergebnis brutto | Bester Stand |
+|---|---|---|---|---|
+| 13:00 | S-CLAUDIA | 🟢 Kauf | +22,2 % | +60,9 % |
+| 13:18 | S-CLAUDIA | 🟢🟢 Stark | −48,5 % (Notbremse rutschte durch) | ±0 % |
+| 14:24 | SLOP | 🟢 Kauf | −26,6 % (Notbremse) | ±0 % |
+
+Mit 100 € und dem Plan: **90,21 €** (−9,79 €). Das Starksignal kam 18 Minuten nach dem Kaufsignal, als der Coin
+schon +65 % in der Stunde gestiegen war: genau am Hoch. Danach fiel er in 2 Minuten um fast die Hälfte, schneller
+als die Notbremse greifen konnte. Ein Einzelfall, aber ein typisches Muster bei Momentum-Signalen.
+
+Die Vermutung zu jungen Coins hat sich **nicht bestätigt**: Coins zwischen 15 und 60 Minuten mit Sicherheit
+≥ 80 lagen in Phase 4 bei −11,6 % pro Trade (15 Trades). Die großen Raketen (+300 % bis +26.000 %) waren beim
+ersten Auftauchen wieder 1–4 Minuten alt und noch auf der Bonding-Curve oder ohne Liquidität, also nicht sinnvoll
+handelbar.
+
+## Fazit nach 8 Stunden (4 Phasen)
+
+Alle Regeln mit demselben Handelsplan (10 min halten, Notbremse −25 %, Einstieg nach 60 s, Wiedereinstieg) und
+**echten Fomo-Kosten** bei 15 € Einsatz (Gebühr nach Staffel plus Slippage). Ø netto pro Trade:
+
+| Regel | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Gesamt | 100 € werden zu |
+|---|---|---|---|---|---|---|
+| Zufällig: alle Coins ab 60 min, ≥ 25.000 $ Liq., ohne ⛔ | −6,5 % | −3,7 % | −4,9 % | −5,2 % | 302 Trades, Ø −5,1 % | 14,23 € |
+| v1 | −9,2 % | +0,1 % | −5,3 % | −10,9 % | 119 Trades, Ø −5,8 % | 9,03 € |
+| v2 | −2,4 % | −4,6 % | −16,3 % | −12,7 % | 78 Trades, Ø −7,8 % | 16,14 € |
+| v3 | −1,4 % | −1,4 % | −8,1 % | −9,8 % | 56 Trades, Ø −4,1 % | 65,39 € |
+| **v4 (aktuell)** | +12,7 % | −1,4 % | −3,0 % | −21,8 % | 36 Trades, Ø −2,1 % | **88,68 €** |
+
+**Scanzeit und Reaktionszeit** (v3, Ø netto pro Trade): Einstieg nach 15 s −4,1 %, 30 s −4,4 %, 60 s −4,1 %,
+90 s −4,7 %, 120 s −8,4 %. Schneller als alle 30 Sekunden zu scannen bringt also nichts, langsamer als eine Minute
+zu reagieren kostet deutlich. **Haltedauer** (v4): 3 min −3,9 %, 5 min −5,9 %, **10 min −2,1 %**, 15 min −5,8 %,
+20 min −7,7 %.
+
+**Einsatzgröße** (v4, alle 4 Phasen): 10 € → 92,66 € · 15 € → 88,68 € · 25 € → 80,12 € · 45 € (max. 2
+gleichzeitig) → 65,09 € · 87 € (nur 1 Trade gleichzeitig) → 64,27 €. Größere Einsätze senken die Gebühr in Prozent,
+verlieren aber mehr, weil die Regel vor Gebühren kaum im Plus ist.
+
+**Was die Gebühr ausmacht** (v4, 15 € Einsatz, Gebühr je Seite): 0 % → 110,28 € · 0,5 % → 104,88 € ·
+1 % → 99,48 € · **2 % (Fomo) → 88,68 €**. Vor Gebühren lag v4 bei +2,1 % pro Trade, bei 36 Trades schwankt dieser
+Wert aber um ±3 Prozentpunkte. Von null ist er also nicht zu unterscheiden.
+
+**Kennzahlen:** Von 18 Kennzahlen war nur ein Bereich in allen vier Phasen vor Gebühren im Plus: Sicherheit
+80–95 mit Ø +1,2 % pro Trade. Das ist weniger als die Gebühr.
+
+**Was sicher ist:**
+- v4 verliert von allen Regeln am wenigsten und deutlich weniger als zufällig gekaufte Coins.
+- 30-Sekunden-Scans und schneller Einstieg sind richtig, 10 Minuten halten ist die beste Haltedauer.
+- „Meiden“, Mindestalter und Liquiditätsgrenze schützen vor den meisten Rugs.
+
+**Was nicht erreicht ist:**
+- **Mit Fomos Gebühren bei kleinen Orders (2 % je Seite) hat keine getestete Regel Gewinn gemacht.** Erst bei etwa
+  1 % Gebühr je Seite wäre v4 auf null gekommen.
+- v4 hat in Phase 4 nur 3 Trades gemacht. Die Zahlen beruhen auf 8 Stunden an einem einzigen Tag.
+
+**Empfehlung:** Die Regel bleibt v4. Weitere Schwellen auf diese Daten anzupassen, hieße dem Zufall
+hinterherzulaufen. Die Signale sind ein Filter gegen die schlimmsten Fehler, keine Gewinnmaschine. Echtes Geld
+höchstens in Beträgen, die du verlieren kannst. Der größte Hebel ist die Gebühr. Prüf in der App, welche Gebühr bei
+deinem Einsatz wirklich anfällt und ob Fomo selbst einen Rabatt anbietet.
