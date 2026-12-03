@@ -158,3 +158,55 @@ Zum Vergleich mit demselben Plan über 4 Stunden: v1 75,53 €, v2 93,37 €.
 - Beide Phasen liefen am europäischen Morgen in einem ruhigen bis leicht fallenden Meme-Markt. Am Abend
   (US-Handelszeit) kann es anders aussehen.
 - 32 Trades sind eine kleine Stichprobe. Ein paar Ausreißer können das Ergebnis drehen.
+
+## Phase 3 (03.12.2026, 09:42–11:33 UTC, Strategie v3, ganz neue Daten)
+
+112 Scans · 1.683 Coins beobachtet · 121.484 Kurspunkte. Der Markt war schwächer als in Phase 2: Marktampel im
+Median −1,4 %/h, in 17 von 112 Scans rot, nur einmal grün. Der Lauf wurde nach 55 Minuten durch einen Neustart
+des Servers unterbrochen und im selben Ordner fortgesetzt.
+
+### Ergebnis mit dem Handelsplan (nach 10 min verkaufen, Notbremse −25 %, 2 % Kosten, Wiedereinstieg)
+
+| Regel | Trades | Ø netto | Gewinnquote | 100 € (Plan 15 €, Fomo-Kosten) |
+|---|---|---|---|---|
+| v1 | 26 | −3,0 % | 46 % | 91,38 € |
+| v2 | 12 | −13,9 % | 25 % | 76,45 € |
+| v3 | 14 | −5,9 % | 36 % | 89,20 € |
+
+**v3 hat den Test auf neuen Daten nicht bestanden.** 8 der 14 Trades waren derselbe Coin (KAZUNON, ungefähr
+±0), und vier Trades fielen innerhalb von 10 Minuten durch die Notbremse (−27 % bis −44 %). Zwei davon waren
+Coins mit wenig Liquidität (14.000–18.000 $), die kurz vorher in 5 Minuten um mehr als 10 % gestiegen waren.
+
+## Fazit nach 6 Stunden (3 Phasen)
+
+Alle Regeln mit demselben Handelsplan (10 min halten, Notbremse −25 %, 2 % Kosten, Wiedereinstieg):
+
+| Regel | Phase 1 | Phase 2 | Phase 3 | Gesamt | Gewinnquote |
+|---|---|---|---|---|---|
+| Zufällig: alle Coins ab 60 min ohne ⛔ | −3,5 % | −1,6 % | −4,7 % | 353 Trades, Ø −3,3 % | 33 % |
+| v1 | −6,9 % | +1,1 % | −3,0 % | 94 Trades, Ø −3,0 % | 41 % |
+| v2 | +0,1 % | −4,7 % | −13,9 % | 57 Trades, Ø −5,2 % | 37 % |
+| v3 | +1,0 % | −0,3 % | −5,9 % | 46 Trades, Ø −1,7 % | 46 % |
+
+Mit 100 € und dem Plan zusammengezählt über alle drei Phasen: v3 −6,52 €, v1 −33,09 €, v2 −30,18 €.
+
+**Was sicher ist:**
+- **„Meiden“ stimmt.** In Phase 1 und 2 wurden 39 von 44 gemiedenen Coins gerugged.
+- **Mindestens 60 Minuten Alter schützt vor Rugs.** Bei v2 und v3 (beide erst ab 60 Minuten Alter) wurde in
+  103 Trades kein Coin innerhalb der Haltedauer gerugged.
+- **Ganz neue Coins früh kaufen (Sniping) verliert** in jeder getesteten Variante, auch mit Take-Profit.
+- **Kurz halten ist besser als lang.** Über alle Phasen zusammen waren alle Regeln mit 30 Minuten Haltedauer
+  deutlich schlechter als mit 10 (v3: −7,0 % statt −1,7 % pro Trade).
+
+**Was nicht erreicht ist:**
+- **Keine Regel hat in allen drei Phasen Gewinn gemacht.** v3 verliert am wenigsten und ist etwa 1,5 Prozentpunkte
+  pro Trade besser als zufällig gekaufte ältere Coins, liegt nach Kosten aber im Minus (mit echten Fomo-Kosten
+  etwa −1 % pro Trade).
+- Varianten, die über alle Daten leicht im Plus lagen (z. B. v3 nur mit Liquidität ab 25.000 $ oder Alter ab 3 h),
+  waren in Phase 3 ebenfalls im Minus. Solche Schwellen jetzt einzubauen, hieße dem Zufall hinterherzulaufen.
+- Alle drei Phasen liefen am selben Vormittag (europäische Zeit) in einem ruhigen bis fallenden Meme-Markt.
+
+**Empfehlung:** Die Kaufsignale sind ein Filter, der die schlimmsten Fehler vermeidet, aber noch keine
+Gewinnmaschine. Echtes Geld höchstens in kleinen Beträgen, die du verlieren kannst. Für bessere Regeln braucht es
+einen längeren Papiertest über mehrere Tage, inklusive Abend und Wochenende (US-Handelszeit), damit genug Trades
+in verschiedenen Marktphasen zusammenkommen.

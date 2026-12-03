@@ -97,6 +97,10 @@ Notbremse. Im Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten 
 Dashboard, in der App, in der Push-Nachricht und bei Telegram. Weil der Einstieg schnell gehen muss, gilt:
 Push kommt → innerhalb von etwa einer Minute kaufen oder auslassen.
 
+> **Stand nach 6 Stunden Papiertest:** „Meiden“ und das Mindestalter schützen zuverlässig vor Rugs. Einen
+> Gewinn nach Kosten hat aber noch keine Kaufregel in allen Testphasen gebracht. Die aktuelle Regel verliert am
+> wenigsten. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
+
 | Signal | Bedeutung |
 |---|---|
 | 🟢🟢 **STARKES KAUFSIGNAL** | Alle Kriterien inklusive der starken Schwellen erfüllt |
