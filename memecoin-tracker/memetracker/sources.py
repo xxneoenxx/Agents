@@ -119,15 +119,24 @@ class DexScreener:
         """Pro Token den liquidesten Pool als Market zurückgeben (Key = normierte Adresse)."""
         wanted = {norm_address(chain, a) for a in addresses}
         best: Dict[str, Dict[str, Any]] = {}
+        oldest: Dict[str, int] = {}
         for pair in self.pairs_for_tokens(chain, addresses):
             base = pair.get("baseToken") or {}
             key = norm_address(chain, base.get("address", ""))
             if key not in wanted:
                 continue  # Token ist in diesem Pool nur Quote-Token
+            created = pair.get("pairCreatedAt")
+            if created and (key not in oldest or created < oldest[key]):
+                oldest[key] = created
             current = best.get(key)
             if current is None or _pair_rank(pair) > _pair_rank(current):
                 best[key] = pair
-        return {k: market_from_dexscreener(chain, p) for k, p in best.items()}
+        markets = {k: market_from_dexscreener(chain, p) for k, p in best.items()}
+        # Alter des Tokens = ältester Pool (ein alter Coin mit neuem Pool ist nicht "jung")
+        for k, m in markets.items():
+            if k in oldest:
+                m.created_at_ms = oldest[k]
+        return markets
 
 
 def _pair_rank(pair: Dict[str, Any]) -> Tuple[float, float]:
