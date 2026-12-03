@@ -111,7 +111,7 @@ DEFAULTS: Dict[str, Any] = {
         # Papiertest: Das Momentum älterer Coins hält nur kurz. 10 min halten war besser als 30 min,
         # und enge Take-Profit/Stop-Loss (+20/+30 %) haben mehr gekostet als gebracht. Der Stop ist nur die Notbremse.
         # Kursziel +50 %: selten erreicht, sichert dann aber Spitzen, die sonst in 10 min wieder abbröckeln
-        # (8 h Papiertest, v4: 100 € -> 93,65 € statt 88,68 €). Was darüber geht, entscheidest du selbst.
+        # (10 h Papiertest, v4: 100 € -> 69,29 € statt 64,32 €). Was darüber geht, entscheidest du selbst.
         "take_profit_pct": 50,        # Kursziel: bei +50 % verkaufen (None = kein Ziel)
         "stop_loss_pct": 25,          # Notbremse
         "max_hold_minutes": 10,       # dann verkaufen

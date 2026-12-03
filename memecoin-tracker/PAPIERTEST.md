@@ -324,3 +324,74 @@ noch +22 %). Ein Ziel von +50 % kostet kaum etwas, weil es nur bei echten Spitze
 **Eingebaut:** Ziel +50 % im Handelsplan, Haltedauer bleibt 10 Minuten (spätestens dann verkaufen). Erreicht ein
 Signal-Coin das Ziel, kommt eine eigene Push- und Telegram-Nachricht „🎯 Ziel +50 % erreicht“. Das Ziel ändert
 nichts am Gesamtbild: Auch damit lag v4 über 8 Stunden mit Fomo-Gebühren im Minus (−6,35 €).
+
+## Phase 5 (03.12.2026, 17:37–19:59 UTC, v4 mit Kursziel +50 %, Scan alle 30 Sekunden)
+
+286 Scans, 2.402 Coins beobachtet, 64 davon tief geprüft, 191.028 Kurspunkte. Getestet wurde genau die Version,
+die auch live läuft: v4, Ziel +50 %, spätestens nach 10 Minuten verkaufen, Notbremse −25 %.
+
+### Die drei Kaufsignale (15 € Einsatz, Einstieg 60 s nach dem Signal, echte Fomo-Kosten)
+
+| Signal (UTC) | Coin | Sicherheit | Liquidität | Bester Stand | Ergebnis netto | Ausstieg |
+|---|---|---|---|---|---|---|
+| 17:49 | QMEOW | 100 | 47.000 $ | +4,4 % | −32,9 % | Notbremse |
+| 18:38 | QLM | 100 | 25.000 $ | ±0 % | −29,5 % | Notbremse |
+| 19:04 | QFUD | 100 | 25.000 $ | +6,3 % | −103,3 % | Rug nach 6 Minuten |
+
+Mit 100 € und dem Plan: **75,64 €** (−24,36 €). Das Ziel +50 % wurde nie erreicht, es wäre also keine
+„Ziel erreicht“-Nachricht gekommen.
+
+### Was passiert ist
+
+Alle drei waren Pump.fun-Coins auf Solana mit „Q“ im Namen, und alle drei sahen sicher aus: Liquidität zu 100 %
+verbrannt, Mint und Freeze deaktiviert, keine Steuer, Top-10-Wallets nur 2–17 %, keine Insider, Sicherheit 100.
+Trotzdem fiel bei allen drei innerhalb von 6 bis 31 Minuten nach dem Signal die Liquidität auf rund 1.500 $ und
+der Kurs um 99 % (QMEOW um 18:20, QLM um 19:01, QFUD um 19:10). Weil die Liquidität verbrannt war, wurde sie nicht
+abgezogen. Wahrscheinlich haben viele Wallets gleichzeitig verkauft, die bei RugCheck nicht als zusammengehörig
+auffallen. Laut RugCheck hatten die drei Coins verschiedene Ersteller. Mit den Daten, die der Bot hat (DexScreener,
+RugCheck, GoPlus), war das vorher nicht zu erkennen. Die Notbremse half bei QFUD nicht, weil der Kurs in
+30 Sekunden von +5 % auf −99 % fiel.
+
+Der Abend war insgesamt schlecht: Von 51 Coins mit „Beobachten“ wurden 17 innerhalb von 30 Minuten zum Rug, und
+zufällig gekaufte Coins (ab 60 min, ≥ 25.000 $ Liquidität) lagen bei −8,4 % pro Trade, schlechter als in jeder
+Phase davor. Die großen Raketen waren wie immer beim ersten Auftauchen 1–3 Minuten alt und noch auf der
+Bonding-Curve.
+
+## Fazit nach 10 Stunden (5 Phasen)
+
+Gleicher Handelsplan für alle Regeln (10 min halten, Notbremse −25 %, Einstieg nach 60 s, Wiedereinstieg), echte
+Fomo-Kosten bei 15 € Einsatz. Ø netto pro Trade:
+
+| Regel | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Gesamt | 100 € werden zu |
+|---|---|---|---|---|---|---|---|
+| Zufällig: alle Coins ab 60 min, ≥ 25.000 $ Liq., ohne ⛔ | −6,5 % | −3,7 % | −4,9 % | −5,7 % | −8,4 % | 363 Trades, Ø −5,7 % | 8,02 € |
+| v1 | −9,2 % | +0,1 % | −5,3 % | −10,6 % | −17,3 % | 136 Trades, Ø −7,1 % | 9,03 € |
+| v2 | −2,4 % | −4,6 % | −16,3 % | −12,4 % | −23,2 % | 90 Trades, Ø −9,7 % | 6,98 € |
+| v3 | −1,4 % | −1,4 % | −8,1 % | −9,5 % | −24,2 % | 66 Trades, Ø −6,9 % | 32,12 € |
+| v4 | +12,7 % | −1,4 % | −3,0 % | −21,8 % | −55,2 % | 39 Trades, Ø −6,2 % | 64,32 € |
+| **v4 mit Ziel +50 % (aktuell)** | +14,0 % | −1,4 % | −3,0 % | −12,5 % | −55,2 % | 39 Trades, Ø −5,3 % | **69,29 €** |
+
+*Die Werte für Phase 1–4 weichen leicht von früheren Tabellen ab, weil Kurse aus Phase 5 einige Trades am Ende von
+Phase 4 vervollständigt haben.*
+
+- **Vor Gebühren** lag v4 nach 4 Phasen bei +2,1 % pro Trade, nach 5 Phasen bei **−2,0 % ± 3,9** (mit Ziel −1,2 %).
+  Der kleine Vorsprung von vorher ist weg. Ohne Gebühr wären aus 100 € 87,23 € geworden (mit Ziel 92,20 €).
+- **Die Gebühr entscheidet über viele kleine Gewinner:** Vor Gebühren lagen 20 von 39 Trades im Plus, nach Fomo-Gebühr
+  nur noch 12.
+- **Das Ziel +50 %** wurde in 10 Stunden 2-mal erreicht (beide Male vor Phase 5). Es hat jedes Mal geholfen und nie
+  geschadet: 69,29 € statt 64,32 €.
+- **Haltedauer** (v4): 3 min −5,4 %, 5 min −8,6 %, 10 min −6,2 %, 15 min −10,3 %, 20 min −13,0 %. Bei 3 Minuten
+  gibt es fast doppelt so viele Trades und damit doppelt so viel Gebühr (100 € → 40,05 €), 10 Minuten bleibt am
+  besten. **Reaktionszeit** (v3): 15–60 s gleich (−6,8 bis −7,1 %), 90 s −7,5 %, 120 s −10,9 %.
+- Die nach Phase 4 gefundene Suchregel (Sicherheit ≥ 90, Momentum ≥ 60, …) hatte in Phase 5 nur 2 Trades mit
+  −15,9 %. Auch sie bestätigt sich auf neuen Daten nicht.
+
+**Was sicher ist:** v4 verliert weiter am wenigsten von allen Regeln und deutlich weniger als zufällig gekaufte
+Coins. Scan alle 30 Sekunden, Kauf innerhalb einer Minute und 10 Minuten halten bleiben richtig.
+
+**Was nicht erreicht ist:** In 10 Stunden hat keine Regel nach Fomo-Gebühren Gewinn gemacht, und nach Phase 5 auch
+vor Gebühren nicht mehr. Ein einziger Rug kostet den ganzen Einsatz, auch wenn alle Sicherheitsprüfungen grün sind.
+
+**Empfehlung:** Die Regel bleibt v4 mit Ziel +50 %. Nach einem schlechten Abend die Schwellen zu verschärfen, hieße
+wieder dem Zufall hinterherzulaufen. Die Signale sind ein Radar und ein Filter gegen die schlimmsten Fehler, keine
+Gewinnmaschine. Echtes Geld höchstens in Beträgen, deren Totalverlust du verkraftest.

@@ -106,18 +106,19 @@ Minute kaufen oder auslassen.
 **Kursziel +50 %:** Steigt ein Coin innerhalb der 10 Minuten um 50 % über den Kurs beim Signal, schickt der Bot
 eine eigene Nachricht „🎯 Ziel +50 % erreicht“ (Push und Telegram). Laut Plan wird dann verkauft. Was darüber
 geht, entscheidest du selbst, z. B. einen Teil laufen lassen. Im Papiertest wurde das Ziel selten erreicht, hat dann
-aber Spitzen gesichert, die sonst in den 10 Minuten wieder abbröckelten (v4 über 8 Stunden: 100 € → 93,65 € statt
-88,68 €). Einstellbar mit `take_profit_pct` in `trade_plan`, `null` schaltet das Ziel ab.
+aber Spitzen gesichert, die sonst in den 10 Minuten wieder abbröckelten (v4 über 10 Stunden: 100 € → 69,29 € statt
+64,32 €). Einstellbar mit `take_profit_pct` in `trade_plan`, `null` schaltet das Ziel ab.
 
 **Gebühren bei Fomo:** Auf Solana kostet eine Order zwischen 5 und 47,50 USDC laut CryptoSlate (Stand Okt. 2026)
 2 % Gebühr, von 47,50 bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %. Bei 15 € Einsatz sind das zusammen etwa
 4 % für Kauf und Verkauf. Ein Trade muss also über 4 % steigen, bevor er Gewinn bringt. Größere Einsätze senken
 die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
-> **Stand nach 8 Stunden Papiertest (4 Phasen):** „Meiden“, Mindestalter und Liquiditätsgrenze schützen vor den
-> meisten Rugs, und die aktuelle Regel (v4) verliert von allen getesteten Regeln am wenigsten. Mit Fomos Gebühr bei
-> kleinen Orders (2 % je Seite) hat aber noch keine Regel Gewinn gemacht: 100 € wurden mit v4 in der Simulation zu
-> 88,68 € (mit Kursziel +50 %: 93,65 €), ohne Gebühr wären es 110,28 € gewesen. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
+> **Stand nach 10 Stunden Papiertest (5 Phasen):** Die aktuelle Regel (v4) verliert von allen getesteten Regeln am
+> wenigsten und deutlich weniger als zufällig gekaufte Coins. Gewinn hat aber keine Regel gemacht: 100 € wurden mit
+> v4 und Kursziel +50 % in der Simulation zu 69,29 €, ohne Fomo-Gebühr wären es 92,20 € gewesen. Im letzten Test
+> waren alle drei Kaufsignale Coins mit grünen Sicherheitsprüfungen, die trotzdem innerhalb einer halben Stunde
+> ausgeräumt wurden. Ein Rug kann den ganzen Einsatz kosten. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
 
 | Signal | Bedeutung |
 |---|---|
