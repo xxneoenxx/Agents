@@ -14,7 +14,7 @@ from memetracker.models import Market, SafetyReport
 from memetracker.output import write_html
 from memetracker.safety import evaluate_goplus_evm, evaluate_honeypot, evaluate_market, evaluate_rugcheck
 from memetracker.scanner import prefilter
-from memetracker.scoring import decide, evaluate, momentum
+from memetracker.scoring import evaluate, momentum
 from memetracker.sources import clean_text, is_excluded, market_from_dexscreener, parse_gecko_pool
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
@@ -36,6 +36,7 @@ def make_market(**kw) -> Market:
         price_change={"m5": 3, "h1": 45, "h6": 120, "h24": 120},
         volume={"m5": 12_000, "h1": 90_000, "h6": 250_000, "h24": 300_000},
         buys={"m5": 60, "h1": 700, "h6": 2500, "h24": 3000},
+        buyers={"m5": 40, "h1": 450}, sellers={"m5": 25, "h1": 300},
         sells={"m5": 35, "h1": 420, "h6": 1800, "h24": 2200},
         websites=["https://example.org"], socials=[{"type": "twitter", "url": "https://x.com/test"}],
     )
@@ -43,10 +44,23 @@ def make_market(**kw) -> Market:
     return Market(**base)
 
 
-def clean_report() -> SafetyReport:
+def clean_report(holders=2500) -> SafetyReport:
     rep = SafetyReport(checked=True, sources=["Test"])
     rep.add("ok", "MINT", "Mint-Authority deaktiviert")
+    if holders is not None:
+        rep.details["holders"] = holders
     return rep
+
+
+def hyped_market(**kw) -> Market:
+    """Coin mit viel echter Aufmerksamkeit: viele Käufer, viel Volumen, trending, älter als 1h."""
+    base = dict(buyers={"m5": 120, "h1": 1500}, sellers={"m5": 70, "h1": 900},
+                volume={"m5": 60_000, "h1": 400_000, "h6": 1_200_000, "h24": 2_000_000},
+                buys={"m5": 300, "h1": 3000, "h6": 9000, "h24": 12000},
+                sells={"m5": 150, "h1": 1800, "h6": 6000, "h24": 8000},
+                sources=["dex-boost", "gt-trending"], liquidity_usd=150_000, mcap=900_000)
+    base.update(kw)
+    return make_market(**base)
 
 
 class SourcesTest(unittest.TestCase):
@@ -200,7 +214,8 @@ class ScoringTest(unittest.TestCase):
     def test_uptrend_beats_dump(self):
         up = momentum(make_market())[0]
         down = momentum(make_market(price_change={"m5": -12, "h1": -30, "h6": -45, "h24": -50},
-                                    buys={"m5": 10, "h1": 200}, sells={"m5": 40, "h1": 500}))[0]
+                                    buys={"m5": 10, "h1": 200}, sells={"m5": 40, "h1": 500},
+                                    buyers={"m5": 8, "h1": 120}, sellers={"m5": 30, "h1": 380}))[0]
         self.assertGreater(up, 60)
         self.assertLess(down, 35)
 
@@ -235,9 +250,57 @@ class ScoringTest(unittest.TestCase):
         self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
 
     def test_young_token_never_strong(self):
-        m = make_market(created_at_ms=int(time.time() * 1000) - 30 * 60 * 1000)
-        signal = decide(m, 95, {"kaufdruck": 1.0}, clean_report(), CFG)[0]
-        self.assertEqual(signal, "BUY")
+        m = hyped_market(created_at_ms=int(time.time() * 1000) - 30 * 60 * 1000)
+        ev = evaluate(m, clean_report(holders=5000), CFG)
+        self.assertEqual(ev.signal, "BUY")
+        self.assertIn("Älter als 1 Stunde", ev.signal_note)
+
+    def test_strong_signal_needs_real_attention(self):
+        ev = evaluate(hyped_market(), clean_report(holders=5000), CFG)
+        self.assertEqual(ev.signal, "STRONG_BUY")
+        self.assertTrue(all(c["ok"] for c in ev.checklist))
+        self.assertGreaterEqual(ev.attention, 70)
+        self.assertTrue(any("Holder" in r for r in ev.reasons))
+
+    def test_one_or_two_holders_never_show_up(self):
+        for holders in (1, 2, 40):
+            ev = evaluate(hyped_market(), clean_report(holders=holders), CFG)
+            self.assertEqual(ev.signal, "NEUTRAL", holders)
+            self.assertIn("Kaum Holder", ev.signal_note)
+
+    def test_too_few_holders_for_buy(self):
+        ev = evaluate(hyped_market(), clean_report(holders=300), CFG)
+        self.assertEqual(ev.signal, "WATCH")
+        holder = next(c for c in ev.checklist if c["key"] == "holder")
+        self.assertFalse(holder["ok"])
+        self.assertIn("Holder", ev.signal_note)
+
+    def test_unknown_holders_no_buy(self):
+        ev = evaluate(hyped_market(), clean_report(holders=None), CFG)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+        self.assertIn("Holderzahl unbekannt", ev.cautions)
+
+    def test_bot_micro_buys_block_buy(self):
+        # 2.000 "Käufer", aber nur 20k $ Volumen in 1h = 10 $ pro Käufer
+        m = hyped_market(buyers={"m5": 300, "h1": 2000}, buys={"m5": 900, "h1": 9000},
+                         volume={"m5": 2000, "h1": 20_000, "h6": 60_000, "h24": 400_000})
+        ev = evaluate(m, clean_report(holders=3000), CFG)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+        self.assertFalse(next(c for c in ev.checklist if c["key"] == "echt")["ok"])
+        self.assertTrue(any("Mini-Käufe" in c for c in ev.cautions))
+
+    def test_low_volume_no_buy(self):
+        m = make_market(volume={"m5": 2000, "h1": 20_000, "h6": 40_000, "h24": 50_000},
+                        buyers={"m5": 20, "h1": 200}, sellers={"m5": 10, "h1": 120})
+        ev = evaluate(m, clean_report(holders=2000), CFG)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+        self.assertFalse(next(c for c in ev.checklist if c["key"] == "volumen")["ok"])
+
+    def test_attention_rises_with_holders_and_buyers(self):
+        low = evaluate(make_market(buyers={"h1": 60}, sellers={"h1": 40}), clean_report(holders=200), CFG).attention
+        high = evaluate(hyped_market(), clean_report(holders=8000), CFG).attention
+        self.assertLess(low, 40)
+        self.assertGreater(high, 80)
 
     def test_unchecked_is_never_buy(self):
         ev = evaluate(make_market(), SafetyReport(checked=False), CFG)

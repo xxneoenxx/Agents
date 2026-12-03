@@ -63,6 +63,20 @@ DEFAULTS: Dict[str, Any] = {
         "wash_volume_liq_ratio": 60,  # 24h-Volumen / Liquidität
     },
 
+    # --- Aufmerksamkeit: Kaufsignale nur für Coins, die echte Leute kaufen ---
+    "attention": {
+        "hard_min_holders": 150,          # darunter: taucht gar nicht als Signal auf (NEUTRAL)
+        "min_holders": 500,               # Kaufsignal
+        "min_holders_strong": 1500,       # starkes Kaufsignal
+        "min_buyers_h1": 100,             # verschiedene Käufer-Wallets in der letzten Stunde
+        "min_buyers_h1_strong": 300,
+        "min_volume_h24_usd": 100_000,    # echtes Geld, das geflossen ist
+        "min_volume_h24_strong_usd": 300_000,
+        "min_usd_per_buyer": 25,          # darunter: viele Mini-Käufe = meist Bots
+        "min_score": 50,                  # Aufmerksamkeits-Score für Kaufsignal
+        "min_score_strong": 70,
+    },
+
     # --- Signal-Schwellen ---
     "signals": {
         "strong": {"momentum": 72, "safety": 80},

@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 from .config import CHAINS
 from .http import HttpClient, HttpError
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
-from .output import age, pct, usd
+from .output import age, count, pct, usd
 
 LOG_FIELDS = ["zeit", "chain", "adresse", "symbol", "signal", "chance", "momentum", "sicherheit",
               "preis_usd", "mcap_usd", "liquiditaet_usd", "dexscreener"]
@@ -57,8 +57,9 @@ def telegram_text(ev: Evaluation) -> str:
     e = html.escape
     lines = [
         f"{SIGNAL_EMOJI[ev.signal]} <b>{e(SIGNAL_LABELS[ev.signal])}</b> — <b>${e(m.symbol)}</b> ({e(CHAINS[m.chain]['label'])})",
-        f"Chance <b>{ev.chance}</b> · Momentum {ev.momentum} · Sicherheit {s.score if s else '–'}",
-        f"MCap {usd(m.market_cap)} · Liq {usd(m.liquidity_usd)} · Alter {age(m.age_minutes)}",
+        f"Chance <b>{ev.chance}</b> · Momentum {ev.momentum} · Sicherheit {s.score if s else '–'} · Aufmerksamkeit {ev.attention}",
+        f"Holder {count(ev.attention_facts.get('holders'))} · MCap {usd(m.market_cap)} · Liq {usd(m.liquidity_usd)} · "
+        f"Alter {age(m.age_minutes)}",
         f"Kurs 5m {pct(m.change('m5'))} · 1h {pct(m.change('h1'))} · 6h {pct(m.change('h6'))}",
     ]
     for r in ev.reasons[:3]:

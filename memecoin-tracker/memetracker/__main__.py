@@ -23,7 +23,7 @@ from .models import SIGNAL_LABELS, signal_rank
 from .output import make_colors, pct, price, print_details, print_stats, print_table, write_html, write_json
 from .scanner import Scanner, ScanResult
 
-DISCLAIMER = ("Hinweis: Keine Anlageberatung. Signale bewerten Momentum + technische Sicherheit, "
+DISCLAIMER = ("Hinweis: Keine Anlageberatung. Signale bewerten Sicherheit, Momentum und Aufmerksamkeit, "
               "sie sagen keine Kurse voraus. Meme-Coins können jederzeit 90 %+ verlieren.")
 
 

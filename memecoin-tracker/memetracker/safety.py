@@ -179,8 +179,9 @@ def evaluate_rugcheck(r: Dict[str, Any], m: Market, rep: SafetyReport, cfg: Dict
         rep.add("warn", "CREATOR_BAG", f"Ersteller hält noch {creator_pct:.1f} % der Tokens", 10)
 
     total_holders = r.get("totalHolders")
-    rep.details["holders"] = total_holders
-    if isinstance(total_holders, int) and total_holders < cfg["min_holders"]:
+    # 0 heißt bei RugCheck meist „noch nicht erfasst“ -> unbekannt
+    rep.details["holders"] = total_holders if isinstance(total_holders, int) and total_holders > 0 else None
+    if rep.details["holders"] and rep.details["holders"] < cfg["min_holders"]:
         rep.add("warn", "FEW_HOLDERS", f"Nur {total_holders} Holder", 8)
 
     # Restliche RugCheck-Risiken
@@ -417,6 +418,10 @@ def evaluate_goplus_evm(g: Dict[str, Any], m: Market, rep: SafetyReport, cfg: Di
 
 
 def evaluate_honeypot(h: Dict[str, Any], rep: SafetyReport) -> Dict[str, Optional[float]]:
+    if not rep.details.get("holders"):
+        holders = int(_num((h.get("token") or {}).get("totalHolders")) or 0)
+        if holders > 0:
+            rep.details["holders"] = holders
     result = h.get("honeypotResult") or {}
     if result.get("isHoneypot"):
         reason = result.get("honeypotReason") or "Verkauf schlägt fehl"

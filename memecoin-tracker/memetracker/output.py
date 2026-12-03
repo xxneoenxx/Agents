@@ -48,6 +48,17 @@ def age(minutes: Optional[float]) -> str:
     return f"{minutes / 1440:.0f}d"
 
 
+def count(n: Optional[float]) -> str:
+    """Kompakte Anzahl: 950, 1.9k, 12k."""
+    if not n:
+        return "–"
+    if n >= 10_000:
+        return f"{n / 1000:.0f}k"
+    if n >= 1000:
+        return f"{n / 1000:.1f}k"
+    return str(int(n))
+
+
 def pct(x: Optional[float]) -> str:
     return "–" if x is None else f"{x:+.0f}%" if abs(x) >= 10 else f"{x:+.1f}%"
 
@@ -91,19 +102,19 @@ def print_table(evals: List[Evaluation], c: Colors, show_all: bool = False, limi
         print(c("Gerade keine Kaufsignale oder Beobachtungs-Kandidaten. "
                 "(Mit --alle siehst du alle geprüften Tokens.)", "93"))
         return
-    header = (f"{'#':>2}  {'SIGNAL':<19} {'TOKEN':<12} {'CHAIN':<9} {'CHANCE':>6} {'MOM':>4} {'SICH':>4} "
-              f"{'MCAP':>8} {'LIQ':>7} {'ALTER':>5} {'5m':>6} {'1h':>6} {'6h':>7} {'KAUF%':>5}")
+    header = (f"{'#':>2}  {'SIGNAL':<19} {'TOKEN':<12} {'CHAIN':<9} {'CHANCE':>6} {'MOM':>4} {'SICH':>4} {'AUFM':>4} "
+              f"{'HOLDER':>7} {'MCAP':>8} {'LIQ':>7} {'ALTER':>5} {'1h':>6} {'6h':>7} {'KAUF%':>5}")
     print(c(header, "1"))
     print(c("─" * len(header), "90"))
     for i, ev in enumerate(rows, 1):
         m = ev.market
         safe = "–" if ev.safety_score is None else str(ev.safety_score)
         label = SIGNAL_LABELS[ev.signal]
+        holders = ev.attention_facts.get("holders")
         line = (f"{i:>2}  {c(f'{label:<19}', SIGNAL_COLOR[ev.signal])} {('$' + m.symbol)[:12]:<12} "
-                f"{CHAINS[m.chain]['label'][:9]:<9} {ev.chance:>6} {ev.momentum:>4} {safe:>4} "
-                f"{usd(m.market_cap):>8} {usd(m.liquidity_usd):>7} {age(m.age_minutes):>5} "
-                f"{_colpct(m.change('m5'), c):>6} {_colpct(m.change('h1'), c):>6} {_colpct(m.change('h6'), c, 7):>7} "
-                f"{buy_ratio(ev):>5}")
+                f"{CHAINS[m.chain]['label'][:9]:<9} {ev.chance:>6} {ev.momentum:>4} {safe:>4} {ev.attention:>4} "
+                f"{count(holders):>7} {usd(m.market_cap):>8} {usd(m.liquidity_usd):>7} {age(m.age_minutes):>5} "
+                f"{_colpct(m.change('h1'), c):>6} {_colpct(m.change('h6'), c, 7):>7} {buy_ratio(ev):>5}")
         print(line)
         if signal_rank(ev.signal) >= signal_rank("WATCH"):
             print(c(f"    Adresse: {m.address}", "36"))
@@ -143,9 +154,14 @@ def print_details(ev: Evaluation, c: Colors) -> None:
     if ev.signal_note:
         print(c(f"   Hinweis: {ev.signal_note}", "90"))
     safe = "–" if s is None else f"{s.score}/100"
-    print(f"Chance {ev.chance}/100 · Momentum {ev.momentum}/100 · Sicherheit {safe}")
+    print(f"Chance {ev.chance}/100 · Momentum {ev.momentum}/100 · Sicherheit {safe} · Aufmerksamkeit {ev.attention}/100")
     print(c(f"Adresse: {m.address}", "1;36") + c("   ← in der Fomo-Suche einfügen", "90"))
-    holders = (s.details.get("holders") if s else None) or "–"
+    if ev.checklist:
+        print(c("Signal-Check:", "1"))
+        for item in ev.checklist:
+            mark = c("  ✅", "32") if item["ok"] else c("  ❌", "91")
+            print(f"{mark} {item['label']}: {item['value']}" + c(f"   (nötig {item['need']})", "90"))
+    holders = count(ev.attention_facts.get("holders"))
     print(f"Preis {price(m.price_usd)} · MCap {usd(m.market_cap)} · Liquidität {usd(m.liquidity_usd)} · "
           f"Alter {age(m.age_minutes)} · Holder {holders}")
     print("Kurs: " + " · ".join(f"{tf} {pct(m.change(tf))}" for tf in ("m5", "h1", "h6", "h24")))
@@ -215,8 +231,14 @@ def _card(ev: Evaluation) -> str:
         return (f'<div class="bar"><span>{label}</span><div class="track"><i style="width:{v}%"></i></div>'
                 f"<b>{shown}</b></div>")
 
-    holders = (s.details.get("holders") if s else None) or "–"
+    holders = count(ev.attention_facts.get("holders"))
     note = f'<p class="note">{_e(ev.signal_note)}</p>' if ev.signal_note else ""
+    checks = ""
+    if ev.checklist:
+        rows = "".join(f'<li class="{"c-ok" if it["ok"] else "c-no"}">{_e(it["label"])}: <b>{_e(it["value"])}</b>'
+                       f' <small>(nötig {_e(it["need"])})</small></li>' for it in ev.checklist)
+        checks = f'<details><summary>Signal-Check</summary><ul class="checks">{rows}</ul></details>'
+
     img = (f'<img src="{_e(m.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" '
            f'onerror="this.style.visibility=\'hidden\'">'
            if m.image_url.startswith("https://") else '<div class="ph"></div>')
@@ -228,7 +250,8 @@ def _card(ev: Evaluation) -> str:
     <span class="badge">{_e(SIGNAL_LABELS[ev.signal])}</span>
   </header>
   {note}
-  <div class="bars">{bar("Chance", ev.chance)}{bar("Momentum", ev.momentum)}{bar("Sicherheit", safe)}</div>
+  <div class="bars">{bar("Chance", ev.chance)}{bar("Momentum", ev.momentum)}{bar("Sicherheit", safe)}{bar("Aufmerks.", ev.attention)}</div>
+  {checks}
   <div class="stats">
     <div><span>MCap</span><b>{_e(usd(m.market_cap))}</b></div>
     <div><span>Liquidität</span><b>{_e(usd(m.liquidity_usd))}</b></div>
@@ -302,6 +325,9 @@ details {{ margin-top:10px; }} summary {{ cursor:pointer; font-weight:600; }}
 .f-ok::before {{ content:"✅"; }} .f-info::before {{ content:"ℹ️"; }} .f-warn::before {{ content:"⚠️"; }}
 .f-danger::before {{ content:"⛔"; }} .f-fatal::before {{ content:"☠️"; }}
 .f-danger, .f-fatal {{ color:var(--red); }}
+.checks {{ list-style:none; padding:0; font-size:13px; }} .checks li {{ padding-left:22px; position:relative; margin:3px 0; }}
+.checks li::before {{ position:absolute; left:0; }} .c-ok::before {{ content:"✅"; }} .c-no::before {{ content:"❌"; }}
+.checks small {{ color:var(--muted); }}
 footer {{ margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; font-size:12px; }}
 footer a {{ color:var(--text); }}
 .empty {{ color:var(--muted); padding:30px 0; }}

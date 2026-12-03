@@ -55,25 +55,49 @@ kopiert, und du kannst sie in Fomo einfügen.
 
 ## Die Signale
 
+Jedes Signal beruht auf **drei Säulen**: **Sicherheit**, **Momentum** und **Aufmerksamkeit**.
+Ein Kaufsignal gibt es nur, wenn **alle** Punkte der Checkliste erfüllt sind. In der App, im Dashboard und
+bei `check` siehst du die Liste mit ✅/❌, also genau, was erfüllt ist und was fehlt.
+
+| Kriterium | Kaufsignal 🟢 | Starkes Kaufsignal 🟢🟢 |
+|---|---|---|
+| Sicherheit | ≥ 65, kein ⛔-Punkt | ≥ 80 |
+| Momentum | ≥ 60 | ≥ 72 |
+| Aufmerksamkeit | ≥ 50 | ≥ 70 |
+| Holder | ≥ 500 | ≥ 1.500 |
+| Verschiedene Käufer in der letzten Stunde | ≥ 100 | ≥ 300 |
+| Volumen (24h) | ≥ 100.000 $ | ≥ 300.000 $ |
+| Echte Käufe statt Bots | ≥ 25 $ pro Käufer | ≥ 25 $ pro Käufer |
+| Trend (1h) | im Plus, mehr Käufer als Verkäufer | im Plus, mehr Käufer als Verkäufer |
+| Nicht überhitzt | unter +300 % in 1h | unter +300 % in 1h |
+| Kein laufender Dump | nicht −15 % in 5 min | nicht −15 % in 5 min |
+| Alter | – | älter als 1 Stunde |
+
 | Signal | Bedeutung |
 |---|---|
-| 🟢🟢 **STARKES KAUFSIGNAL** | Momentum ≥ 72 und Sicherheit ≥ 80, kein ⛔-Punkt, älter als 60 min |
-| 🟢 **KAUFSIGNAL** | Momentum ≥ 60 und Sicherheit ≥ 65, kein ⛔-Punkt, Kurs (1h) im Plus, mehr Käufer als Verkäufer |
-| 🟡 **BEOBACHTEN** | Interessant, aber etwas fehlt noch. Der Grund steht dabei (z. B. „überhitzt“ oder ein ⛔-Punkt). |
-| ⚪ **NEUTRAL** | Zu wenig Momentum |
+| 🟢🟢 **STARKES KAUFSIGNAL** | Alle Kriterien inklusive der starken Schwellen erfüllt |
+| 🟢 **KAUFSIGNAL** | Alle Kriterien erfüllt. Was zum starken Signal fehlt, steht dabei. |
+| 🟡 **BEOBACHTEN** | Sicher genug und in Bewegung, aber mindestens ein Kriterium fehlt. Welches, steht dabei. |
+| ⚪ **NEUTRAL** | Zu wenig Momentum, oder **unter 150 Holder**. Solche Coins tauchen in den Signalen gar nicht auf. |
 | 🔴 **MEIDEN** | K.-o.-Kriterium (Honeypot, Mint/Freeze aktiv, Steuer ≥ 10 % …) oder Sicherheit unter 40 |
 | ⚫ **UNGEPRÜFT** | Sicherheitsdaten waren nicht abrufbar, deshalb nie ein Kaufsignal |
 
 - **Sicherheit (0–100):** 100 minus Punktabzüge für jede Warnung. Alle Prüfpunkte sind in
   [SICHERHEIT.md](SICHERHEIT.md) erklärt.
 - **Momentum (0–100):** Trend, Kaufdruck, Volumen-Beschleunigung, Aktivität und Luft nach oben.
-- **Chance (0–100):** 60 % Momentum + 40 % Sicherheit. Das ist der Rohwert. Das Signal wendet
-  zusätzlich die Regeln an (z. B. wird ein überhitzter Coin mit hoher Chance trotzdem nur „Beobachten“).
+- **Aufmerksamkeit (0–100):** Holderzahl (30 %), verschiedene Käufer in der letzten Stunde (25 %),
+  Volumen (20 %), Präsenz mit Website, X und Telegram (15 %) und Buzz, also trending oder beworben (10 %).
+  Viele Mini-Käufe von wenigen Dollar (typisch für Bots, die Aktivität vortäuschen) drücken den Score.
+- **Chance (0–100):** 45 % Momentum + 30 % Sicherheit + 25 % Aufmerksamkeit. Das ist der Rohwert zum
+  Sortieren. Das Signal kommt allein aus der Checkliste.
+
+Die Schwellen lassen sich in `config.json` unter `attention` und `signals` anpassen.
 
 **Ablauf eines Scans:** Kandidaten sammeln (DexScreener-Boosts, Profile und Community-Takeovers,
 GeckoTerminal-Trending und neue Pools, RugCheck meistgesehen) → Marktdaten laden → Vorfilter
 (Liquidität, Market Cap, Alter, Volumen, Stablecoins und Aktien-Token raus) → Momentum berechnen → die
-Top 30 tief prüfen (RugCheck bzw. GoPlus + Honeypot.is) → Signal.
+Top 30 tief prüfen (RugCheck bzw. GoPlus + Honeypot.is, Holderzahl) und die verschiedenen Käufer bei
+GeckoTerminal nachladen → Aufmerksamkeit berechnen → Signal per Checkliste.
 
 ## iPhone-App mit Push-Benachrichtigungen
 

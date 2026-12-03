@@ -1,4 +1,4 @@
-"""Momentum-Bewertung ("Gewinnpotenzial") und Signal-Logik.
+"""Momentum, Aufmerksamkeit und Signal-Logik.
 
 Wichtig: Das ist keine Vorhersage. Der Score misst, wie stark *gerade jetzt*
 Kaufdruck, Volumen und Trend sind – und ob noch Luft nach oben ist.
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from .models import Evaluation, Market, SafetyReport, SIGNAL_ORDER
+from .models import Evaluation, Market, SafetyReport
 
 WEIGHTS = {"trend": 25, "kaufdruck": 25, "volumen": 20, "aktivitaet": 15, "luft": 15}
 
@@ -76,10 +76,10 @@ def momentum(m: Market) -> Tuple[int, Dict[str, float], List[str], List[str]]:
     # 4) Aktivität: Umschlag der Liquidität + Anzahl Trades
     liq = m.liquidity_usd or 0.0
     turnover = m.vol("h1") / liq if liq > 0 else 0.0
+    # Trades nur zählen, soweit echtes Geld dahintersteht (Ø ≥ 15 $) – Bot-Mini-Trades blähen sonst auf
+    real_trades = min(m.txns("h1"), m.vol("h1") / 15)
     activity = 0.5 * interp(turnover, [(0.05, 0.1), (0.3, 0.6), (1.0, 1.0)]) \
-        + 0.5 * interp(m.txns("h1"), [(30, 0.1), (300, 0.75), (1000, 1.0)])
-    if m.txns("h1") >= 300:
-        reasons.append(f"Sehr aktiv: {m.txns('h1')} Trades in 1h")
+        + 0.5 * interp(real_trades, [(30, 0.1), (300, 0.75), (1000, 1.0)])
 
     # 5) Luft nach oben: kleinere Market Caps können sich leichter vervielfachen (aber riskanter)
     mc = m.market_cap or 0.0
@@ -99,76 +99,180 @@ def momentum(m: Market) -> Tuple[int, Dict[str, float], List[str], List[str]]:
     return round(score), {k: round(v, 3) for k, v in comps.items()}, reasons, cautions
 
 
-def _cap(signal: str, maximum: str) -> str:
-    return maximum if SIGNAL_ORDER.index(signal) > SIGNAL_ORDER.index(maximum) else signal
+ATTENTION_WEIGHTS = {"holder": 30, "kaeufer": 25, "volumen": 20, "praesenz": 15, "buzz": 10}
+BUZZ_SOURCES = {"dex-boost", "dex-top-boost", "dex-cto", "gt-trending", "rc-trending", "rc-meistgesehen"}
 
 
-def decide(m: Market, mom: int, parts: Dict[str, float], safety: Optional[SafetyReport],
-           cfg: Dict[str, Any]) -> Tuple[str, int, str, List[str]]:
-    """Gibt (signal, chance, hinweis, zusätzliche_warnungen) zurück.
+def de_int(n: Optional[float]) -> str:
+    """Zahl mit deutschem Tausenderpunkt."""
+    return "?" if n is None else f"{int(n):,}".replace(",", ".")
 
-    Grundsignal aus Momentum + Sicherheit, danach harte Regeln:
-      - ein offener ⛔-Punkt            -> höchstens BEOBACHTEN
-      - überhitzt (+300 % in 1h)        -> höchstens BEOBACHTEN (nicht dem Top hinterherrennen)
-      - Kurs 1h nicht im Plus oder
-        mehr Verkäufer als Käufer       -> höchstens BEOBACHTEN
-      - Dump läuft (−15 % in 5 min)     -> höchstens BEOBACHTEN
-      - jünger als 60 min               -> höchstens KAUFSIGNAL (nie "stark")
+
+def holders_of(safety: Optional[SafetyReport]) -> Optional[int]:
+    h = (safety.details.get("holders") if safety else None)
+    return int(h) if isinstance(h, (int, float)) and h > 0 else None
+
+
+def attention(m: Market, safety: Optional[SafetyReport], cfg: Dict[str, Any]) -> Tuple[int, Dict[str, Any], List[str], List[str]]:
+    """Wie viel echte Aufmerksamkeit hat der Coin? Holder, verschiedene Käufer, echtes Geld, Präsenz, Buzz.
+
+    Rückgabe: (score 0–100, kennzahlen, gründe, warnungen)
     """
-    s = cfg["signals"]
+    a = cfg["attention"]
+    reasons: List[str] = []
+    cautions: List[str] = []
+    holders = holders_of(safety)
+    buyers = m.buyers.get("h1") if (m.buyers.get("h1") or m.sellers.get("h1")) else None
+    vol24 = m.vol("h24")
+    usd_per_buyer = m.vol("h1") / buyers if buyers else None
+    usd_per_trade = m.vol("h1") / m.txns("h1") if m.txns("h1") else None
+
+    holder_s = interp(holders, [(100, 0), (300, .25), (1000, .6), (3000, .85), (10000, 1)]) if holders else 0.0
+    est_buyers = buyers if buyers is not None else m.buys.get("h1", 0) / 3  # ohne Daten grob geschätzt
+    buyer_s = interp(est_buyers, [(30, 0), (100, .3), (300, .6), (1000, .85), (3000, 1)])
+    if buyers is None:
+        buyer_s *= 0.7  # Schätzung zählt weniger
+    vol_s = interp(vol24, [(20_000, 0), (100_000, .4), (500_000, .8), (2_000_000, 1)])
+    types = set(m.social_types())
+    presence = min(1.0, (0.5 if types & {"twitter", "telegram"} else 0) + (0.3 if m.websites else 0)
+                   + (0.2 if m.boosts or "dex-profil" in m.sources else 0))
+    buzz_n = len(BUZZ_SOURCES & set(m.sources))
+    buzz = interp(buzz_n, [(0, 0), (1, .6), (2, 1)])
+
+    # Qualität: wenige Dollar pro Käufer = Mini-Käufe von Bots, die Aktivität vortäuschen
+    if usd_per_buyer is not None:
+        quality = interp(usd_per_buyer, [(10, .4), (a["min_usd_per_buyer"], .75), (50, 1)])
+    elif usd_per_trade is not None:
+        quality = interp(usd_per_trade, [(3, .4), (8, .75), (15, 1)])
+    else:
+        quality = 1.0
+
+    comps = {"holder": holder_s, "kaeufer": buyer_s, "volumen": vol_s, "praesenz": presence, "buzz": buzz}
+    score = round(sum(ATTENTION_WEIGHTS[k] * v for k, v in comps.items()) * quality)
+
+    if holders:
+        reasons.append(f"{de_int(holders)} Holder")
+    if buyers and buyers >= 50:
+        reasons.append(f"{de_int(buyers)} verschiedene Käufer in der letzten Stunde")
+    if buzz_n:
+        reasons.append("Trending/beworben auf DexScreener, GeckoTerminal oder RugCheck")
+    if holders is None:
+        cautions.append("Holderzahl unbekannt")
+    elif holders < a["hard_min_holders"]:
+        cautions.append(f"Nur {de_int(holders)} Holder – kaum Aufmerksamkeit")
+    if usd_per_buyer is not None and usd_per_buyer < a["min_usd_per_buyer"]:
+        cautions.append(f"Viele Mini-Käufe (Ø {usd_per_buyer:.0f} $ pro Käufer) – vermutlich Bots")
+
+    facts = {"holders": holders, "buyers_h1": buyers, "volume_h24": vol24,
+             "usd_per_buyer": None if usd_per_buyer is None else round(usd_per_buyer, 1),
+             "usd_per_trade": None if usd_per_trade is None else round(usd_per_trade, 1),
+             "quality": round(quality, 2), **{k: round(v, 3) for k, v in comps.items()}}
+    return score, facts, reasons, cautions
+
+
+def _usd(x: float) -> str:
+    return f"{x / 1e6:.1f}".replace(".", ",") + " Mio. $" if x >= 1e6 else f"{x / 1e3:.0f}k $"
+
+
+def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[str, Any],
+           safety: Optional[SafetyReport], cfg: Dict[str, Any]) -> Tuple[str, int, str, List[str], List[Dict[str, Any]]]:
+    """Entscheidet das Signal anhand einer festen Checkliste.
+
+    KAUFSIGNAL nur, wenn ALLE Kriterien erfüllt sind (Sicherheit, Momentum, Aufmerksamkeit, Holder,
+    Käufer, Volumen, echte Käufe, Trend, nicht überhitzt, kein Dump). STARK braucht zusätzlich höhere
+    Schwellen. Rückgabe: (signal, chance, hinweis, zusätzliche_warnungen, checkliste)
+    """
+    s, a = cfg["signals"], cfg["attention"]
     extra: List[str] = []
     if safety is None:
-        return "NEUTRAL", round(mom * 0.5), "Nicht tief geprüft (zu schwaches Momentum)", extra
+        return "NEUTRAL", round(mom * 0.5), "Nicht tief geprüft (zu schwaches Momentum)", extra, []
     if safety.fatal:
         reasons = "; ".join(f.text for f in safety.by_level("fatal"))
-        return "AVOID", 0, f"Ausschluss: {reasons}", extra
+        return "AVOID", 0, f"Ausschluss: {reasons}", extra, []
 
     safe = safety.score
-    chance = round(0.6 * mom + 0.4 * safe)
+    chance = round(0.45 * mom + 0.30 * safe + 0.25 * att)
     if not safety.checked:
-        return "UNCHECKED", chance, "Sicherheit nicht prüfbar – kein Kaufsignal", extra
+        return "UNCHECKED", chance, "Sicherheit nicht prüfbar – kein Kaufsignal", extra, []
 
-    if mom >= s["strong"]["momentum"] and safe >= s["strong"]["safety"]:
-        signal = "STRONG_BUY"
-    elif mom >= s["buy"]["momentum"] and safe >= s["buy"]["safety"]:
-        signal = "BUY"
-    elif mom >= s["watch"]["momentum"] and safe >= s["watch"]["safety"]:
-        signal = "WATCH"
-    elif safe < 40:
-        return "AVOID", chance, f"Sicherheits-Score zu niedrig ({safe}/100)", extra
-    else:
-        signal = "NEUTRAL"
-
-    notes: List[str] = []
-
-    def limit(maximum: str, note: str) -> None:
-        nonlocal signal
-        capped = _cap(signal, maximum)
-        if capped != signal:
-            signal = capped
-            notes.append(note)
-
+    holders, buyers, vol24 = facts.get("holders"), facts.get("buyers_h1"), facts.get("volume_h24") or 0
+    upb, upt = facts.get("usd_per_buyer"), facts.get("usd_per_trade")
+    h1, m5 = m.change("h1"), m.change("m5")
     dangers = safety.by_level("danger")
-    if dangers:
-        limit("WATCH", f"kein Kaufsignal wegen ⛔: {dangers[0].text}")
-    if m.change("h1") >= s["overheated_h1_pct"]:
-        extra.append(f"Überhitzt: {m.change('h1'):+.0f} % in 1h – Gefahr, das Top zu kaufen")
-        limit("WATCH", "überhitzt – auf Rücksetzer/Konsolidierung warten")
-    if m.change("h1") <= 0 or parts.get("kaufdruck", 0) < 0.4:
-        limit("WATCH", "Kurs oder Kaufdruck der letzten Stunde nicht positiv")
-    if m.change("m5") <= s["dumping_m5_pct"]:
-        extra.append(f"Wird gerade abverkauft ({m.change('m5'):+.0f} % in 5 min)")
-        limit("WATCH", "Dump läuft – erst Stabilisierung abwarten")
+    if h1 >= s["overheated_h1_pct"]:
+        extra.append(f"Überhitzt: {h1:+.0f} % in 1h – Gefahr, das Top zu kaufen")
+    if m5 <= s["dumping_m5_pct"]:
+        extra.append(f"Wird gerade abverkauft ({m5:+.0f} % in 5 min)")
+
+    if buyers is not None:
+        buyers_ok, buyers_txt = buyers >= a["min_buyers_h1"], f"{de_int(buyers)}"
+    else:  # ohne Käuferdaten: Käufe/3 als grobe Schätzung
+        est = m.buys.get("h1", 0) // 3
+        buyers_ok, buyers_txt = est >= a["min_buyers_h1"], f"≈ {de_int(est)} (geschätzt)"
+    if upb is not None:
+        real_ok, real_txt, real_need = upb >= a["min_usd_per_buyer"], f"{upb:.0f} $ pro Käufer", f"≥ {a['min_usd_per_buyer']} $"
+    else:
+        real_ok, real_txt, real_need = (upt or 0) >= 8, f"{(upt or 0):.0f} $ pro Trade", "≥ 8 $ pro Trade"
+
+    def item(key: str, label: str, ok: bool, value: str, need: str) -> Dict[str, Any]:
+        return {"key": key, "label": label, "ok": bool(ok), "value": value, "need": need}
+
+    checklist = [
+        item("sicherheit", "Sicherheit", safe >= s["buy"]["safety"] and not dangers,
+             f"{safe}/100" + (f" · ⛔ {dangers[0].text}" if dangers else ""), f"≥ {s['buy']['safety']}, kein ⛔"),
+        item("momentum", "Momentum", mom >= s["buy"]["momentum"], f"{mom}/100", f"≥ {s['buy']['momentum']}"),
+        item("aufmerksamkeit", "Aufmerksamkeit", att >= a["min_score"], f"{att}/100", f"≥ {a['min_score']}"),
+        item("holder", "Holder", bool(holders) and holders >= a["min_holders"],
+             de_int(holders) if holders else "unbekannt", f"≥ {de_int(a['min_holders'])}"),
+        item("kaeufer", "Käufer (1h)", buyers_ok, buyers_txt, f"≥ {a['min_buyers_h1']}"),
+        item("volumen", "Volumen (24h)", vol24 >= a["min_volume_h24_usd"], _usd(vol24),
+             f"≥ {_usd(a['min_volume_h24_usd'])}"),
+        item("echt", "Echte Käufe statt Bots", real_ok, real_txt, real_need),
+        item("trend", "Trend (1h)", h1 > 0 and parts.get("kaufdruck", 0) >= 0.4,
+             f"{h1:+.0f} %", "im Plus, mehr Käufer als Verkäufer"),
+        item("hitze", "Nicht überhitzt", h1 < s["overheated_h1_pct"], f"{h1:+.0f} % in 1h", f"< +{s['overheated_h1_pct']} %"),
+        item("dump", "Kein laufender Dump", m5 > s["dumping_m5_pct"], f"{m5:+.0f} % in 5 min", f"> {s['dumping_m5_pct']} %"),
+    ]
     age = m.age_minutes
-    if age is not None and age < cfg["safety"]["young_minutes"]:
-        limit("BUY", "sehr jung – höchstens normales Kaufsignal")
-    if safety.partial:
-        limit("WATCH", "nur Teil-Prüfung möglich")
-    return signal, chance, "; ".join(notes), extra
+    strong_extra = [
+        item("st_sicherheit", "Sicherheit (stark)", safe >= s["strong"]["safety"], f"{safe}/100", f"≥ {s['strong']['safety']}"),
+        item("st_momentum", "Momentum (stark)", mom >= s["strong"]["momentum"], f"{mom}/100", f"≥ {s['strong']['momentum']}"),
+        item("st_aufmerksamkeit", "Aufmerksamkeit (stark)", att >= a["min_score_strong"], f"{att}/100",
+             f"≥ {a['min_score_strong']}"),
+        item("st_holder", "Holder (stark)", bool(holders) and holders >= a["min_holders_strong"],
+             de_int(holders) if holders else "unbekannt", f"≥ {de_int(a['min_holders_strong'])}"),
+        item("st_kaeufer", "Käufer 1h (stark)", buyers is not None and buyers >= a["min_buyers_h1_strong"],
+             buyers_txt, f"≥ {a['min_buyers_h1_strong']}"),
+        item("st_volumen", "Volumen 24h (stark)", vol24 >= a["min_volume_h24_strong_usd"], _usd(vol24),
+             f"≥ {_usd(a['min_volume_h24_strong_usd'])}"),
+        item("st_alter", "Älter als 1 Stunde", age is None or age >= cfg["safety"]["young_minutes"],
+             f"{age:.0f} min" if age is not None else "?", f"≥ {cfg['safety']['young_minutes']} min"),
+    ]
+
+    failed = [c for c in checklist if not c["ok"]]
+    def why(items: List[Dict[str, Any]]) -> str:
+        return " · ".join(f"{c['label']} {c['value']} (nötig {c['need']})" for c in items[:2])
+
+    if holders is not None and holders < a["hard_min_holders"]:
+        return "NEUTRAL", chance, f"Kaum Holder ({de_int(holders)}) – keine echte Aufmerksamkeit", extra, checklist
+    if not failed:
+        missing = [c for c in strong_extra if not c["ok"]]
+        if not missing and not safety.partial:
+            return "STRONG_BUY", chance, "", extra, checklist + strong_extra
+        if safety.partial:
+            return "WATCH", chance, "nur Teil-Prüfung möglich", extra, checklist
+        return "BUY", chance, f"Für ein starkes Signal fehlt: {why(missing)}", extra, checklist + strong_extra
+    if safe < 40:
+        return "AVOID", chance, f"Sicherheits-Score zu niedrig ({safe}/100)", extra, checklist
+    if mom >= s["watch"]["momentum"] and safe >= s["watch"]["safety"]:
+        return "WATCH", chance, f"Kein Kaufsignal: {why(failed)}", extra, checklist
+    return "NEUTRAL", chance, f"Kein Kaufsignal: {why(failed)}", extra, checklist
 
 
 def evaluate(m: Market, safety: Optional[SafetyReport], cfg: Dict[str, Any]) -> Evaluation:
     mom, parts, reasons, cautions = momentum(m)
-    signal, chance, note, extra = decide(m, mom, parts, safety, cfg)
-    return Evaluation(market=m, momentum=mom, momentum_parts=parts, reasons=reasons,
-                      cautions=cautions + extra, safety=safety, chance=chance, signal=signal, signal_note=note)
+    att, facts, att_reasons, att_cautions = attention(m, safety, cfg)
+    signal, chance, note, extra, checklist = decide(m, mom, parts, att, facts, safety, cfg)
+    return Evaluation(market=m, momentum=mom, momentum_parts=parts, reasons=att_reasons + reasons,
+                      cautions=att_cautions + cautions + extra, safety=safety, chance=chance, signal=signal,
+                      signal_note=note, attention=att, attention_facts=facts, checklist=checklist)

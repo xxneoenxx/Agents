@@ -16,6 +16,20 @@
 
   "max_safety_checks": 30,
 
+  "attention": {
+    "_kommentar": "Kaufsignale nur für Coins mit echter Aufmerksamkeit (Holder, verschiedene Käufer, echtes Volumen).",
+    "hard_min_holders": 150,
+    "min_holders": 500,
+    "min_holders_strong": 1500,
+    "min_buyers_h1": 100,
+    "min_buyers_h1_strong": 300,
+    "min_volume_h24_usd": 100000,
+    "min_volume_h24_strong_usd": 300000,
+    "min_usd_per_buyer": 25,
+    "min_score": 50,
+    "min_score_strong": 70
+  },
+
   "safety": {
     "max_tax_pct": 10,
     "warn_tax_pct": 5,

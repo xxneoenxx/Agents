@@ -25,7 +25,7 @@ from . import __version__, webpush
 from .alerts import AlertState, compute_bilanz, dispatch_signals
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
-from .output import pct, usd
+from .output import count, pct, usd
 from .scanner import Scanner, ScanResult
 
 WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
@@ -80,8 +80,8 @@ def load_secrets(path: str) -> Dict[str, str]:
 def push_payload(ev: Evaluation) -> Dict[str, Any]:
     m = ev.market
     first_reason = ev.reasons[0] if ev.reasons else ""
-    body = (f"{CHAINS[m.chain]['label']} · Chance {ev.chance} · MCap {usd(m.market_cap)} · "
-            f"1h {pct(m.change('h1'))}")
+    body = (f"{CHAINS[m.chain]['label']} · Chance {ev.chance} · {count(ev.attention_facts.get('holders'))} Holder · "
+            f"MCap {usd(m.market_cap)} · 1h {pct(m.change('h1'))}")
     if first_reason:
         body += f"\n{first_reason}"
     return {

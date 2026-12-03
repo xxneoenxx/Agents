@@ -128,6 +128,18 @@ class Scanner:
             else:
                 passed.append(m)
 
+        # Einzigartige Käufer nachladen (robuster als die reine Trade-Anzahl, die Bots aufblähen)
+        missing: Dict[str, List[Market]] = {}
+        for m in passed:
+            if not (m.buyers.get("h1") or m.sellers.get("h1")):
+                missing.setdefault(m.chain, []).append(m)
+        for chain, items in missing.items():
+            stats = self.gecko.pool_stats(chain, [mk.pair_address for mk in items])
+            for mk in items:
+                st = stats.get(norm_address(chain, mk.pair_address))
+                if st:
+                    mk.buyers, mk.sellers = st["buyers"], st["sellers"]
+
         # Momentum zuerst (billig), dann nur die besten tief prüfen (teuer)
         ranked = sorted(passed, key=lambda mk: momentum(mk)[0], reverse=True)
         deep = ranked[: self.cfg["max_safety_checks"]]
@@ -173,5 +185,9 @@ class Scanner:
         market = self.find_market(address, chain)
         if market is None:
             return None
+        stats = self.gecko.pool_stats(market.chain, [market.pair_address]).get(
+            norm_address(market.chain, market.pair_address))
+        if stats:
+            market.buyers, market.sellers = stats["buyers"], stats["sellers"]
         report = assess(market, self.clients, self.cfg)
         return evaluate(market, report, self.cfg)

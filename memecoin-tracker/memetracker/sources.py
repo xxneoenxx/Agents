@@ -203,6 +203,24 @@ class GeckoTerminal:
         return found, pool_stats
 
 
+    def pool_stats(self, chain: str, pool_addresses: List[str]) -> Dict[str, Dict[str, Any]]:
+        """Einzigartige Käufer/Verkäufer für bis zu 30 Pools pro Aufruf (Key = normierte Pool-Adresse)."""
+        network = CHAINS[chain].get("gecko")
+        out: Dict[str, Dict[str, Any]] = {}
+        if not network:
+            return out
+        for chunk in _chunks(list(dict.fromkeys(a for a in pool_addresses if a)), 30):
+            try:
+                data = self.http.get_json(f"{GECKO}/networks/{network}/pools/multi/{','.join(chunk)}", ttl=45)
+            except HttpError:
+                continue
+            for pool in (data or {}).get("data") or []:
+                parsed = parse_gecko_pool(chain, network, pool)
+                if parsed:
+                    out[norm_address(chain, parsed[1])] = parsed[2]
+        return out
+
+
 def parse_gecko_pool(chain: str, network: str, pool: Dict[str, Any]) -> Optional[Tuple[str, str, Dict[str, Any]]]:
     attrs = pool.get("attributes") or {}
     rel = ((pool.get("relationships") or {}).get("base_token") or {}).get("data") or {}

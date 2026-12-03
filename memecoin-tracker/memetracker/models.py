@@ -147,6 +147,9 @@ class Evaluation:
     chance: int = 0
     signal: str = "NEUTRAL"
     signal_note: str = ""
+    attention: int = 0
+    attention_facts: Dict[str, Any] = field(default_factory=dict)
+    checklist: List[Dict[str, Any]] = field(default_factory=list)
 
     @property
     def safety_score(self) -> Optional[int]:
@@ -162,6 +165,10 @@ class Evaluation:
             "chance": self.chance,
             "momentum": self.momentum,
             "safety": s.score if s else None,
+            "attention": self.attention,
+            "attention_facts": self.attention_facts,
+            "holders": self.attention_facts.get("holders"),
+            "checklist": self.checklist,
             "chain": m.chain,
             "address": m.address,
             "symbol": m.symbol,

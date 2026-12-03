@@ -87,6 +87,15 @@ function buyRatio(t, tf = 'h1') {
   const s = ub || us ? us || 0 : (t.sells || {})[tf] || 0;
   return b + s ? `${Math.round((b / (b + s)) * 100)} %` : '–';
 }
+function count(n) {
+  if (!n) return '–';
+  if (n >= 10000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace('.', ',')}k`;
+  return String(n);
+}
+function score(label, v) {
+  return `<div class="score"><span>${label}</span><div class="sv"><b>${v == null ? '–' : esc(v)}</b>${meter(v)}</div></div>`;
+}
 function meter(v) {
   const n = v == null ? 0 : v;
   const level = v == null ? '' : n >= 70 ? 'hi' : n >= 50 ? 'mid' : 'lo';
@@ -224,15 +233,12 @@ function card(t) {
       <span class="badge">${esc(SHORT[t.signal] || t.signal)}</span>
     </div>
     <div class="scores">
-      <div class="score"><span>Chance <b>${esc(t.chance)}</b></span>${meter(t.chance)}</div>
-      <div class="score"><span>Momentum <b>${esc(t.momentum)}</b></span>${meter(t.momentum)}</div>
-      <div class="score"><span>Sicherheit <b>${t.safety == null ? '–' : esc(t.safety)}</b></span>${meter(t.safety)}</div>
+      ${score('Momentum', t.momentum)}${score('Sicherheit', t.safety)}${score('Aufmerksamkeit', t.attention)}
     </div>
     <div class="metrics">
-      <span>MCap <b>${usd(t.market_cap)}</b></span><span>Liq <b>${usd(t.liquidity_usd)}</b></span>
-      <span><b>${age(t.age_minutes)}</b></span>
+      <span>Chance <b>${esc(t.chance)}</b></span><span>Holder <b>${count(t.holders)}</b></span>
+      <span>MCap <b>${usd(t.market_cap)}</b></span><span><b>${age(t.age_minutes)}</b></span>
       <span>1h <b class="${cls((t.price_change || {}).h1)}">${pct((t.price_change || {}).h1)}</b></span>
-      <span>Käufe <b>${buyRatio(t)}</b></span>
     </div>
     ${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
     ${t.signal_note ? `<p class="note">→ ${esc(t.signal_note)}</p>` : ''}
@@ -308,10 +314,8 @@ function detail(t, { refreshable = true } = {}) {
     </div>
     <div style="margin-top:12px"><span class="badge s-${esc(t.signal)}">${esc(LABEL[t.signal] || t.signal)}</span></div>
     ${t.signal_note ? `<p class="note">→ ${esc(t.signal_note)}</p>` : ''}
-    <div class="scores">
-      <div class="score"><span>Chance <b>${esc(t.chance)}</b></span>${meter(t.chance)}</div>
-      <div class="score"><span>Momentum <b>${esc(t.momentum)}</b></span>${meter(t.momentum)}</div>
-      <div class="score"><span>Sicherheit <b>${t.safety == null ? '–' : esc(t.safety)}</b></span>${meter(t.safety)}</div>
+    <div class="scores four">
+      ${score('Chance', t.chance)}${score('Momentum', t.momentum)}${score('Sicherheit', t.safety)}${score('Aufmerksamkeit', t.attention)}
     </div>
     <div class="addr"><code>${esc(t.address)}</code></div>
     <div class="inline" style="margin-top:8px">
@@ -321,16 +325,19 @@ function detail(t, { refreshable = true } = {}) {
     <p class="note">Kopieren, in Fomo die Suche öffnen und einfügen. Prüfe dort, dass Name, Chain und Market Cap übereinstimmen.</p>
   </div>
 
+  ${(t.checklist || []).length ? `<h3 class="section-title">Signal-Check</h3>
+    <div class="panel"><ul class="items">${t.checklist.map((c) => `<li class="${c.ok ? 'ok' : 'no'}">${esc(c.label)}: <b>${esc(c.value)}</b> <small>(nötig ${esc(c.need)})</small></li>`).join('')}</ul></div>` : ''}
+
   <div class="grid3">
     <div class="tile"><span>Preis</span><b>${price(t.price_usd)}</b></div>
     <div class="tile"><span>Market Cap</span><b>${usd(t.market_cap)}</b></div>
     <div class="tile"><span>Liquidität</span><b>${usd(t.liquidity_usd)}</b></div>
     <div class="tile"><span>Alter</span><b>${age(t.age_minutes)}</b></div>
-    <div class="tile"><span>Holder</span><b>${esc(d.holders || '–')}</b></div>
-    <div class="tile"><span>Käufer 1h</span><b>${buyRatio(t)}</b></div>
+    <div class="tile"><span>Holder</span><b>${esc(count(t.holders || d.holders))}</b></div>
+    <div class="tile"><span>Käufer 1h</span><b>${esc(count((t.attention_facts || {}).buyers_h1))}</b></div>
     <div class="tile"><span>Volumen 1h</span><b>${usd((t.volume || {}).h1)}</b></div>
     <div class="tile"><span>Volumen 24h</span><b>${usd((t.volume || {}).h24)}</b></div>
-    <div class="tile"><span>Trades 1h</span><b>${((t.buys || {}).h1 || 0) + ((t.sells || {}).h1 || 0)}</b></div>
+    <div class="tile"><span>Käufe-Anteil 1h</span><b>${buyRatio(t)}</b></div>
   </div>
   <div class="grid4">
     ${['m5', 'h1', 'h6', 'h24'].map((tf) => `<div class="tile"><span>${tf}</span><b class="${cls(pc[tf])}">${pct(pc[tf])}</b></div>`).join('')}

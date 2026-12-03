@@ -1,7 +1,7 @@
 # Meme-Coins: Worauf du achten musst
 
 Dieser Leitfaden erklärt, woran man erkennt, ob ein Meme-Coin **technisch sicher** ist und ob er eine
-**gute Bewegung** hat. Der Tracker prüft fast alles davon automatisch. Ein paar Punkte musst du aber
+**gute Bewegung** hat. Der Tracker prüft fast alles davon automatisch, dazu die **Aufmerksamkeit** (Abschnitt 6). Ein paar Punkte musst du aber
 selbst anschauen (siehe Abschnitt 4).
 
 > **Die wichtigste Regel zuerst:** Ein sicherer Contract schützt dich nur vor Betrug im Code. Er schützt
@@ -91,7 +91,29 @@ Volumen während eines Crashs ist Abverkauf, kein Momentum.
 - **Fallendes Messer:** −15 % in 5 Minuten bedeutet, dass gerade jemand verkauft. Erst abwarten.
 - **Gekauftes Volumen:** Ein hohes Volumen bei kaum Holdern ist meist Bot-Handel.
 
-## 6. Risiko-Management: der Teil, der dich wirklich schützt
+## 6. Woran man echte Aufmerksamkeit erkennt
+
+Ein Coin steigt nur, wenn **nach dir** noch Leute kaufen. Deshalb bekommt kein Coin ein Kaufsignal, der
+nur von ein paar Wallets oder von Bots gehandelt wird.
+
+| Kennzahl | Warum | Kaufsignal ab |
+|---|---|---|
+| **Holder** | Viele Holder heißt, viele Leute sind schon drin und erzählen davon. Mit 1–2 Holdern ist es meist nur der Entwickler selbst. Unter 150 Holdern taucht ein Coin gar nicht als Signal auf. | 500 (stark: 1.500) |
+| **Verschiedene Käufer (1h)** | Zählt Wallets, nicht Trades. Ein Bot kann 5.000 Trades machen, ist aber nur ein Käufer. | 100 (stark: 300) |
+| **Volumen (24h)** | Echtes Geld, das geflossen ist. Ohne Volumen gibt es keinen Markt. | 100.000 $ (stark: 300.000 $) |
+| **Dollar pro Käufer** | Kauft jeder „Käufer“ nur für 5–15 $, sind das meist Bots, die viele Wallets füttern, um Aktivität vorzutäuschen. | 25 $ |
+| **Präsenz** | Website, X/Twitter, Telegram. Ein Team, das sich zeigt, ist schwerer zu verstecken. | fließt in den Score ein |
+| **Buzz** | Trending oder beworben auf DexScreener, GeckoTerminal oder RugCheck. | fließt in den Score ein |
+
+**Typische Fälle:**
+- **Tausende Trades, aber wenig Volumen.** Beispiel aus einem echten Scan: 5.000 Käufe in einer Stunde,
+  aber nur 49.000 $ Volumen, also etwa 4 $ pro Trade. Das sind Bots, keine Aufmerksamkeit.
+- **Viele Holder, aber überhitzt.** Echte Aufmerksamkeit, aber +600 % in einer Stunde. Hier lieber auf
+  einen Rücksetzer warten.
+- **Holderzahl unbekannt.** Wenn RugCheck oder GoPlus den Coin noch nicht erfasst haben, gibt es kein
+  Kaufsignal, bis die Zahl bekannt ist.
+
+## 7. Risiko-Management: der Teil, der dich wirklich schützt
 
 - **Positionsgröße:** Pro Meme-Coin nur einen kleinen Teil deines Spielgelds einsetzen (viele nutzen
   1–5 %). Rechne bei jedem Trade mit einem Totalverlust.
