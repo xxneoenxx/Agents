@@ -256,6 +256,12 @@ class ScoringTest(unittest.TestCase):
         self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
         self.assertFalse(next(c for c in ev.checklist if c["key"] == "dump")["ok"])
 
+    def test_thin_pool_is_no_buy(self):
+        m = hyped_market(liquidity_usd=15_000)
+        ev = evaluate(m, clean_report(holders=5000), CFG, GREEN)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+        self.assertFalse(next(c for c in ev.checklist if c["key"] == "liquiditaet")["ok"])
+
     def test_falling_hour_is_no_buy(self):
         m = make_market(price_change={"m5": 1, "h1": -3, "h6": 150, "h24": 150})
         ev = evaluate(m, clean_report(), CFG)
@@ -408,6 +414,8 @@ class OutputTest(unittest.TestCase):
         plan = dict(CFG["trade_plan"])
         self.assertNotIn("Take-Profit", plan_text(plan))
         self.assertIn("nach 10 min verkaufen", plan_text(plan))
+        self.assertIn("innerhalb von 60 s", plan_text(plan))
+        self.assertIn("Fomo-Gebühr bei diesem Einsatz ca. 4,0 %", plan_text(plan))
         plan["take_profit_pct"] = 30
         self.assertIn("Take-Profit +30 %", plan_text(plan))
         self.assertIn("spätestens nach 10 min", plan_text(plan))

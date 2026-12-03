@@ -91,6 +91,8 @@ DEFAULTS: Dict[str, Any] = {
         # ab 60 min fast keiner mehr
         "min_age_minutes": 60,
         "min_age_minutes_strong": 180,
+        # Dünne Pools: im Papiertest die schlimmsten Abstürze, dazu mehr Slippage -> erst ab 25.000 $ Liquidität
+        "min_liquidity_usd": 25_000,
         # Marktampel: Median der 1h-Kursänderung aller etablierten Coins im Scan
         "market": {
             "red_below_h1_pct": -2,       # darunter: rot -> keine Kaufsignale (fallender Meme-Markt)
@@ -111,10 +113,12 @@ DEFAULTS: Dict[str, Any] = {
         "take_profit_pct": None,      # kein fester Take-Profit (Zahl = Gewinn ab x % mitnehmen)
         "stop_loss_pct": 25,          # Notbremse
         "max_hold_minutes": 10,       # dann verkaufen
+        "max_entry_delay_seconds": 60,  # später als 60 s nach dem Signal nicht mehr einsteigen (Papiertest)
     },
 
     # --- Ausgabe / Alarme ---
-    "watch_interval_seconds": 60,
+    # Papiertest: Einstieg bis 60 s nach dem Signal war gut, ab 90-120 s deutlich schlechter -> alle 30 s scannen
+    "watch_interval_seconds": 30,
     "html_report": "signale.html",
     "state_file": ".memetracker_state.json",
     "signal_log": "signal_log.csv",

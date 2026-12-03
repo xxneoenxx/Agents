@@ -241,7 +241,8 @@ def cmd_auswertung(args, cfg) -> int:
         today = _dt.datetime.now().replace(hour=hh, minute=mm, second=0, microsecond=0)
         split = today.timestamp()
     text, result = report(args.ordner, cost=args.kosten / 100, delay=args.verzoegerung, train_until=split,
-                          rule_file=args.regel, budget=args.budget, fee=args.gebuehr / 100)
+                          rule_file=args.regel, budget=args.budget,
+                          fee=args.gebuehr / 100 if args.gebuehr is not None else None)
     print(text)
     if args.bericht:
         with open(args.bericht, "w", encoding="utf-8") as fh:
@@ -296,7 +297,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     pt = sub.add_parser("papiertest", help="Live-Papiertest: Signale sammeln und Kurse danach verfolgen")
     pt.add_argument("--minuten", type=int, default=120)
-    pt.add_argument("--intervall", type=int, default=120, help="Sekunden zwischen Scans")
+    pt.add_argument("--intervall", type=int, default=30, help="Sekunden zwischen Scans")
     pt.add_argument("--ordner", default="papiertest")
     pt.add_argument("--breit", action="store_true", help="auch sehr junge/kleine Coins erfassen")
 
@@ -308,7 +309,8 @@ def build_parser() -> argparse.ArgumentParser:
     aw.add_argument("--regel", help="JSON mit Start-Regel (z. B. aus einer früheren Auswertung)")
     aw.add_argument("--bericht", help="Bericht als Markdown speichern")
     aw.add_argument("--budget", type=float, default=100.0, help="Startbudget in Euro")
-    aw.add_argument("--gebuehr", type=float, default=0.5, help="Fomo-Gebühr pro Kauf/Verkauf in %%")
+    aw.add_argument("--gebuehr", type=float, default=None,
+                    help="fester Gebührensatz pro Kauf/Verkauf in %% (Standard: Fomo-Staffel nach Ordergröße)")
 
     sv = sub.add_parser("server", help="iPhone-App + Push-Benachrichtigungen")
     sv.add_argument("--host", help="Standard: 127.0.0.1 (0.0.0.0 = im WLAN erreichbar)")

@@ -33,12 +33,12 @@ python3 -m memetracker scan
 | `python3 -m memetracker scan` | Einmal scannen. Zeigt Kauf- und Beobachtungssignale und speichert das Dashboard `signale.html`. |
 | `python3 -m memetracker scan --details` | Wie oben, plus ausführlicher Bericht für jedes Kaufsignal. |
 | `python3 -m memetracker scan --alle` | Zeigt auch neutrale und gemiedene Tokens. |
-| `python3 -m memetracker watch` | Scannt dauerhaft (Standard: jede Minute), aktualisiert das Dashboard und schickt neue Kaufsignale an Telegram. Beenden mit Strg+C. |
+| `python3 -m memetracker watch` | Scannt dauerhaft (Standard: alle 30 Sekunden), aktualisiert das Dashboard und schickt neue Kaufsignale an Telegram. Beenden mit Strg+C. |
 | `python3 -m memetracker check <ADRESSE>` | Prüft einen bestimmten Token komplett, zum Beispiel einen, den du in Fomo gesehen hast. Bei EVM-Adressen wird die Chain automatisch gesucht, sonst `--chain base`. |
 | `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale seitdem entwickelt haben, mit Trefferquote. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |
 | `python3 -m memetracker server` | Startet die **iPhone-App** samt Push-Benachrichtigungen. Scannt dabei dauerhaft wie `watch` (siehe unten). |
-| `python3 -m memetracker papiertest --minuten 120` | Live-Test ohne Geld: scannt jede Minute, zeichnet alle Coins und ihre Kurse auf (Ordner `papiertest/`). Mit `--breit` werden auch sehr junge Coins tief geprüft. |
+| `python3 -m memetracker papiertest --minuten 120` | Live-Test ohne Geld: scannt alle 30 Sekunden, zeichnet alle Coins und ihre Kurse auf (Ordner `papiertest/`). Mit `--breit` werden auch sehr junge Coins tief geprüft. |
 | `python3 -m memetracker auswertung --bericht bericht.md` | Wertet den Papiertest aus: Wie liefen die Signale nach 5–30 min, welche Regel und welcher Ausstieg wären besser, was wäre mit 100 € Startbudget passiert. Ergebnisse in [`PAPIERTEST.md`](PAPIERTEST.md). |
 | `python3 -m memetracker link` | Zeigt den iPhone-Link, den Zugangsschlüssel und den QR-Code an, auch wenn der Server unsichtbar im Hintergrund läuft. |
 
@@ -74,6 +74,7 @@ bei `check` siehst du die Liste mit ✅/❌, also genau, was erfüllt ist und wa
 | Nicht überhitzt | höchstens +100 % in 1h | höchstens +100 % in 1h |
 | Nicht gerade fallend | in 5 min nicht mehr als −5 % | in 5 min nicht mehr als −5 % |
 | Alter (Rug-Phase vorbei) | mindestens 60 min | mindestens 3 Stunden |
+| Liquidität (kein dünner Pool) | ≥ 25.000 $ | ≥ 25.000 $ |
 | Marktampel | nicht 🔴 rot | 🟢 grün |
 
 **Marktampel:** Bei jedem Scan schaut der Bot, wie sich alle etablierten Coins (älter als 1 Stunde,
@@ -90,12 +91,21 @@ verloren, auch mit Take-Profit. Details in [`PAPIERTEST.md`](PAPIERTEST.md).
 mit starkem, aber noch nicht überhitztem Momentum am besten. Coins, die schon über +100 % in der Stunde
 gelaufen waren oder in den letzten 5 Minuten fielen, haben danach meist verloren.
 
+**Warum mindestens 25.000 $ Liquidität?** Die schlimmsten Abstürze im Papiertest (−27 % bis −44 % in
+10 Minuten) kamen aus dünnen Pools. Dort kostet auch jeder Kauf und Verkauf mehr Slippage.
+
 **Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
-15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als
-Notbremse. Im Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten halten war besser als
+15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nur innerhalb von 60 Sekunden nach dem Signal kaufen**,
+**nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als Notbremse. Wer erst nach 90–120 Sekunden einstieg,
+lag im Papiertest deutlich schlechter. Deshalb scannt der Bot alle 30 Sekunden. Im Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten halten war besser als
 30 Minuten, und ein enger Take-Profit oder Stop-Loss hat mehr gekostet als gebracht. Der Plan steht im
 Dashboard, in der App, in der Push-Nachricht und bei Telegram. Weil der Einstieg schnell gehen muss, gilt:
-Push kommt → innerhalb von etwa einer Minute kaufen oder auslassen.
+Push kommt → innerhalb von einer Minute kaufen oder auslassen.
+
+**Gebühren bei Fomo:** Auf Solana kostet eine Order zwischen 5 und 47,50 USDC laut CryptoSlate (Stand Okt. 2026)
+2 % Gebühr, von 47,50 bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %. Bei 15 € Einsatz sind das zusammen etwa
+4 % für Kauf und Verkauf. Ein Trade muss also über 4 % steigen, bevor er Gewinn bringt. Größere Einsätze senken
+die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
 > **Stand nach 6 Stunden Papiertest:** „Meiden“ und das Mindestalter schützen zuverlässig vor Rugs. Einen
 > Gewinn nach Kosten hat aber noch keine Kaufregel in allen Testphasen gebracht. Die aktuelle Regel verliert am

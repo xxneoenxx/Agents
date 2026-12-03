@@ -266,6 +266,9 @@ def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[s
     age_txt = _age(age)
     checklist.append(item("alter", "Alt genug (Rug-Phase vorbei)", age is not None and age >= s["min_age_minutes"],
                           age_txt, f"≥ {_age(s['min_age_minutes'])}"))
+    liq = m.liquidity_usd or 0.0
+    checklist.append(item("liquiditaet", "Liquidität (kein dünner Pool)", liq >= s.get("min_liquidity_usd", 0),
+                          _usd(liq), f"≥ {_usd(s.get('min_liquidity_usd', 0))}"))
     light = (regime or {}).get("light", "unbekannt")
     med = (regime or {}).get("h1_median")
     light_txt = LIGHT_LABELS[light] + (f" ({med:+.1f} %/h)" if med is not None else "")

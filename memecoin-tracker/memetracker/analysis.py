@@ -19,6 +19,8 @@ import statistics
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from .fees import EUR_USD, fee_rate
+
 HORIZONS = (5, 10, 20, 30)
 MIN_TRADABLE_LIQ = 1_000      # darunter ist ein Kurs nicht handelbar (toter oder leergezogener Pool)
 RETURN_CAP = 1.0              # für robuste Durchschnitte: Gewinne über +100 % zählen nur als +100 %
@@ -185,10 +187,13 @@ V1_BUY_RULE = {
 }
 # v2 (nach Phase 1): alt genug, Marktampel nicht rot, mehr Käufer, früher überhitzt
 V2_BUY_RULE = {**V1_BUY_RULE, "min_buyers": 200, "max_h1": 200, "min_age": 60, "min_market": -2}
-# Aktuelle Kaufregel des Bots (v3, nach Phase 2): stärkeres Momentum, höchstens +100 %/h, kein Rücksetzer
-# in den letzten 5 min; 200 Käufer haben in Phase 2 nichts gebracht -> wieder 100
-CURRENT_BUY_RULE = {**V2_BUY_RULE, "min_momentum": 70, "min_buyers": 100, "max_h1": 100, "min_m5": -5}
-RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", CURRENT_BUY_RULE))
+# v3 (nach Phase 2): stärkeres Momentum, höchstens +100 %/h, kein Rücksetzer in den letzten 5 min;
+# 200 Käufer haben in Phase 2 nichts gebracht -> wieder 100
+V3_BUY_RULE = {**V2_BUY_RULE, "min_momentum": 70, "min_buyers": 100, "max_h1": 100, "min_m5": -5}
+# Aktuelle Kaufregel des Bots (v4, nach Phase 3): dazu mindestens 25.000 $ Liquidität (dünne Pools stürzten am
+# stärksten ab und kosten mehr Slippage)
+CURRENT_BUY_RULE = {**V3_BUY_RULE, "min_liq": 25_000}
+RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", CURRENT_BUY_RULE))
 
 
 def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
@@ -206,6 +211,7 @@ def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
             and f["m5"] > (rule.get("min_m5") if rule.get("min_m5") is not None else -math.inf)
             and (f["buy_ratio"] is None or ge(f["buy_ratio"], rule.get("min_buy_ratio")))
             and ge(f["age"], rule.get("min_age")) and le(f["age"], rule.get("max_age"))
+            and ge(f["liq"], rule.get("min_liq"))
             and le(f["mcap"], rule.get("max_mcap"))
             and (f.get("market_h1") is None or ge(f["market_h1"], rule.get("min_market"))))
 
@@ -286,6 +292,7 @@ SEARCH_SPACE = {
     "max_age": [None, 30, 60, 180, 720],
     "max_mcap": [None, 250_000, 1_000_000, 5_000_000],
     "min_market": [None, -3, -2, -1, 0],
+    "min_liq": [None, 15_000, 25_000, 50_000, 100_000],
 }
 
 
@@ -324,18 +331,24 @@ def search(rows, prices, start: Dict[str, Any], min_trades: int = 8, passes: int
 # ---------------------------------------------------------------------------
 # Portfolio mit Startbudget
 # ---------------------------------------------------------------------------
-def trade_cost(stake_usd: float, liq_usd: Optional[float], fee: float = 0.005) -> float:
+def trade_cost(stake_usd: float, liq_usd: Optional[float], fee: Optional[float] = None) -> float:
     """Kosten eines Trades (Kauf + Verkauf) als Anteil: Gebühr je Seite + Preis-Impact im AMM-Pool.
 
-    Bei x*y=k bewegt ein Kauf über Δ den Preis um ca. 2Δ/Liquidität – einmal beim Kauf, einmal beim Verkauf.
+    Ohne festen Satz `fee` gilt die Fomo-Staffel nach Ordergröße. Bei x*y=k bewegt ein Kauf über Δ den Preis
+    um ca. 2Δ/Liquidität – einmal beim Kauf, einmal beim Verkauf.
     """
+    rate = fee if fee is not None else fee_rate(stake_usd)
     impact = min(0.15, 2 * stake_usd / liq_usd) if liq_usd else 0.02
-    return 2 * fee + 2 * impact
+    return 2 * rate + 2 * impact
 
 
 def portfolio(trades: List[Dict[str, Any]], budget: float = 100.0, stake: float = 20.0,
-              max_positions: Optional[int] = None, fee: float = 0.005) -> Dict[str, Any]:
-    """Spielt die Trades chronologisch mit echtem Budget durch (fester Einsatz pro Trade, keine Hebel)."""
+              max_positions: Optional[int] = None, fee: Optional[float] = None,
+              eur_usd: float = EUR_USD, min_stake: float = 10.0) -> Dict[str, Any]:
+    """Spielt die Trades chronologisch mit echtem Budget durch (Einsatz pro Trade, keine Hebel).
+
+    Reicht das freie Geld nicht mehr für den vollen Einsatz, wird mit dem Rest gehandelt (mindestens `min_stake`).
+    """
     max_positions = max_positions or max(1, int(budget // stake))
     cash = budget
     open_pos: List[Tuple[float, float, float]] = []  # (exit_ts, stake, auszahlung)
@@ -356,17 +369,18 @@ def portfolio(trades: List[Dict[str, Any]], budget: float = 100.0, stake: float 
 
     for t in sorted(trades, key=lambda x: x["entry_ts"]):
         close_until(t["entry_ts"])
-        if len(open_pos) >= max_positions or cash < stake - 1e-9:
+        size = min(stake, cash)
+        if len(open_pos) >= max_positions or size < min(stake, min_stake) - 1e-9:
             skipped += 1
             continue
-        cost = trade_cost(stake, t.get("entry_liq") or t.get("liq"), fee)
-        payout = max(0.0, stake * (1 + t["gross"]) - stake * cost)
-        fees_paid += stake * cost
-        cash -= stake
-        open_pos.append((t["exit_ts"], stake, payout))
+        cost = trade_cost(size * eur_usd, t.get("entry_liq") or t.get("liq"), fee)
+        payout = max(0.0, size * (1 + t["gross"]) - size * cost)
+        fees_paid += size * cost
+        cash -= size
+        open_pos.append((t["exit_ts"], size, payout))
         taken += 1
-        wins += payout > stake
-        results.append(payout - stake)
+        wins += payout > size
+        results.append(payout - size)
     close_until(math.inf)
     return {"budget": budget, "stake": stake, "max_positions": max_positions, "final": cash, "profit": cash - budget,
             "taken": taken, "skipped": skipped, "wins": wins, "fees": fees_paid, "max_drawdown": max_dd,
@@ -402,7 +416,8 @@ def bucket_table(rows, prices, feature: str, edges: List[float], label: str, **k
 
 
 def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Optional[float] = None,
-           rule_file: Optional[str] = None, budget: float = 100.0, fee: float = 0.005) -> Tuple[str, Dict[str, Any]]:
+           rule_file: Optional[str] = None, budget: float = 100.0,
+           fee: Optional[float] = None) -> Tuple[str, Dict[str, Any]]:
     obs, prices = load(outdir)
     rows = [features(r) for r in obs]
     if not rows:
@@ -446,7 +461,8 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     add("## Kaufregeln im Vergleich\n")
     add("v1 = vor dem Papiertest · v2 = nach Phase 1 (ab 60 min Alter, Marktampel nicht rot, ≥ 200 Käufer/h, "
         "höchstens +200 %/h) · v3 = nach Phase 2 (dazu Momentum ≥ 70, höchstens +100 %/h, in den letzten 5 min nicht "
-        f"gefallen, ≥ 100 Käufer/h). Ausstieg nach Handelsplan – {plan_text(plan)}. "
+        "gefallen, ≥ 100 Käufer/h) · v4 = nach Phase 3 (dazu ≥ 25.000 $ Liquidität). "
+        f"Ausstieg nach Handelsplan – {plan_text(plan)}. "
         "„Wiedereinstieg“: Ein Coin darf nach dem Verkauf erneut gekauft werden, wenn er noch alle Punkte erfüllt.\n")
     add("| Regel | Daten | Trades | Ø netto | Median | Gewinnquote | Rugs | Trades mit Wiedereinstieg | Ø netto | "
         "Gewinnquote |")
@@ -519,7 +535,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     # 4) Ausstieg für die aktuelle Regel
     cur_pred = (lambda f: matches(f, CURRENT_BUY_RULE))
     grid = exit_grid(rows, cur_pred, prices, cost=cost, delay=delay)
-    add("## 4. Bester Ausstieg für die aktuelle Regel (v3)\n")
+    add("## 4. Bester Ausstieg für die aktuelle Regel (v4)\n")
     add("Mit Wiedereinstieg, alle Daten, mindestens 8 Trades.\n")
     add("| Haltedauer | Take-Profit | Stop-Loss | Trades | Ø netto | Median | Gewinnquote |\n|---|---|---|---|---|---|---|")
     for g in grid[:8]:
@@ -531,8 +547,10 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
 
     # 5) Startbudget mit dem Handelsplan
     add(f"## 5. Mit {eur(budget)} Startbudget\n")
-    add(f"Aktuelle Regel (v3) mit Wiedereinstieg, Ausstieg nach Handelsplan – {plan_text(plan)}. Kosten je Trade: "
-        f"Fomo-Gebühr {fee * 100:.1f} % pro Kauf und Verkauf plus Slippage passend zur Ordergröße und Liquidität.\n")
+    add(f"Aktuelle Regel (v4) mit Wiedereinstieg, Ausstieg nach Handelsplan – {plan_text(plan)}. Kosten je Trade: "
+        + (f"Fomo-Gebühr {fee * 100:.1f} % pro Kauf und Verkauf" if fee is not None else
+           "Fomo-Gebühr nach Ordergröße (unter 47,50 USDC 2 %, bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %; "
+           f"1 € = {EUR_USD} $)") + " plus Slippage passend zur Ordergröße und Liquidität.\n")
     add("| Daten | Einsatz pro Trade | Max. gleichzeitig | Trades | Übersprungen | Gewonnen | Endkapital | Gewinn | "
         "Gebühren + Slippage | Größter Rückgang |")
     add("|---|---|---|---|---|---|---|---|---|---|")
@@ -571,7 +589,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
             rockets.append((f, t, buy, new))
     rockets.sort(key=lambda x: x[1]["max"], reverse=True)
     add(f"{len(rockets)} Coins stiegen innerhalb von 30 min nach dem ersten Auftauchen um mind. +50 %.\n")
-    add("| Coin | Hoch | Zuerst gesehen als | Alter | Holder | Kaufsignal (live) | Kaufsignal (v3) |")
+    add("| Coin | Hoch | Zuerst gesehen als | Alter | Holder | Kaufsignal (live) | Kaufsignal (v4) |")
     add("|---|---|---|---|---|---|---|")
     for f, t, buy, new in rockets[:15]:
         seen_as = f["signal"] if f["stage"] != "rejected" else f"aussortiert: {f['reason']}"

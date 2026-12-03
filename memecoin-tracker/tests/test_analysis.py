@@ -7,8 +7,9 @@ import tempfile
 import time
 import unittest
 
-from memetracker.analysis import (CURRENT_BUY_RULE, V1_BUY_RULE, V2_BUY_RULE, exit_grid, first_hits, matches, portfolio,
-                                  reentry_hits, report, simulate, trade_cost)
+from memetracker.analysis import (CURRENT_BUY_RULE, V1_BUY_RULE, V2_BUY_RULE, V3_BUY_RULE, exit_grid, first_hits, matches,
+                                  portfolio, reentry_hits, report, simulate, trade_cost)
+from memetracker.fees import fee_rate
 from memetracker.forwardtest import market_from_dict, market_to_dict, safety_from_dict, safety_to_dict
 from memetracker.models import SafetyReport
 
@@ -85,7 +86,7 @@ class RuleTest(unittest.TestCase):
     def feature(self, **kw):
         base = {"stage": "deep", "fatal": False, "danger": False, "safety": 90, "momentum": 70, "attention": 70,
                 "holders": 2000, "buyers": 400, "vol_h24": 500_000, "upb": 80, "h1": 40, "m5": 2, "buy_ratio": 0.6,
-                "age": 120, "mcap": 500_000, "key": "solana:A", "ts": 0}
+                "age": 120, "mcap": 500_000, "liq": 50_000, "key": "solana:A", "ts": 0}
         base.update(kw)
         return base
 
@@ -95,12 +96,16 @@ class RuleTest(unittest.TestCase):
                     {"m5": -20}, {"vol_h24": 20_000}, {"fatal": True}):
             self.assertFalse(matches(self.feature(**bad), V1_BUY_RULE), bad)
 
-    def test_v3_rule(self):
+    def test_v3_and_v4_rule(self):
         f = self.feature(momentum=75, h1=40, m5=2, buyers=150)
+        self.assertTrue(matches(f, V3_BUY_RULE))
         self.assertTrue(matches(f, CURRENT_BUY_RULE))
         self.assertFalse(matches(f, V2_BUY_RULE))  # v2 wollte noch 200 Käufer
         for bad in ({"momentum": 65}, {"h1": 120}, {"m5": -6}, {"age": 30}, {"market_h1": -3}):
-            self.assertFalse(matches(self.feature(**{"momentum": 75, **bad}), CURRENT_BUY_RULE), bad)
+            self.assertFalse(matches(self.feature(**{"momentum": 75, **bad}), V3_BUY_RULE), bad)
+        thin = self.feature(momentum=75, liq=15_000)
+        self.assertTrue(matches(thin, V3_BUY_RULE))
+        self.assertFalse(matches(thin, CURRENT_BUY_RULE))  # v4: dünner Pool
 
     def test_reentry_after_trade_is_over(self):
         rows = [self.feature(ts=t) for t in (0, 300, 660, 700)] + [self.feature(key="solana:B", ts=60)]
@@ -128,7 +133,7 @@ class PortfolioTest(unittest.TestCase):
         self.assertGreater(trade_cost(100, 10_000), trade_cost(10, 10_000))  # größere Order = mehr Slippage
 
     def test_sequential_trades_with_costs(self):
-        pf = portfolio([self.trade(0, 10, 0.5), self.trade(20, 30, -0.2)], budget=100, stake=20, fee=0.005)
+        pf = portfolio([self.trade(0, 10, 0.5), self.trade(20, 30, -0.2)], budget=100, stake=20, fee=0.005, eur_usd=1.0)
         cost = 20 * trade_cost(20, 1_000_000, 0.005)
         self.assertAlmostEqual(pf["final"], 100 + 10 - 4 - 2 * cost, places=6)
         self.assertEqual((pf["taken"], pf["wins"]), (2, 1))
@@ -136,9 +141,21 @@ class PortfolioTest(unittest.TestCase):
 
     def test_position_limit_and_cash(self):
         trades = [self.trade(0, 100, 0.1), self.trade(1, 100, 0.1), self.trade(2, 100, 0.1)]
-        pf = portfolio(trades, budget=100, stake=40, fee=0.0)  # max. 2 gleichzeitig
+        pf = portfolio(trades, budget=100, stake=40, fee=0.0, eur_usd=1.0)  # max. 2 gleichzeitig
         self.assertEqual((pf["taken"], pf["skipped"]), (2, 1))
         self.assertAlmostEqual(pf["final"], 100 + 2 * 4 - 2 * 40 * trade_cost(40, 1_000_000, 0.0), places=6)
+
+    def test_fomo_fee_schedule(self):
+        self.assertAlmostEqual(fee_rate(17.25), 0.02)           # 15 € -> 2 % je Seite
+        self.assertAlmostEqual(fee_rate(95.0), 0.01)            # pauschal 0,95 USDC
+        self.assertAlmostEqual(fee_rate(400.0), 0.005)
+        self.assertAlmostEqual(fee_rate(2.0), 0.05)             # 0,10 USDC Mindestgebühr
+        self.assertAlmostEqual(trade_cost(17.25, None), 0.04 + 0.04)  # ohne Liquidität: 2 % Slippage je Seite
+
+    def test_remaining_cash_is_used(self):
+        # nach einem Verlust reicht das Geld nicht mehr für den vollen Einsatz -> Rest wird eingesetzt
+        pf = portfolio([self.trade(0, 10, -0.5), self.trade(20, 30, 0.1)], budget=100, stake=90, fee=0.0, eur_usd=1.0)
+        self.assertEqual(pf["taken"], 2)
 
     def test_total_loss_is_floored(self):
         pf = portfolio([self.trade(0, 10, -1.5)], budget=100, stake=20, fee=0.005)

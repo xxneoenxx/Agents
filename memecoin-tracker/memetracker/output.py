@@ -9,6 +9,7 @@ import time
 from typing import Any, Dict, Iterable, List, Optional
 
 from .config import CHAINS
+from .fees import EUR_USD, fee_rate
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 
 # ---------------------------------------------------------------------------
@@ -139,8 +140,11 @@ def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
     if not plan:
         return ""
     tp, sl, hold = plan.get("take_profit_pct"), plan.get("stop_loss_pct"), plan.get("max_hold_minutes")
+    delay = plan.get("max_entry_delay_seconds")
     if short:
         parts = [f"Plan: {plan['stake_eur']:g} €"]
+        if delay:
+            parts.append(f"nur in {delay:g} s kaufen")
         if hold:
             parts.append(f"nach {hold:g} min raus")
         if tp:
@@ -150,12 +154,17 @@ def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
         return " · ".join(parts)
     parts = [f"Plan: {plan['stake_eur']:g} € Einsatz (von {plan['budget_eur']:g} €, max. {plan['max_positions']} "
              "gleichzeitig)"]
+    if delay:
+        parts.append(f"nur innerhalb von {delay:g} s nach dem Signal kaufen")
     if hold:
         parts.append(f"nach {hold:g} min verkaufen" if not tp else f"spätestens nach {hold:g} min verkaufen")
     if tp:
         parts.append(f"Take-Profit +{tp:g} %")
     if sl:
         parts.append(f"Notbremse Stop-Loss −{sl:g} %")
+    fee = fee_rate(plan["stake_eur"] * plan.get("eur_usd", EUR_USD))
+    fee_txt = f"{2 * fee * 100:.1f}".replace(".", ",")
+    parts.append(f"Fomo-Gebühr bei diesem Einsatz ca. {fee_txt} % für Kauf + Verkauf")
     return " · ".join(parts)
 
 
