@@ -7,7 +7,8 @@ import tempfile
 import time
 import unittest
 
-from memetracker.analysis import V1_BUY_RULE, first_hits, matches, portfolio, report, simulate, trade_cost
+from memetracker.analysis import (CURRENT_BUY_RULE, V1_BUY_RULE, V2_BUY_RULE, exit_grid, first_hits, matches, portfolio,
+                                  reentry_hits, report, simulate, trade_cost)
 from memetracker.forwardtest import market_from_dict, market_to_dict, safety_from_dict, safety_to_dict
 from memetracker.models import SafetyReport
 
@@ -58,6 +59,16 @@ class SimulateTest(unittest.TestCase):
         self.assertLessEqual(t["gross"], -0.9)
         self.assertLess(t["max"], 0.2)
 
+    def test_fake_price_jump_is_not_a_rocket(self):
+        # gefälschter Stablecoin: Anzeigekurs springt in 30 s auf das Milliardenfache, Liquidität „wächst“ mit
+        s = series(0, [1.0] * 3 + [(1e9, 5e13)] * 70)
+        t = simulate(s, 0)
+        self.assertEqual(t["exit"], "rug")
+        self.assertLess(t["max"], 0.01)
+        # ein echter, steiler Anstieg (Verdopplung je Abfrage) bleibt erhalten
+        s = series(0, [1.0] * 3 + [2.0, 4.0, 8.0] + [8.0] * 60)
+        self.assertAlmostEqual(simulate(s, 0)["max"], 7.0)
+
     def test_no_entry_into_empty_pool(self):
         s = series(0, [(1.0, 0.0)] * 80)
         self.assertIsNone(simulate(s, 0))
@@ -83,6 +94,25 @@ class RuleTest(unittest.TestCase):
         for bad in ({"holders": 100}, {"danger": True}, {"h1": 350}, {"upb": 10}, {"stage": "rejected"},
                     {"m5": -20}, {"vol_h24": 20_000}, {"fatal": True}):
             self.assertFalse(matches(self.feature(**bad), V1_BUY_RULE), bad)
+
+    def test_v3_rule(self):
+        f = self.feature(momentum=75, h1=40, m5=2, buyers=150)
+        self.assertTrue(matches(f, CURRENT_BUY_RULE))
+        self.assertFalse(matches(f, V2_BUY_RULE))  # v2 wollte noch 200 Käufer
+        for bad in ({"momentum": 65}, {"h1": 120}, {"m5": -6}, {"age": 30}, {"market_h1": -3}):
+            self.assertFalse(matches(self.feature(**{"momentum": 75, **bad}), CURRENT_BUY_RULE), bad)
+
+    def test_reentry_after_trade_is_over(self):
+        rows = [self.feature(ts=t) for t in (0, 300, 660, 700)] + [self.feature(key="solana:B", ts=60)]
+        hits = reentry_hits(sorted(rows, key=lambda r: r["ts"]), lambda f: True, hold_min=10)
+        self.assertEqual([(r["key"][-1], r["ts"]) for r in hits], [("A", 0), ("B", 60), ("A", 660)])
+
+    def test_exit_grid_covers_hold_times(self):
+        rows = [self.feature(key=f"solana:T{i}", ts=0) for i in range(8)]
+        prices = {f"solana:t{i}": series(0, [1.0] * 3 + [1.0 + 0.01 * j for j in range(70)]) for i in range(8)}
+        grid = exit_grid(rows, lambda f: True, prices)
+        self.assertEqual({g["hold"] for g in grid}, {5, 10, 15, 20, 30})
+        self.assertEqual((grid[0]["hold"], grid[0]["tp"]), (30, None))  # steigt stetig -> lange halten gewinnt
 
     def test_first_hit_per_token(self):
         rows = [self.feature(ts=1), self.feature(ts=2), self.feature(key="solana:B", ts=3)]
@@ -145,6 +175,8 @@ class RoundtripTest(unittest.TestCase):
         self.assertIn("Wie liefen die Signale", text)
         self.assertIn("🟢 Kauf", text)
         self.assertIn("rule", result)
+        self.assertIn("Kaufregeln im Vergleich", text)
+        self.assertIn("| v3 |", text)
 
 
 if __name__ == "__main__":

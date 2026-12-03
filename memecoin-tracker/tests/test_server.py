@@ -185,8 +185,9 @@ class SecretsAndPushManagerTest(TempDirTest):
         ev = evaluate(make_market(), clean_report(), self.cfg)
         ev.signal = "BUY"
         payload = push_payload(ev, self.cfg["trade_plan"])
-        self.assertIn("TP +20 %", payload["body"])
-        self.assertIn("SL −15 %", payload["body"])
+        self.assertIn("nach 10 min raus", payload["body"])
+        self.assertIn("SL −25 %", payload["body"])
+        self.assertNotIn("TP", payload["body"])  # kein fester Take-Profit im Plan
 
     def test_dispatch_pushes_once(self):
         class FakePush:

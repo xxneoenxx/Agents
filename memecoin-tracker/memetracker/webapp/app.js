@@ -247,7 +247,11 @@ function card(t) {
 
 function planText(p) {
   if (!p || !p.stake_eur) return '';
-  return `${p.stake_eur} € Einsatz · Take-Profit +${p.take_profit_pct} % · Stop-Loss −${p.stop_loss_pct} % · spätestens nach ${p.max_hold_minutes} min verkaufen`;
+  const parts = [`${p.stake_eur} € Einsatz`];
+  if (p.max_hold_minutes) parts.push(`${p.take_profit_pct ? 'spätestens ' : ''}nach ${p.max_hold_minutes} min verkaufen`);
+  if (p.take_profit_pct) parts.push(`Take-Profit +${p.take_profit_pct} %`);
+  if (p.stop_loss_pct) parts.push(`Notbremse Stop-Loss −${p.stop_loss_pct} %`);
+  return parts.join(' · ');
 }
 
 function marketBanner(m) {

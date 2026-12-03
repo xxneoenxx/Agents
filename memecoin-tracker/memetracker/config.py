@@ -71,7 +71,7 @@ DEFAULTS: Dict[str, Any] = {
         "hard_min_holders": 150,          # darunter: taucht gar nicht als Signal auf (NEUTRAL)
         "min_holders": 500,               # Kaufsignal
         "min_holders_strong": 1500,       # starkes Kaufsignal
-        "min_buyers_h1": 200,             # verschiedene Käufer-Wallets in der letzten Stunde
+        "min_buyers_h1": 100,             # verschiedene Käufer-Wallets in der letzten Stunde
         "min_buyers_h1_strong": 400,
         "min_volume_h24_usd": 100_000,    # echtes Geld, das geflossen ist
         "min_volume_h24_strong_usd": 300_000,
@@ -82,11 +82,11 @@ DEFAULTS: Dict[str, Any] = {
 
     # --- Signal-Schwellen (Stand Papiertest 03.12.2026, siehe PAPIERTEST.md) ---
     "signals": {
-        "strong": {"momentum": 72, "safety": 80},
-        "buy": {"momentum": 60, "safety": 65},
+        "strong": {"momentum": 75, "safety": 80},
+        "buy": {"momentum": 70, "safety": 65},
         "watch": {"momentum": 45, "safety": 50},
-        "overheated_h1_pct": 200,     # mehr als +200 % in 1h -> überhitzt, kein Kaufsignal
-        "dumping_m5_pct": -15,        # fällt gerade stark -> kein Kaufsignal
+        "overheated_h1_pct": 100,     # mehr als +100 % in 1h -> überhitzt, kein Kaufsignal
+        "dumping_m5_pct": -5,         # fällt gerade (5 min) -> kein Kaufsignal
         # Jünger als das = Rug-Phase: im Papiertest wurden 2/3 der Coins unter 30 min gerugged,
         # ab 60 min fast keiner mehr
         "min_age_minutes": 60,
@@ -106,9 +106,11 @@ DEFAULTS: Dict[str, Any] = {
         "budget_eur": 100,
         "stake_eur": 15,              # Einsatz pro Trade
         "max_positions": 4,           # höchstens so viele gleichzeitig offen
-        "take_profit_pct": 20,        # Gewinn mitnehmen
-        "stop_loss_pct": 15,          # Verlust begrenzen
-        "max_hold_minutes": 30,       # spätestens dann verkaufen
+        # Papiertest: Das Momentum älterer Coins hält nur kurz. 10 min halten war besser als 30 min,
+        # und enge Take-Profit/Stop-Loss haben mehr gekostet als gebracht. Der Stop ist nur die Notbremse.
+        "take_profit_pct": None,      # kein fester Take-Profit (Zahl = Gewinn ab x % mitnehmen)
+        "stop_loss_pct": 25,          # Notbremse
+        "max_hold_minutes": 10,       # dann verkaufen
     },
 
     # --- Ausgabe / Alarme ---

@@ -135,15 +135,28 @@ def _colpct(x: float, c: Colors, width: int = 6) -> str:
 
 
 def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
-    """Handelsplan für ein Kaufsignal, z. B. „15 € · Take-Profit +20 % · Stop-Loss −15 % · max. 30 min“."""
+    """Handelsplan für ein Kaufsignal, z. B. „15 € Einsatz · nach 10 min verkaufen · Notbremse Stop-Loss −25 %“."""
     if not plan:
         return ""
+    tp, sl, hold = plan.get("take_profit_pct"), plan.get("stop_loss_pct"), plan.get("max_hold_minutes")
     if short:
-        return (f"Plan: {plan['stake_eur']:g} € · TP +{plan['take_profit_pct']:g} % · "
-                f"SL −{plan['stop_loss_pct']:g} % · max. {plan['max_hold_minutes']:g} min")
-    return (f"Plan: {plan['stake_eur']:g} € Einsatz (von {plan['budget_eur']:g} €, max. {plan['max_positions']} "
-            f"gleichzeitig) · Take-Profit +{plan['take_profit_pct']:g} % · Stop-Loss −{plan['stop_loss_pct']:g} % · "
-            f"spätestens nach {plan['max_hold_minutes']:g} min verkaufen")
+        parts = [f"Plan: {plan['stake_eur']:g} €"]
+        if hold:
+            parts.append(f"nach {hold:g} min raus")
+        if tp:
+            parts.append(f"TP +{tp:g} %")
+        if sl:
+            parts.append(f"SL −{sl:g} %")
+        return " · ".join(parts)
+    parts = [f"Plan: {plan['stake_eur']:g} € Einsatz (von {plan['budget_eur']:g} €, max. {plan['max_positions']} "
+             "gleichzeitig)"]
+    if hold:
+        parts.append(f"nach {hold:g} min verkaufen" if not tp else f"spätestens nach {hold:g} min verkaufen")
+    if tp:
+        parts.append(f"Take-Profit +{tp:g} %")
+    if sl:
+        parts.append(f"Notbremse Stop-Loss −{sl:g} %")
+    return " · ".join(parts)
 
 
 def print_stats(stats: Dict[str, Any], c: Colors) -> None:

@@ -25,7 +25,7 @@
     "hard_min_holders": 150,
     "min_holders": 500,
     "min_holders_strong": 1500,
-    "min_buyers_h1": 200,
+    "min_buyers_h1": 100,
     "min_buyers_h1_strong": 400,
     "min_volume_h24_usd": 100000,
     "min_volume_h24_strong_usd": 300000,
@@ -50,21 +50,21 @@
     "wash_volume_liq_ratio": 60
   },
   "signals": {
-    "_kommentar": "Stand Papiertest 03.12.2026 (siehe PAPIERTEST.md). min_age_minutes: jüngere Coins bekommen kein Kaufsignal. market: Marktampel – fällt der Median der etablierten Coins unter red_below_h1_pct % pro Stunde, gibt es keine Kaufsignale.",
+    "_kommentar": "Stand Papiertest 03.12.2026, Strategie v3 (siehe PAPIERTEST.md). min_age_minutes: jüngere Coins bekommen kein Kaufsignal. overheated_h1_pct / dumping_m5_pct: kein Kaufsignal über +x % in 1h bzw. unter y % in 5 min. market: Marktampel – fällt der Median der etablierten Coins unter red_below_h1_pct % pro Stunde, gibt es keine Kaufsignale.",
     "strong": {
-      "momentum": 72,
+      "momentum": 75,
       "safety": 80
     },
     "buy": {
-      "momentum": 60,
+      "momentum": 70,
       "safety": 65
     },
     "watch": {
       "momentum": 45,
       "safety": 50
     },
-    "overheated_h1_pct": 200,
-    "dumping_m5_pct": -15,
+    "overheated_h1_pct": 100,
+    "dumping_m5_pct": -5,
     "min_age_minutes": 60,
     "min_age_minutes_strong": 180,
     "market": {
@@ -76,13 +76,13 @@
     }
   },
   "trade_plan": {
-    "_kommentar": "Handelsplan für Kaufsignale (Startbudget, Einsatz pro Trade, Take-Profit, Stop-Loss, maximale Haltedauer).",
+    "_kommentar": "Handelsplan für Kaufsignale: Startbudget, Einsatz pro Trade, höchstens so viele Trades gleichzeitig, Take-Profit (null = keiner), Stop-Loss als Notbremse, nach max_hold_minutes verkaufen.",
     "budget_eur": 100,
     "stake_eur": 15,
     "max_positions": 4,
-    "take_profit_pct": 20,
-    "stop_loss_pct": 15,
-    "max_hold_minutes": 30
+    "take_profit_pct": null,
+    "stop_loss_pct": 25,
+    "max_hold_minutes": 10
   },
   "watch_interval_seconds": 60,
   "html_report": "signale.html",

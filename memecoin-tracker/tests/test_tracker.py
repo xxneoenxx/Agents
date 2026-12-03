@@ -11,7 +11,7 @@ import unittest
 from memetracker.alerts import AlertState, log_signal, read_log, telegram_text
 from memetracker.config import DEFAULTS, load_config
 from memetracker.models import Market, SafetyReport
-from memetracker.output import write_html
+from memetracker.output import plan_text, write_html
 from memetracker.safety import evaluate_goplus_evm, evaluate_honeypot, evaluate_market, evaluate_rugcheck
 from memetracker.scanner import prefilter
 from memetracker.scoring import evaluate, market_regime, momentum, regime_from_values
@@ -245,6 +245,17 @@ class ScoringTest(unittest.TestCase):
         self.assertEqual(ev.signal, "WATCH")
         self.assertTrue(any("Überhitzt" in c for c in ev.cautions))
 
+    def test_v3_needs_strong_momentum_and_no_dip(self):
+        # Papiertest Phase 2: Kaufsignal erst ab Momentum 70, höchstens +100 %/h, nicht fallend in 5 min
+        hot = hyped_market(price_change={"m5": 3, "h1": 150, "h6": 200, "h24": 200})
+        ev = evaluate(hot, clean_report(holders=5000), CFG, GREEN)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+        self.assertFalse(next(c for c in ev.checklist if c["key"] == "hitze")["ok"])
+        dip = hyped_market(price_change={"m5": -7, "h1": 45, "h6": 120, "h24": 120})
+        ev = evaluate(dip, clean_report(holders=5000), CFG, GREEN)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+        self.assertFalse(next(c for c in ev.checklist if c["key"] == "dump")["ok"])
+
     def test_falling_hour_is_no_buy(self):
         m = make_market(price_change={"m5": 1, "h1": -3, "h6": 150, "h24": 150})
         ev = evaluate(m, clean_report(), CFG)
@@ -381,17 +392,27 @@ class OutputTest(unittest.TestCase):
                 page = fh.read()
         self.assertIn("m-rot", page)
         self.assertIn("keine Kaufsignale", page)
-        self.assertIn("Take-Profit +20 %", page)
+        self.assertIn("nach 10 min verkaufen", page)
 
     def test_telegram_buy_contains_plan(self):
         ev = evaluate(hyped_market(created_at_ms=int(time.time() * 1000) - 90 * 60 * 1000),
                       clean_report(holders=5000), CFG, GREEN)
         self.assertEqual(ev.signal, "BUY")
         text = telegram_text(ev, CFG["trade_plan"])
-        self.assertIn("Stop-Loss −15 %", text)
+        self.assertIn("Stop-Loss −25 %", text)
         self.assertIn("15 € Einsatz", text)
         watch = evaluate(make_market(price_change={"m5": 1, "h1": -3, "h6": 1, "h24": 1}), clean_report(), CFG)
-        self.assertNotIn("Take-Profit", telegram_text(watch, CFG["trade_plan"]))
+        self.assertNotIn("🎯", telegram_text(watch, CFG["trade_plan"]))
+
+    def test_plan_text_with_and_without_take_profit(self):
+        plan = dict(CFG["trade_plan"])
+        self.assertNotIn("Take-Profit", plan_text(plan))
+        self.assertIn("nach 10 min verkaufen", plan_text(plan))
+        plan["take_profit_pct"] = 30
+        self.assertIn("Take-Profit +30 %", plan_text(plan))
+        self.assertIn("spätestens nach 10 min", plan_text(plan))
+        self.assertIn("TP +30 %", plan_text(plan, short=True))
+        self.assertEqual(plan_text(None), "")
 
     def test_telegram_text_escapes(self):
         ev = evaluate(make_market(symbol="<b>X</b>"), clean_report(), CFG)

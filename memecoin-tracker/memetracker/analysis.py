@@ -7,6 +7,7 @@ Annahmen (realistisch statt geschönt):
   - Rug: Liquidität fällt unter 25 % des Einstiegs (bzw. unter 1.000 $) oder der Kurs um mehr als 80 %
     -> Ausstieg mit mindestens −90 % (aus einem leergezogenen Pool kann man nicht zum Anzeigekurs verkaufen)
   - Kurse aus Pools ohne nennenswerte Liquidität zählen nicht – dort kann der Anzeigekurs beliebig springen
+  - Ein Kurssprung um mehr als das 50-Fache zwischen zwei Abfragen (30 s) gilt als manipulierter Anzeigekurs
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 HORIZONS = (5, 10, 20, 30)
 MIN_TRADABLE_LIQ = 1_000      # darunter ist ein Kurs nicht handelbar (toter oder leergezogener Pool)
 RETURN_CAP = 1.0              # für robuste Durchschnitte: Gewinne über +100 % zählen nur als +100 %
+MAX_TICK_JUMP = 50            # mehr als x-fach in 30 s: kein echter Kurs (z. B. gefälschter Stablecoin)
 
 
 # ---------------------------------------------------------------------------
@@ -131,10 +133,13 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
     exit_reason = "zeit"
     exit_ts = end_ts
     last_ret = 0.0
+    last_price = entry
     missing = 0
     for ts, price, liq in series[i + 1:]:
         if ts > end_ts + 1:
             break
+        if price is not None and price > last_price * MAX_TICK_JUMP:
+            price = None  # manipulierter Anzeigekurs, nicht handelbar
         if price is None:
             missing += 1
             if missing >= 4:  # 2 Minuten kein Kurs mehr -> als Rug werten
@@ -149,7 +154,7 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
             exit_ret, exit_reason, exit_ts = (min(r, -0.9) if pulled else r), "rug", ts
             min_ret = min(min_ret, exit_ret)
             break
-        last_ret = r
+        last_ret, last_price = r, price
         max_ret, min_ret = max(max_ret, r), min(min_ret, r)
         for h in HORIZONS:
             if h not in rets_at and ts >= entry_ts + h * 60 - 15:
@@ -178,8 +183,12 @@ V1_BUY_RULE = {
     "min_buyers": 100, "min_vol24": 100_000, "min_upb": 25, "min_h1": 0.0001, "max_h1": 300, "min_m5": -15,
     "min_buy_ratio": 0.5, "min_age": 0, "max_age": None, "max_mcap": None, "min_market": None,
 }
-# Aktuelle Kaufregel des Bots (v2, nach Phase 1): alt genug, Marktampel nicht rot, mehr Käufer, früher überhitzt
-CURRENT_BUY_RULE = {**V1_BUY_RULE, "min_buyers": 200, "max_h1": 200, "min_age": 60, "min_market": -2}
+# v2 (nach Phase 1): alt genug, Marktampel nicht rot, mehr Käufer, früher überhitzt
+V2_BUY_RULE = {**V1_BUY_RULE, "min_buyers": 200, "max_h1": 200, "min_age": 60, "min_market": -2}
+# Aktuelle Kaufregel des Bots (v3, nach Phase 2): stärkeres Momentum, höchstens +100 %/h, kein Rücksetzer
+# in den letzten 5 min; 200 Käufer haben in Phase 2 nichts gebracht -> wieder 100
+CURRENT_BUY_RULE = {**V2_BUY_RULE, "min_momentum": 70, "min_buyers": 100, "max_h1": 100, "min_m5": -5}
+RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", CURRENT_BUY_RULE))
 
 
 def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
@@ -212,6 +221,18 @@ def first_hits(rows: Iterable[Dict[str, Any]], predicate) -> List[Dict[str, Any]
     return out
 
 
+def reentry_hits(rows: Iterable[Dict[str, Any]], predicate, hold_min: float = 30) -> List[Dict[str, Any]]:
+    """Wie first_hits, aber ein Coin darf erneut gekauft werden, sobald der vorige Trade vorbei ist."""
+    busy: Dict[str, float] = {}
+    out = []
+    for f in rows:
+        if f["ts"] < busy.get(f["key"], 0) or not predicate(f):
+            continue
+        busy[f["key"]] = f["ts"] + (hold_min + 1) * 60
+        out.append(f)
+    return out
+
+
 def run_trades(hits: List[Dict[str, Any]], prices, **kw) -> List[Dict[str, Any]]:
     trades = []
     for f in hits:
@@ -236,13 +257,16 @@ def summarize(trades: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def exit_grid(hits, prices, cost=0.02, delay=60) -> List[Dict[str, Any]]:
+def exit_grid(rows, predicate, prices, cost=0.02, delay=60, min_trades: int = 8) -> List[Dict[str, Any]]:
+    """Ausstiege durchprobieren: Haltedauer × Take-Profit × Stop-Loss (mit Wiedereinstieg pro Coin)."""
     out = []
-    for tp in (None, 0.1, 0.15, 0.2, 0.25, 0.4, 0.6, 1.0):
-        for sl in (None, 0.1, 0.15, 0.25, 0.4):
-            s = summarize(run_trades(hits, prices, tp=tp, sl=sl, cost=cost, delay=delay))
-            if s["n"]:
-                out.append({"tp": tp, "sl": sl, **s})
+    for hold in (5, 10, 15, 20, 30):
+        hits = reentry_hits(rows, predicate, hold)
+        for tp in (None, 0.1, 0.15, 0.2, 0.3, 0.5):
+            for sl in (None, 0.1, 0.15, 0.25):
+                s = summarize(run_trades(hits, prices, tp=tp, sl=sl, cost=cost, delay=delay, horizon_min=hold))
+                if s["n"] >= min_trades:
+                    out.append({"hold": hold, "tp": tp, "sl": sl, **s})
     return sorted(out, key=lambda x: x["avg"], reverse=True)
 
 
@@ -267,14 +291,15 @@ SEARCH_SPACE = {
 
 def search(rows, prices, start: Dict[str, Any], min_trades: int = 8, passes: int = 3,
            exit_kw: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], Dict[str, Any], List[str]]:
-    """Koordinatensuche: jeden Parameter einzeln verbessern.
+    """Koordinatensuche: jeden Parameter einzeln verbessern (Trades mit Wiedereinstieg, Ausstieg laut exit_kw).
 
     Ziel ist der gedeckelte Ø (Gewinne über +100 % zählen als +100 %), damit eine einzelne Rakete
     keine schlechte Regel gut aussehen lässt; dazu mind. `min_trades` Trades.
     """
     exit_kw = exit_kw or {}
+    hold = exit_kw.get("horizon_min", 30)
     def score(rule):
-        s = summarize(run_trades(first_hits(rows, lambda f: matches(f, rule)), prices, **exit_kw))
+        s = summarize(run_trades(reentry_hits(rows, lambda f: matches(f, rule), hold), prices, **exit_kw))
         return (s["capped"] if s["n"] >= min_trades else -math.inf), s
 
     best = dict(start)
@@ -394,8 +419,9 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         f"{len({r['ts'] for r in obs})} Scans · {len({f['key'] for f in rows})} Coins beobachtet · "
         f"{len({f['key'] for f in deep})} davon tief geprüft · {sum(len(v) for v in prices.values())} Kurspunkte")
     add(f"Annahmen: Einstieg {delay:.0f} s nach dem Signal, {cost * 100:.0f} % Kosten pro Trade (Kauf+Verkauf), "
-        "Ausstieg nach 30 min (ohne TP/SL), Rug = Liquidität < 25 % bzw. < 1.000 $ oder Kurs −80 % "
-        "(Rug-Ausstieg mit mind. −90 %). Kurse aus Pools ohne Liquidität zählen nicht.\n")
+        "Ausstieg nach 30 min (ohne TP/SL, wenn nicht anders angegeben), Rug = Liquidität < 25 % bzw. < 1.000 $ "
+        "oder Kurs −80 % (Rug-Ausstieg mit mind. −90 %). Kurse aus Pools ohne Liquidität und Kurssprünge über "
+        "das 50-Fache in 30 s zählen nicht.\n")
 
     # 1) Live-Signale
     add("## 1. Wie liefen die Signale des Bots?\n")
@@ -410,34 +436,38 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
                 f"{fmt_pct(s['avg_min'])} | {s['rugs']} |")
     add("\n*Ø Hoch / Ø Tief: bester bzw. schlechtester Stand innerhalb der 30 Minuten (brutto).*\n")
 
-    # 1b) Alte gegen neue Kaufregel
+    # 1b) Kaufregeln im Vergleich, Ausstieg nach dem Handelsplan des Bots
     from .config import DEFAULTS
+    from .output import plan_text
     plan = DEFAULTS["trade_plan"]
-    plan_kw = {**kw, "tp": plan["take_profit_pct"] / 100, "sl": plan["stop_loss_pct"] / 100,
-               "horizon_min": plan["max_hold_minutes"]}
-    add("## Alte gegen neue Kaufregel\n")
-    add("v1 = Kaufregel vor dem Papiertest · v2 = aktuelle Regel (ab 60 min Alter, Marktampel nicht rot, "
-        "≥ 200 verschiedene Käufer/h, höchstens +200 %/h). „Plan“ = Ausstieg nach Handelsplan "
-        f"(Take-Profit +{plan['take_profit_pct']} %, Stop-Loss −{plan['stop_loss_pct']} %, "
-        f"spätestens nach {plan['max_hold_minutes']} min).\n")
-    add("| Regel | Daten | Trades | Ø 30 min halten | Median | Gewinnquote | Rugs | Ø mit Plan | Gewinnquote (Plan) |")
-    add("|---|---|---|---|---|---|---|---|---|")
+    hold_min = plan["max_hold_minutes"]
+    plan_kw = {**kw, "tp": (plan.get("take_profit_pct") or 0) / 100 or None,
+               "sl": (plan.get("stop_loss_pct") or 0) / 100 or None, "horizon_min": hold_min}
+    add("## Kaufregeln im Vergleich\n")
+    add("v1 = vor dem Papiertest · v2 = nach Phase 1 (ab 60 min Alter, Marktampel nicht rot, ≥ 200 Käufer/h, "
+        "höchstens +200 %/h) · v3 = nach Phase 2 (dazu Momentum ≥ 70, höchstens +100 %/h, in den letzten 5 min nicht "
+        f"gefallen, ≥ 100 Käufer/h). Ausstieg nach Handelsplan – {plan_text(plan)}. "
+        "„Wiedereinstieg“: Ein Coin darf nach dem Verkauf erneut gekauft werden, wenn er noch alle Punkte erfüllt.\n")
+    add("| Regel | Daten | Trades | Ø netto | Median | Gewinnquote | Rugs | Trades mit Wiedereinstieg | Ø netto | "
+        "Gewinnquote |")
+    add("|---|---|---|---|---|---|---|---|---|---|")
     periods = [("alle", rows)]
     if train_until:
         periods += [("vor dem Split", [f for f in rows if f["ts"] < train_until]),
                     ("nach dem Split (Test)", [f for f in rows if f["ts"] >= train_until])]
     compare: Dict[str, Any] = {}
-    for rname, rule in (("v1", V1_BUY_RULE), ("v2", CURRENT_BUY_RULE)):
+    for rname, rule in RULES:
         for pname, prow in periods:
-            hits = first_hits(prow, lambda f, rule=rule: matches(f, rule))
-            hold, planned = summarize(run_trades(hits, prices, **kw)), summarize(run_trades(hits, prices, **plan_kw))
-            compare[f"{rname}/{pname}"] = {"hold": hold, "plan": planned}
-            if not hold["n"]:
-                add(f"| {rname} | {pname} | 0 | – | – | – | – | – | – |")
+            pred = (lambda f, rule=rule: matches(f, rule))
+            once = summarize(run_trades(first_hits(prow, pred), prices, **plan_kw))
+            again = summarize(run_trades(reentry_hits(prow, pred, hold_min), prices, **plan_kw))
+            compare[f"{rname}/{pname}"] = {"once": once, "reentry": again}
+            if not once["n"]:
+                add(f"| {rname} | {pname} | 0 | – | – | – | – | 0 | – | – |")
                 continue
-            add(f"| {rname} | {pname} | {hold['n']} | {fmt_pct(hold['avg'])} | {fmt_pct(hold['median'])} | "
-                f"{hold['win'] * 100:.0f} % | {hold['rugs']} | {fmt_pct(planned.get('avg'))} | "
-                f"{(planned.get('win') or 0) * 100:.0f} % |")
+            add(f"| {rname} | {pname} | {once['n']} | {fmt_pct(once['avg'])} | {fmt_pct(once['median'])} | "
+                f"{once['win'] * 100:.0f} % | {once['rugs']} | {again['n']} | {fmt_pct(again['avg'])} | "
+                f"{again['win'] * 100:.0f} % |")
     add("")
 
     # 2) Kennzahlen
@@ -461,9 +491,10 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     if rule_file and os.path.exists(rule_file):
         with open(rule_file, "r", encoding="utf-8") as fh:
             start_rule.update(json.load(fh).get("rule", {}))
-    cur = summarize(run_trades(first_hits(train, lambda f: matches(f, start_rule)), prices, **kw))
-    best_rule, best_sum, log = search(train, prices, start_rule, exit_kw=kw)
+    cur = summarize(run_trades(reentry_hits(train, lambda f: matches(f, start_rule), hold_min), prices, **plan_kw))
+    best_rule, best_sum, log = search(train, prices, start_rule, exit_kw=plan_kw)
     add("## 3. Bessere Kaufregel (Suche auf den Daten" + (" bis zum Split" if split else "") + ")\n")
+    add("Mit Wiedereinstieg und Ausstieg nach Handelsplan.\n")
     add(f"Aktuelle Kaufregel: {cur['n']} Trades, Ø {fmt_pct(cur.get('avg'))}, Gewinnquote "
         f"{(cur.get('win') or 0) * 100:.0f} %.\n")
     add("Suchverlauf:\n")
@@ -475,8 +506,8 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         f"Gewinnquote {(best_sum.get('win') or 0) * 100:.0f} %, Ø Hoch {fmt_pct(best_sum.get('avg_max'))}.\n")
     result: Dict[str, Any] = {"rule": best_rule, "train": best_sum, "current": cur, "compare": compare}
     if test:
-        t_cur = summarize(run_trades(first_hits(test, lambda f: matches(f, start_rule)), prices, **kw))
-        t_new = summarize(run_trades(first_hits(test, lambda f: matches(f, best_rule)), prices, **kw))
+        t_cur = summarize(run_trades(reentry_hits(test, lambda f: matches(f, start_rule), hold_min), prices, **plan_kw))
+        t_new = summarize(run_trades(reentry_hits(test, lambda f: matches(f, best_rule), hold_min), prices, **plan_kw))
         add("### Test auf neuen Daten (nach dem Split)\n")
         add("| Regel | Trades | Ø netto | Median | Gewinnquote |\n|---|---|---|---|---|")
         for name, s in (("bisher", t_cur), ("neu", t_new)):
@@ -485,42 +516,46 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         add("")
         result["test_current"], result["test_new"] = t_cur, t_new
 
-    # 4) Ausstieg
-    hits = first_hits(rows, lambda f: matches(f, best_rule))
-    grid = exit_grid(hits, prices, cost=cost, delay=delay)
-    add("## 4. Bester Ausstieg für die neue Regel\n")
-    add("| Take-Profit | Stop-Loss | Trades | Ø netto | Median | Gewinnquote |\n|---|---|---|---|---|---|")
+    # 4) Ausstieg für die aktuelle Regel
+    cur_pred = (lambda f: matches(f, CURRENT_BUY_RULE))
+    grid = exit_grid(rows, cur_pred, prices, cost=cost, delay=delay)
+    add("## 4. Bester Ausstieg für die aktuelle Regel (v3)\n")
+    add("Mit Wiedereinstieg, alle Daten, mindestens 8 Trades.\n")
+    add("| Haltedauer | Take-Profit | Stop-Loss | Trades | Ø netto | Median | Gewinnquote |\n|---|---|---|---|---|---|---|")
     for g in grid[:8]:
-        add(f"| {'+' + format(g['tp'] * 100, '.0f') + ' %' if g['tp'] else 'keiner'} | "
+        add(f"| {g['hold']} min | {'+' + format(g['tp'] * 100, '.0f') + ' %' if g['tp'] else 'keiner'} | "
             f"{'−' + format(g['sl'] * 100, '.0f') + ' %' if g['sl'] else 'keiner'} | {g['n']} | {fmt_pct(g['avg'])} | "
             f"{fmt_pct(g['median'])} | {g['win'] * 100:.0f} % |")
     result["exit"] = grid[0] if grid else None
     add("")
 
-    # 5) Startbudget
-    best_exit = result["exit"] or {"tp": None, "sl": None}
-    exit_kw = {"tp": best_exit.get("tp"), "sl": best_exit.get("sl"), "delay": delay, "cost": 0.0}
+    # 5) Startbudget mit dem Handelsplan
     add(f"## 5. Mit {eur(budget)} Startbudget\n")
-    tp_txt = f"+{best_exit['tp'] * 100:.0f} %" if best_exit.get("tp") else "keiner"
-    sl_txt = f"−{best_exit['sl'] * 100:.0f} %" if best_exit.get("sl") else "keiner"
-    add(f"Neue Regel mit dem besten Ausstieg (Take-Profit {tp_txt}, Stop-Loss {sl_txt}, spätestens nach 30 min). "
-        f"Kosten je Trade: Fomo-Gebühr {fee * 100:.1f} % pro Kauf und Verkauf plus Slippage passend zur "
-        "Ordergröße und Liquidität.\n")
-    add("| Einsatz pro Trade | Max. gleichzeitig | Trades | Übersprungen | Gewonnen | Endkapital | Gewinn | "
+    add(f"Aktuelle Regel (v3) mit Wiedereinstieg, Ausstieg nach Handelsplan – {plan_text(plan)}. Kosten je Trade: "
+        f"Fomo-Gebühr {fee * 100:.1f} % pro Kauf und Verkauf plus Slippage passend zur Ordergröße und Liquidität.\n")
+    add("| Daten | Einsatz pro Trade | Max. gleichzeitig | Trades | Übersprungen | Gewonnen | Endkapital | Gewinn | "
         "Gebühren + Slippage | Größter Rückgang |")
-    add("|---|---|---|---|---|---|---|---|---|")
+    add("|---|---|---|---|---|---|---|---|---|---|")
+    gross_kw = {**plan_kw, "cost": 0.0}
     budget_rows = []
-    trades_new = run_trades(first_hits(rows, lambda f: matches(f, best_rule)), prices, **exit_kw)
-    trades_old = run_trades(first_hits(rows, lambda f: matches(f, start_rule)), prices, **exit_kw)
-    for stake in (10.0, 20.0, 33.0):
-        pf = portfolio(trades_new, budget=budget, stake=stake, fee=fee)
-        budget_rows.append(pf)
-        add(f"| {eur(stake)} | {pf['max_positions']} | {pf['taken']} | {pf['skipped']} | {pf['wins']} | "
-            f"{eur(pf['final'])} | {eur(pf['profit'])} | {eur(pf['fees'])} | {eur(pf['max_drawdown'])} |")
-    old_pf = portfolio(trades_old, budget=budget, stake=20.0, fee=fee)
-    add(f"\nZum Vergleich die bisherige Regel mit 20 € pro Trade: {old_pf['taken']} Trades, Endkapital "
-        f"{eur(old_pf['final'])} ({eur(old_pf['profit'])}).\n")
-    result["budget"] = {"new": budget_rows, "old_20": old_pf, "exit": exit_kw}
+    stake_plan = float(plan["stake_eur"])
+    for pname, prow in periods:
+        trades_cur = run_trades(reentry_hits(prow, cur_pred, hold_min), prices, **gross_kw)
+        stakes = sorted({10.0, stake_plan, 20.0, 33.0}) if pname == "alle" else [stake_plan]
+        for stake in stakes:
+            maxpos = plan["max_positions"] if stake == stake_plan else None
+            pf = portfolio(trades_cur, budget=budget, stake=stake, max_positions=maxpos, fee=fee)
+            budget_rows.append({"period": pname, **pf})
+            add(f"| {pname} | {eur(stake)}{' (Plan)' if stake == stake_plan else ''} | {pf['max_positions']} | "
+                f"{pf['taken']} | {pf['skipped']} | {pf['wins']} | {eur(pf['final'])} | {eur(pf['profit'])} | "
+                f"{eur(pf['fees'])} | {eur(pf['max_drawdown'])} |")
+    others = []
+    for rname, rule in RULES[:-1]:
+        tr = run_trades(reentry_hits(rows, lambda f, rule=rule: matches(f, rule), hold_min), prices, **gross_kw)
+        pf = portfolio(tr, budget=budget, stake=stake_plan, max_positions=plan["max_positions"], fee=fee)
+        others.append(f"{rname}: {pf['taken']} Trades, Endkapital {eur(pf['final'])} ({eur(pf['profit'])})")
+    add("\nZum Vergleich mit gleichem Plan (alle Daten): " + " · ".join(others) + "\n")
+    result["budget"] = {"rows": budget_rows, "plan": plan}
 
     # 6) Frühester Einstieg
     add("## 6. Frühester Einstieg: Wann waren die Raketen erkennbar?\n")
@@ -532,11 +567,11 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         t = simulate(prices.get(key.lower(), []), f["ts"], delay=delay, cost=cost)
         if t and t["max"] >= 0.5:
             buy = next((g for g in rows if g["key"] == key and g["signal"] in ("BUY", "STRONG_BUY")), None)
-            new = next((g for g in rows if g["key"] == key and matches(g, best_rule)), None)
+            new = next((g for g in rows if g["key"] == key and matches(g, CURRENT_BUY_RULE)), None)
             rockets.append((f, t, buy, new))
     rockets.sort(key=lambda x: x[1]["max"], reverse=True)
     add(f"{len(rockets)} Coins stiegen innerhalb von 30 min nach dem ersten Auftauchen um mind. +50 %.\n")
-    add("| Coin | Hoch | Zuerst gesehen als | Alter | Holder | Kaufsignal (bisher) | Kaufsignal (neue Regel) |")
+    add("| Coin | Hoch | Zuerst gesehen als | Alter | Holder | Kaufsignal (live) | Kaufsignal (v3) |")
     add("|---|---|---|---|---|---|---|")
     for f, t, buy, new in rockets[:15]:
         seen_as = f["signal"] if f["stage"] != "rejected" else f"aussortiert: {f['reason']}"

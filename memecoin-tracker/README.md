@@ -64,15 +64,15 @@ bei `check` siehst du die Liste mit ✅/❌, also genau, was erfüllt ist und wa
 | Kriterium | Kaufsignal 🟢 | Starkes Kaufsignal 🟢🟢 |
 |---|---|---|
 | Sicherheit | ≥ 65, kein ⛔-Punkt | ≥ 80 |
-| Momentum | ≥ 60 | ≥ 72 |
+| Momentum | ≥ 70 | ≥ 75 |
 | Aufmerksamkeit | ≥ 50 | ≥ 70 |
 | Holder | ≥ 500 | ≥ 1.500 |
-| Verschiedene Käufer in der letzten Stunde | ≥ 200 | ≥ 400 |
+| Verschiedene Käufer in der letzten Stunde | ≥ 100 | ≥ 400 |
 | Volumen (24h) | ≥ 100.000 $ | ≥ 300.000 $ |
 | Echte Käufe statt Bots | ≥ 25 $ pro Käufer | ≥ 25 $ pro Käufer |
 | Trend (1h) | im Plus, mehr Käufer als Verkäufer | im Plus, mehr Käufer als Verkäufer |
-| Nicht überhitzt | höchstens +200 % in 1h | höchstens +200 % in 1h |
-| Kein laufender Dump | nicht −15 % in 5 min | nicht −15 % in 5 min |
+| Nicht überhitzt | höchstens +100 % in 1h | höchstens +100 % in 1h |
+| Nicht gerade fallend | in 5 min nicht mehr als −5 % | in 5 min nicht mehr als −5 % |
 | Alter (Rug-Phase vorbei) | mindestens 60 min | mindestens 3 Stunden |
 | Marktampel | nicht 🔴 rot | 🟢 grün |
 
@@ -86,9 +86,16 @@ als 30 Minuten waren, innerhalb einer halben Stunde gerugged. Ab 60 Minuten Alte
 Ganz frühe Einstiege sehen verlockend aus (einzelne Coins machen +500 %), haben im Schnitt aber deutlich
 verloren, auch mit Take-Profit. Details in [`PAPIERTEST.md`](PAPIERTEST.md).
 
+**Warum Momentum ≥ 70, höchstens +100 %/h und nicht fallend?** Im zweiten Papiertest lagen ältere Coins
+mit starkem, aber noch nicht überhitztem Momentum am besten. Coins, die schon über +100 % in der Stunde
+gelaufen waren oder in den letzten 5 Minuten fielen, haben danach meist verloren.
+
 **Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
-15 € Einsatz pro Trade, höchstens 4 gleichzeitig, Take-Profit +20 %, Stop-Loss −15 %, spätestens nach
-30 Minuten verkaufen. Der Plan steht im Dashboard, in der App, in der Push-Nachricht und bei Telegram.
+15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als
+Notbremse. Im Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten halten war besser als
+30 Minuten, und ein enger Take-Profit oder Stop-Loss hat mehr gekostet als gebracht. Der Plan steht im
+Dashboard, in der App, in der Push-Nachricht und bei Telegram. Weil der Einstieg schnell gehen muss, gilt:
+Push kommt → innerhalb von etwa einer Minute kaufen oder auslassen.
 
 | Signal | Bedeutung |
 |---|---|
@@ -258,7 +265,9 @@ Pro Token wird höchstens alle 6 Stunden alarmiert. Ausnahme: Das Signal wird ho
 ## Einstellungen anpassen
 
 `config.example.json` nach `config.json` kopieren und die Werte ändern. Alles, was du nicht einträgst,
-behält den Standardwert. Häufige Anpassungen:
+behält den Standardwert. Trag nur ein, was du wirklich ändern willst: Abschnitte wie `signals` oder
+`trade_plan`, die in deiner `config.json` stehen, überschreiben die Werte aus neuen Papiertests.
+Häufige Anpassungen:
 
 - `"chains": ["solana"]`: nur Solana scannen (dort ist am meisten los, und der Scan ist schneller).
 - `filters.min_liquidity_usd` / `max_mcap_usd`: wie riskant oder groß die Coins sein dürfen.
@@ -266,7 +275,7 @@ behält den Standardwert. Häufige Anpassungen:
   Das ist extrem früh und extrem riskant.
 - `signals.buy` / `signals.strong`: Schwellen für die Kaufsignale.
 - `signals.min_age_minutes`, `signals.market.red_below_h1_pct`: Mindestalter und Marktampel.
-- `trade_plan`: Budget, Einsatz, Take-Profit, Stop-Loss und maximale Haltedauer für den Handelsplan.
+- `trade_plan`: Budget, Einsatz, Take-Profit (`null` = keiner), Stop-Loss und Haltedauer für den Handelsplan.
 - `alert_min_signal: "STRONG_BUY"`: Telegram nur bei starken Signalen.
 
 ## Dateien, die der Tracker anlegt

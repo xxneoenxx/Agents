@@ -231,7 +231,7 @@ def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[s
     if h1 >= s["overheated_h1_pct"]:
         extra.append(f"Überhitzt: {h1:+.0f} % in 1h – Gefahr, das Top zu kaufen")
     if m5 <= s["dumping_m5_pct"]:
-        extra.append(f"Wird gerade abverkauft ({m5:+.0f} % in 5 min)")
+        extra.append(f"Fällt gerade ({m5:+.0f} % in 5 min)")
 
     if buyers is not None:
         buyers_ok, buyers_txt = buyers >= a["min_buyers_h1"], f"{de_int(buyers)}"
@@ -260,7 +260,7 @@ def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[s
         item("trend", "Trend (1h)", h1 > 0 and parts.get("kaufdruck", 0) >= 0.4,
              f"{h1:+.0f} %", "im Plus, mehr Käufer als Verkäufer"),
         item("hitze", "Nicht überhitzt", h1 < s["overheated_h1_pct"], f"{h1:+.0f} % in 1h", f"< +{s['overheated_h1_pct']} %"),
-        item("dump", "Kein laufender Dump", m5 > s["dumping_m5_pct"], f"{m5:+.0f} % in 5 min", f"> {s['dumping_m5_pct']} %"),
+        item("dump", "Nicht gerade fallend", m5 > s["dumping_m5_pct"], f"{m5:+.0f} % in 5 min", f"> {s['dumping_m5_pct']} %"),
     ]
     age = m.age_minutes
     age_txt = _age(age)

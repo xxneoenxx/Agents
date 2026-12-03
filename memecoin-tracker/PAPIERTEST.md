@@ -78,6 +78,83 @@ Das war die wichtigste Frage. Die Antwort ist eindeutig **nein**, jedenfalls nic
 und zu einer ruhigen Uhrzeit. Die Muster stammen aus 2 Stunden Daten. Ob v2 besser ist, zeigt erst der Test
 auf neuen Daten (Phase 2).
 
-## Phase 2 (03.12.2026, ab 07:32 UTC, Strategie v2)
+## Phase 2 (03.12.2026, 07:32–09:32 UTC, Strategie v2)
 
-Läuft. Ergebnisse folgen.
+120 Scans · 1.918 Coins beobachtet · 165.656 Kurspunkte. Die Marktampel war nie rot (zwischen −1,9 und
++0,3 %/h, in 14 von 120 Scans grün).
+
+### Wie liefen die v2-Signale? (30 Minuten halten)
+
+| Signal | Coins | Ø nach 30 min | Median | Gewinnquote | Rugs |
+|---|---|---|---|---|---|
+| 🟢🟢 Stark | 1 | +4,2 % | +4,2 % | 100 % | 0 |
+| 🟢 Kauf | 7 | −9,1 % | −5,4 % | 43 % | 0 |
+| 🟡 Beobachten | 17 | −15,6 % | −4,1 % | 35 % | 2 |
+
+Besser als v1 in Phase 1 (−39,8 %), und kein einziger Kauf-Coin wurde gerugged. Im Plus war v2 aber auch nicht.
+
+### Was Phase 2 gezeigt hat
+
+- **30 Minuten halten ist zu lang.** Ältere Coins erreichten innerhalb von 30 Minuten im Schnitt ein Hoch von
+  etwa +17 %, endeten aber im Minus. Das Momentum hält ungefähr 10 Minuten.
+- **Enge Take-Profit/Stop-Loss kosten.** Die Kurse schwanken so stark, dass ein Stop bei −15 % oft auslöst,
+  kurz bevor der Kurs dreht. Ein Take-Profit schneidet die wenigen großen Gewinner ab.
+- **200 Käufer pro Stunde (v2) brachten nichts.** In Phase 2 lagen Coins mit 100–200 Käufern sogar besser
+  (64 % Gewinner) als mit 200–400 (29 %).
+- **Die beste Regel aus der Suche auf Phase 1** (Momentum ≥ 70, höchstens +100 %/h, in den letzten 5 Minuten
+  nicht gefallen) war auch auf den neuen Daten die beste.
+- **Frühester Einstieg / Sniping:** auch in Phase 2 klar negativ. 87 neue junge Coins: 30 Minuten halten
+  gedeckelt −26,5 % pro Trade, beste Variante (Take-Profit +20 %) −8 bis −9 % pro Trade.
+
+### Datenfehler, die korrigiert wurden
+
+- Ein gefälschter „USDT“ (mit ähnlich aussehenden Buchstaben) sprang angeblich um +291 Milliarden %.
+  Kurssprünge über das 50-Fache innerhalb von 30 Sekunden gelten jetzt als manipulierter Anzeigekurs.
+
+### Daraus entstanden: Strategie v3
+
+| Änderung | v2 | v3 |
+|---|---|---|
+| Momentum für Kaufsignal | ≥ 60 (stark 72) | ≥ 70 (stark 75) |
+| Überhitzt ab | +200 %/h | +100 %/h |
+| Kein Kauf, wenn in 5 min gefallen um | −15 % | −5 % |
+| Verschiedene Käufer/h | ≥ 200 | ≥ 100 (stark weiter 400) |
+| Handelsplan | TP +20 %, SL −15 %, max. 30 min | **nach 10 min verkaufen**, kein TP, SL −25 % als Notbremse |
+
+Unverändert: mindestens 60 Minuten Alter, Marktampel, 500 Holder, Aufmerksamkeit ≥ 50, 15 € Einsatz,
+höchstens 4 Trades gleichzeitig.
+
+### Alle drei Regeln mit dem neuen Handelsplan
+
+Nach 10 Minuten verkaufen, Notbremse −25 %, 2 % Kosten pro Trade. Ein Coin darf nach dem Verkauf erneut
+gekauft werden, wenn er noch alle Punkte erfüllt.
+
+| Regel | Phase 1 | Phase 2 | Beide Phasen | Gewinnquote |
+|---|---|---|---|---|
+| v1 | 34 Trades, Ø −6,9 % | 34 Trades, Ø +1,1 % | 68 Trades, Ø −2,9 % | 40 % |
+| v2 | 17 Trades, Ø +0,1 % | 28 Trades, Ø −4,7 % | 45 Trades, Ø −2,9 % | 40 % |
+| v3 | 11 Trades, Ø +1,0 % | 21 Trades, Ø −0,3 % | 32 Trades, Ø +0,1 % | 50 % |
+
+Innerhalb der 10 Minuten Haltedauer wurde bei keiner Regel ein Coin gerugged.
+
+### Mit 100 € Startbudget (v3, Plan: 15 € pro Trade, max. 4 gleichzeitig, nach 10 min verkaufen)
+
+Kosten wie bei Fomo: 0,5 % Gebühr pro Kauf und Verkauf plus Slippage passend zu Ordergröße und Liquidität.
+
+| Zeitraum | Trades | Gewonnen | Endkapital | Größter Rückgang |
+|---|---|---|---|---|
+| Phase 1 (2 h) | 11 | 6 | 102,76 € | 8,96 € |
+| Phase 2 (2 h) | 21 | 12 | 101,52 € | 9,85 € |
+| Beide (4 h) | 32 | 18 | **104,28 €** | 12,73 € |
+
+Zum Vergleich mit demselben Plan über 4 Stunden: v1 75,53 €, v2 93,37 €.
+
+### Ehrliche Einordnung
+
+- v3 liegt **nur knapp über null**: pro Trade im Schnitt ±0 % nach 2 % Kosten, mit den echten Fomo-Kosten etwa
+  +0,5 bis +1 %. Der Fortschritt ist vor allem, dass die Verluste der früheren Regeln weg sind.
+- Die Schwellen von v3 wurden mit Blick auf beide Phasen gewählt. Ein sauberer Test auf ganz neuen Daten
+  steht noch aus.
+- Beide Phasen liefen am europäischen Morgen in einem ruhigen bis leicht fallenden Meme-Markt. Am Abend
+  (US-Handelszeit) kann es anders aussehen.
+- 32 Trades sind eine kleine Stichprobe. Ein paar Ausreißer können das Ergebnis drehen.
