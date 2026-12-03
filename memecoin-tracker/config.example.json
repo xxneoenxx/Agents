@@ -1,8 +1,11 @@
 {
   "_kommentar": "Nach config.json kopieren und anpassen. Nicht eingetragene Werte behalten ihren Standard. Schlüssel mit _ werden ignoriert.",
-
-  "chains": ["solana", "base", "bsc", "monad"],
-
+  "chains": [
+    "solana",
+    "base",
+    "bsc",
+    "monad"
+  ],
   "filters": {
     "min_liquidity_usd": 10000,
     "min_mcap_usd": 20000,
@@ -13,24 +16,23 @@
     "min_txns_h1": 40,
     "include_bonding_curve": false
   },
-
-  "gecko_new_pool_chains": ["solana"],
+  "gecko_new_pool_chains": [
+    "solana"
+  ],
   "max_safety_checks": 30,
-
   "attention": {
     "_kommentar": "Kaufsignale nur für Coins mit echter Aufmerksamkeit (Holder, verschiedene Käufer, echtes Volumen).",
     "hard_min_holders": 150,
     "min_holders": 500,
     "min_holders_strong": 1500,
-    "min_buyers_h1": 100,
-    "min_buyers_h1_strong": 300,
+    "min_buyers_h1": 200,
+    "min_buyers_h1_strong": 400,
     "min_volume_h24_usd": 100000,
     "min_volume_h24_strong_usd": 300000,
     "min_usd_per_buyer": 25,
     "min_score": 50,
     "min_score_strong": 70
   },
-
   "safety": {
     "max_tax_pct": 10,
     "warn_tax_pct": 5,
@@ -47,28 +49,52 @@
     "min_liq_mcap_ratio": 0.03,
     "wash_volume_liq_ratio": 60
   },
-
   "signals": {
-    "strong": {"momentum": 72, "safety": 80},
-    "buy": {"momentum": 60, "safety": 65},
-    "watch": {"momentum": 45, "safety": 50},
-    "overheated_h1_pct": 300,
-    "dumping_m5_pct": -15
+    "_kommentar": "Stand Papiertest 03.12.2026 (siehe PAPIERTEST.md). min_age_minutes: jüngere Coins bekommen kein Kaufsignal. market: Marktampel – fällt der Median der etablierten Coins unter red_below_h1_pct % pro Stunde, gibt es keine Kaufsignale.",
+    "strong": {
+      "momentum": 72,
+      "safety": 80
+    },
+    "buy": {
+      "momentum": 60,
+      "safety": 65
+    },
+    "watch": {
+      "momentum": 45,
+      "safety": 50
+    },
+    "overheated_h1_pct": 200,
+    "dumping_m5_pct": -15,
+    "min_age_minutes": 60,
+    "min_age_minutes_strong": 180,
+    "market": {
+      "red_below_h1_pct": -2,
+      "green_from_h1_pct": 0,
+      "min_age_minutes": 60,
+      "min_liquidity_usd": 10000,
+      "min_markets": 15
+    }
   },
-
+  "trade_plan": {
+    "_kommentar": "Handelsplan für Kaufsignale (Startbudget, Einsatz pro Trade, Take-Profit, Stop-Loss, maximale Haltedauer).",
+    "budget_eur": 100,
+    "stake_eur": 15,
+    "max_positions": 4,
+    "take_profit_pct": 20,
+    "stop_loss_pct": 15,
+    "max_hold_minutes": 30
+  },
   "watch_interval_seconds": 60,
   "html_report": "signale.html",
   "state_file": ".memetracker_state.json",
   "signal_log": "signal_log.csv",
   "alert_min_signal": "BUY",
   "alert_cooldown_hours": 6,
-
   "telegram": {
     "_kommentar": "Besser als Umgebungsvariablen TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID setzen.",
     "bot_token": "",
     "chat_id": ""
   },
-
   "server": {
     "_kommentar": "Für die iPhone-App (python3 -m memetracker server). public_url = deine HTTPS-Adresse, z. B. von Tailscale Funnel.",
     "host": "127.0.0.1",

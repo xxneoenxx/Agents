@@ -25,7 +25,7 @@ from . import __version__, webpush
 from .alerts import AlertState, compute_bilanz, dispatch_signals
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
-from .output import count, pct, usd
+from .output import count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
 
 WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
@@ -77,12 +77,14 @@ def load_secrets(path: str) -> Dict[str, str]:
 # ---------------------------------------------------------------------------
 # Push-Verwaltung
 # ---------------------------------------------------------------------------
-def push_payload(ev: Evaluation) -> Dict[str, Any]:
+def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     m = ev.market
     first_reason = ev.reasons[0] if ev.reasons else ""
     body = (f"{CHAINS[m.chain]['label']} · Chance {ev.chance} · {count(ev.attention_facts.get('holders'))} Holder · "
             f"MCap {usd(m.market_cap)} · 1h {pct(m.change('h1'))}")
-    if first_reason:
+    if plan and ev.signal in ("BUY", "STRONG_BUY"):
+        body += f"\n{plan_text(plan, short=True)}"
+    elif first_reason:
         body += f"\n{first_reason}"
     return {
         "title": f"{SIGNAL_EMOJI[ev.signal]} {SIGNAL_LABELS[ev.signal]}: ${m.symbol}",
@@ -97,6 +99,7 @@ class PushManager:
     def __init__(self, cfg: Dict[str, Any], secret: Dict[str, str]) -> None:
         self.path = cfg["push_subscriptions"]
         self.contact = cfg["server"]["push_contact"]
+        self.plan = cfg.get("trade_plan")
         self.lock = threading.Lock()
         self.available = webpush.AVAILABLE
         self.reason = webpush.IMPORT_ERROR
@@ -163,7 +166,7 @@ class PushManager:
             return 0
         with self.lock:
             targets = [s for s in self.subs if signal_rank(ev.signal) >= signal_rank(s.get("min_signal", "BUY"))]
-        payload = push_payload(ev)
+        payload = push_payload(ev, self.plan)
         return sum(1 for s in targets if 200 <= self.send_to(s, payload)[0] < 300)
 
 

@@ -195,3 +195,9 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--safe-bott
 @media (min-width: 700px) {
   .list { grid-template-columns: 1fr 1fr; }
 }
+
+.market { border-radius: 14px; padding: 10px 14px; margin: 4px 0 10px; font-size: 13.5px; background: var(--surface);
+  border: 1px solid var(--line); border-left-width: 5px; }
+.market.m-rot { border-left-color: var(--red); }
+.market.m-gelb { border-left-color: var(--yellow); }
+.market.m-gruen { border-left-color: var(--green); }

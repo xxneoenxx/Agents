@@ -134,6 +134,18 @@ def _colpct(x: float, c: Colors, width: int = 6) -> str:
     return c(text, "92" if x > 0 else "91" if x < 0 else "37")
 
 
+def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
+    """Handelsplan für ein Kaufsignal, z. B. „15 € · Take-Profit +20 % · Stop-Loss −15 % · max. 30 min“."""
+    if not plan:
+        return ""
+    if short:
+        return (f"Plan: {plan['stake_eur']:g} € · TP +{plan['take_profit_pct']:g} % · "
+                f"SL −{plan['stop_loss_pct']:g} % · max. {plan['max_hold_minutes']:g} min")
+    return (f"Plan: {plan['stake_eur']:g} € Einsatz (von {plan['budget_eur']:g} €, max. {plan['max_positions']} "
+            f"gleichzeitig) · Take-Profit +{plan['take_profit_pct']:g} % · Stop-Loss −{plan['stop_loss_pct']:g} % · "
+            f"spätestens nach {plan['max_hold_minutes']:g} min verkaufen")
+
+
 def print_stats(stats: Dict[str, Any], c: Colors) -> None:
     sig = stats.get("signals", {})
     print(c(f"Scan: {stats['candidates']} Kandidaten · {stats['with_market_data']} mit Marktdaten · "
@@ -143,6 +155,12 @@ def print_stats(stats: Dict[str, Any], c: Colors) -> None:
              ("STRONG_BUY", "BUY", "WATCH", "AVOID") if sig.get(k)]
     if parts:
         print(c("Ergebnis: " + " · ".join(parts), "90"))
+    market = stats.get("market") or {}
+    if market.get("text"):
+        color = {"rot": "91", "gelb": "93", "gruen": "92"}.get(market.get("light"), "90")
+        print(c(market["text"], color))
+    if stats.get("plan") and (sig.get("BUY") or sig.get("STRONG_BUY")):
+        print(c(plan_text(stats["plan"]), "90"))
 
 
 def print_details(ev: Evaluation, c: Colors) -> None:
@@ -331,11 +349,15 @@ details {{ margin-top:10px; }} summary {{ cursor:pointer; font-weight:600; }}
 footer {{ margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; font-size:12px; }}
 footer a {{ color:var(--text); }}
 .empty {{ color:var(--muted); padding:30px 0; }}
+.market {{ border-radius:10px; padding:8px 12px; margin:8px 0; font-size:14px; background:var(--card); }}
+.m-rot {{ border-left:4px solid #e5484d; }} .m-gelb {{ border-left:4px solid #f5a524; }}
+.m-gruen {{ border-left:4px solid #30a46c; }} .m-unbekannt {{ border-left:4px solid var(--muted); }}
 </style>
 </head>
 <body><div class="wrap">
 <h1>Meme-Coin Signale</h1>
 <p class="meta">Stand {generated} · {stats_line}</p>
+{market}
 <p class="warn"><b>Keine Anlageberatung.</b> Die Signale bewerten Momentum und technische Sicherheit – sie sagen keine Kurse voraus.
 Meme-Coins können jederzeit 90&nbsp;% und mehr verlieren. Nur Geld einsetzen, dessen Verlust du verkraftest, und immer einen Exit-Plan haben.</p>
 <div class="filters">
@@ -375,8 +397,13 @@ def write_html(path: str, evals: List[Evaluation], stats: Dict[str, Any], refres
     stats_line = (f"{stats.get('candidates', 0)} Kandidaten · {stats.get('passed_filter', 0)} nach Vorfilter · "
                   f"{stats.get('safety_checked', 0)} sicherheitsgeprüft · "
                   f"{sig.get('STRONG_BUY', 0) + sig.get('BUY', 0)} Kaufsignale · Chains: {', '.join(stats.get('chains', []))}")
+    market = stats.get("market") or {}
+    market_html = (f'<p class="market m-{_e(market.get("light", "unbekannt"))}">{_e(market["text"])}</p>'
+                   if market.get("text") else "")
+    if stats.get("plan"):
+        market_html += f'<p class="meta">Bei Kaufsignal – {_e(plan_text(stats["plan"]))}</p>'
     refresh = f'<meta http-equiv="refresh" content="{int(refresh_seconds)}">' if refresh_seconds else ""
     page = HTML_TEMPLATE.format(refresh=refresh, generated=_e(time.strftime("%d.%m.%Y %H:%M:%S")),
-                                stats_line=_e(stats_line), cards=cards)
+                                stats_line=_e(stats_line), market=market_html, cards=cards)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(page)

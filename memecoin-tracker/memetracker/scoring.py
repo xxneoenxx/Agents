@@ -5,7 +5,8 @@ Kaufdruck, Volumen und Trend sind – und ob noch Luft nach oben ist.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+import statistics
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .models import Evaluation, Market, SafetyReport
 
@@ -170,17 +171,45 @@ def attention(m: Market, safety: Optional[SafetyReport], cfg: Dict[str, Any]) ->
     return score, facts, reasons, cautions
 
 
+LIGHT_LABELS = {"gruen": "🟢 grün", "gelb": "🟡 gelb", "rot": "🔴 rot", "unbekannt": "⚪ unbekannt"}
+
+
+def regime_from_values(h1_values: Sequence[float], cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Marktampel aus den 1h-Änderungen etablierter Coins (Median, robust gegen einzelne Raketen)."""
+    mk = cfg["signals"]["market"]
+    vals = [v for v in h1_values if v is not None]
+    if len(vals) < mk["min_markets"]:
+        return {"light": "unbekannt", "h1_median": None, "n": len(vals),
+                "text": f"Marktampel unbekannt (nur {len(vals)} etablierte Coins im Scan)"}
+    med = statistics.median(vals)
+    light = "rot" if med < mk["red_below_h1_pct"] else "gruen" if med >= mk["green_from_h1_pct"] else "gelb"
+    hint = {"rot": "Meme-Markt fällt – keine Kaufsignale", "gelb": "Markt seitwärts – nur normale Kaufsignale",
+            "gruen": "Markt steigt – starke Signale möglich"}[light]
+    return {"light": light, "h1_median": round(med, 2), "n": len(vals),
+            "text": f"Marktampel {LIGHT_LABELS[light]}: Median {med:+.1f} % in 1h über {len(vals)} etablierte Coins – {hint}"}
+
+
+def market_regime(markets: Iterable[Market], cfg: Dict[str, Any]) -> Dict[str, Any]:
+    mk = cfg["signals"]["market"]
+    vals = [m.change("h1") for m in markets
+            if m.age_minutes is not None and m.age_minutes >= mk["min_age_minutes"]
+            and (m.liquidity_usd or 0) >= mk["min_liquidity_usd"]]
+    return regime_from_values(vals, cfg)
+
+
 def _usd(x: float) -> str:
     return f"{x / 1e6:.1f}".replace(".", ",") + " Mio. $" if x >= 1e6 else f"{x / 1e3:.0f}k $"
 
 
 def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[str, Any],
-           safety: Optional[SafetyReport], cfg: Dict[str, Any]) -> Tuple[str, int, str, List[str], List[Dict[str, Any]]]:
+           safety: Optional[SafetyReport], cfg: Dict[str, Any],
+           regime: Optional[Dict[str, Any]] = None) -> Tuple[str, int, str, List[str], List[Dict[str, Any]]]:
     """Entscheidet das Signal anhand einer festen Checkliste.
 
     KAUFSIGNAL nur, wenn ALLE Kriterien erfüllt sind (Sicherheit, Momentum, Aufmerksamkeit, Holder,
-    Käufer, Volumen, echte Käufe, Trend, nicht überhitzt, kein Dump). STARK braucht zusätzlich höhere
-    Schwellen. Rückgabe: (signal, chance, hinweis, zusätzliche_warnungen, checkliste)
+    Käufer, Volumen, echte Käufe, Trend, nicht überhitzt, kein Dump, alt genug, Marktampel nicht rot).
+    STARK braucht zusätzlich höhere Schwellen und eine grüne Ampel.
+    Rückgabe: (signal, chance, hinweis, zusätzliche_warnungen, checkliste)
     """
     s, a = cfg["signals"], cfg["attention"]
     extra: List[str] = []
@@ -234,6 +263,14 @@ def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[s
         item("dump", "Kein laufender Dump", m5 > s["dumping_m5_pct"], f"{m5:+.0f} % in 5 min", f"> {s['dumping_m5_pct']} %"),
     ]
     age = m.age_minutes
+    age_txt = _age(age)
+    checklist.append(item("alter", "Alt genug (Rug-Phase vorbei)", age is not None and age >= s["min_age_minutes"],
+                          age_txt, f"≥ {_age(s['min_age_minutes'])}"))
+    light = (regime or {}).get("light", "unbekannt")
+    med = (regime or {}).get("h1_median")
+    light_txt = LIGHT_LABELS[light] + (f" ({med:+.1f} %/h)" if med is not None else "")
+    checklist.append(item("markt", "Marktampel", light != "rot", light_txt,
+                          f"nicht rot (Markt ≥ {s['market']['red_below_h1_pct']} %/h)"))
     strong_extra = [
         item("st_sicherheit", "Sicherheit (stark)", safe >= s["strong"]["safety"], f"{safe}/100", f"≥ {s['strong']['safety']}"),
         item("st_momentum", "Momentum (stark)", mom >= s["strong"]["momentum"], f"{mom}/100", f"≥ {s['strong']['momentum']}"),
@@ -245,8 +282,10 @@ def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[s
              buyers_txt, f"≥ {a['min_buyers_h1_strong']}"),
         item("st_volumen", "Volumen 24h (stark)", vol24 >= a["min_volume_h24_strong_usd"], _usd(vol24),
              f"≥ {_usd(a['min_volume_h24_strong_usd'])}"),
-        item("st_alter", "Älter als 1 Stunde", age is None or age >= cfg["safety"]["young_minutes"],
-             f"{age:.0f} min" if age is not None else "?", f"≥ {cfg['safety']['young_minutes']} min"),
+        item("st_alter", "Alter (stark)", age is not None and age >= s["min_age_minutes_strong"], age_txt,
+             f"≥ {_age(s['min_age_minutes_strong'])}"),
+        item("st_markt", "Marktampel grün", light == "gruen", light_txt,
+             f"grün (Markt ≥ {s['market']['green_from_h1_pct']:+} %/h)"),
     ]
 
     failed = [c for c in checklist if not c["ok"]]
@@ -269,10 +308,21 @@ def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[s
     return "NEUTRAL", chance, f"Kein Kaufsignal: {why(failed)}", extra, checklist
 
 
-def evaluate(m: Market, safety: Optional[SafetyReport], cfg: Dict[str, Any]) -> Evaluation:
+def _age(minutes: Optional[float]) -> str:
+    if minutes is None:
+        return "unbekannt"
+    if minutes < 120:
+        return f"{minutes:.0f} min"
+    if minutes < 48 * 60:
+        return f"{minutes / 60:.0f} h"
+    return f"{minutes / 1440:.0f} Tage"
+
+
+def evaluate(m: Market, safety: Optional[SafetyReport], cfg: Dict[str, Any],
+             regime: Optional[Dict[str, Any]] = None) -> Evaluation:
     mom, parts, reasons, cautions = momentum(m)
     att, facts, att_reasons, att_cautions = attention(m, safety, cfg)
-    signal, chance, note, extra, checklist = decide(m, mom, parts, att, facts, safety, cfg)
+    signal, chance, note, extra, checklist = decide(m, mom, parts, att, facts, safety, cfg, regime)
     return Evaluation(market=m, momentum=mom, momentum_parts=parts, reasons=att_reasons + reasons,
                       cautions=att_cautions + cautions + extra, safety=safety, chance=chance, signal=signal,
                       signal_note=note, attention=att, attention_facts=facts, checklist=checklist)

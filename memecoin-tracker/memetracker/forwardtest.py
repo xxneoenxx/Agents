@@ -97,9 +97,11 @@ class Collector:
         ts = time.time()
         self.scans += 1
         rows: List[Dict[str, Any]] = []
+        market_h1 = (result.regime or {}).get("h1_median")
         for ev in result.evaluations:
             rows.append({
                 "ts": ts, "scan": self.scans, "key": ev.market.key, "stage": "deep" if ev.safety else "momentum",
+                "market_h1": market_h1,
                 "signal": ev.signal, "chance": ev.chance, "momentum": ev.momentum, "attention": ev.attention,
                 "safety_score": ev.safety_score, "note": ev.signal_note,
                 "failed": [c["key"] for c in ev.checklist if not c["ok"]],
@@ -110,7 +112,7 @@ class Collector:
             if reason == "excluded":
                 continue  # Stablecoins/Majors/Aktien-Token interessieren nicht
             rows.append({"ts": ts, "scan": self.scans, "key": m.key, "stage": "rejected", "reason": reason,
-                         "market": market_to_dict(m), "safety": None})
+                         "market_h1": market_h1, "market": market_to_dict(m), "safety": None})
         self._append(self.obs_path, rows)
         with self.lock:
             for row in rows:

@@ -38,6 +38,8 @@ python3 -m memetracker scan
 | `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale seitdem entwickelt haben, mit Trefferquote. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |
 | `python3 -m memetracker server` | Startet die **iPhone-App** samt Push-Benachrichtigungen. Scannt dabei dauerhaft wie `watch` (siehe unten). |
+| `python3 -m memetracker papiertest --minuten 120` | Live-Test ohne Geld: scannt jede Minute, zeichnet alle Coins und ihre Kurse auf (Ordner `papiertest/`). Mit `--breit` werden auch sehr junge Coins tief geprüft. |
+| `python3 -m memetracker auswertung --bericht bericht.md` | Wertet den Papiertest aus: Wie liefen die Signale nach 5–30 min, welche Regel und welcher Ausstieg wären besser, was wäre mit 100 € Startbudget passiert. Ergebnisse in [`PAPIERTEST.md`](PAPIERTEST.md). |
 | `python3 -m memetracker link` | Zeigt den iPhone-Link, den Zugangsschlüssel und den QR-Code an, auch wenn der Server unsichtbar im Hintergrund läuft. |
 
 ## So nutzt du es mit Fomo
@@ -65,13 +67,28 @@ bei `check` siehst du die Liste mit ✅/❌, also genau, was erfüllt ist und wa
 | Momentum | ≥ 60 | ≥ 72 |
 | Aufmerksamkeit | ≥ 50 | ≥ 70 |
 | Holder | ≥ 500 | ≥ 1.500 |
-| Verschiedene Käufer in der letzten Stunde | ≥ 100 | ≥ 300 |
+| Verschiedene Käufer in der letzten Stunde | ≥ 200 | ≥ 400 |
 | Volumen (24h) | ≥ 100.000 $ | ≥ 300.000 $ |
 | Echte Käufe statt Bots | ≥ 25 $ pro Käufer | ≥ 25 $ pro Käufer |
 | Trend (1h) | im Plus, mehr Käufer als Verkäufer | im Plus, mehr Käufer als Verkäufer |
-| Nicht überhitzt | unter +300 % in 1h | unter +300 % in 1h |
+| Nicht überhitzt | höchstens +200 % in 1h | höchstens +200 % in 1h |
 | Kein laufender Dump | nicht −15 % in 5 min | nicht −15 % in 5 min |
-| Alter | – | älter als 1 Stunde |
+| Alter (Rug-Phase vorbei) | mindestens 60 min | mindestens 3 Stunden |
+| Marktampel | nicht 🔴 rot | 🟢 grün |
+
+**Marktampel:** Bei jedem Scan schaut der Bot, wie sich alle etablierten Coins (älter als 1 Stunde,
+mindestens 10.000 $ Liquidität) in der letzten Stunde entwickelt haben, und nimmt den Median.
+Fällt der Meme-Markt im Median um mehr als 2 % pro Stunde, ist die Ampel 🔴 rot. Dann gibt es keine
+Kaufsignale, weil im Papiertest in solchen Phasen fast alles weiter gefallen ist. Ab 0 % ist sie 🟢 grün.
+
+**Warum mindestens 60 Minuten Alter?** Im Papiertest am 03.12.2026 wurden 2 von 3 Coins, die jünger
+als 30 Minuten waren, innerhalb einer halben Stunde gerugged. Ab 60 Minuten Alter war es fast keiner mehr.
+Ganz frühe Einstiege sehen verlockend aus (einzelne Coins machen +500 %), haben im Schnitt aber deutlich
+verloren, auch mit Take-Profit. Details in [`PAPIERTEST.md`](PAPIERTEST.md).
+
+**Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
+15 € Einsatz pro Trade, höchstens 4 gleichzeitig, Take-Profit +20 %, Stop-Loss −15 %, spätestens nach
+30 Minuten verkaufen. Der Plan steht im Dashboard, in der App, in der Push-Nachricht und bei Telegram.
 
 | Signal | Bedeutung |
 |---|---|
@@ -248,6 +265,8 @@ behält den Standardwert. Häufige Anpassungen:
 - `filters.include_bonding_curve: true`: auch Coins, die noch auf der pump.fun-Bonding-Curve sind.
   Das ist extrem früh und extrem riskant.
 - `signals.buy` / `signals.strong`: Schwellen für die Kaufsignale.
+- `signals.min_age_minutes`, `signals.market.red_below_h1_pct`: Mindestalter und Marktampel.
+- `trade_plan`: Budget, Einsatz, Take-Profit, Stop-Loss und maximale Haltedauer für den Handelsplan.
 - `alert_min_signal: "STRONG_BUY"`: Telegram nur bei starken Signalen.
 
 ## Dateien, die der Tracker anlegt

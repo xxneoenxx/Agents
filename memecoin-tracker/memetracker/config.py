@@ -71,8 +71,8 @@ DEFAULTS: Dict[str, Any] = {
         "hard_min_holders": 150,          # darunter: taucht gar nicht als Signal auf (NEUTRAL)
         "min_holders": 500,               # Kaufsignal
         "min_holders_strong": 1500,       # starkes Kaufsignal
-        "min_buyers_h1": 100,             # verschiedene Käufer-Wallets in der letzten Stunde
-        "min_buyers_h1_strong": 300,
+        "min_buyers_h1": 200,             # verschiedene Käufer-Wallets in der letzten Stunde
+        "min_buyers_h1_strong": 400,
         "min_volume_h24_usd": 100_000,    # echtes Geld, das geflossen ist
         "min_volume_h24_strong_usd": 300_000,
         "min_usd_per_buyer": 25,          # darunter: viele Mini-Käufe = meist Bots
@@ -80,13 +80,35 @@ DEFAULTS: Dict[str, Any] = {
         "min_score_strong": 70,
     },
 
-    # --- Signal-Schwellen ---
+    # --- Signal-Schwellen (Stand Papiertest 03.12.2026, siehe PAPIERTEST.md) ---
     "signals": {
         "strong": {"momentum": 72, "safety": 80},
         "buy": {"momentum": 60, "safety": 65},
         "watch": {"momentum": 45, "safety": 50},
-        "overheated_h1_pct": 300,     # +300 % in 1h -> "überhitzt", Signal eine Stufe runter
-        "dumping_m5_pct": -15,        # fällt gerade stark -> Signal eine Stufe runter
+        "overheated_h1_pct": 200,     # mehr als +200 % in 1h -> überhitzt, kein Kaufsignal
+        "dumping_m5_pct": -15,        # fällt gerade stark -> kein Kaufsignal
+        # Jünger als das = Rug-Phase: im Papiertest wurden 2/3 der Coins unter 30 min gerugged,
+        # ab 60 min fast keiner mehr
+        "min_age_minutes": 60,
+        "min_age_minutes_strong": 180,
+        # Marktampel: Median der 1h-Kursänderung aller etablierten Coins im Scan
+        "market": {
+            "red_below_h1_pct": -2,       # darunter: rot -> keine Kaufsignale (fallender Meme-Markt)
+            "green_from_h1_pct": 0,       # ab hier: grün -> starke Signale möglich
+            "min_age_minutes": 60,        # welche Coins zählen: älter als 60 min ...
+            "min_liquidity_usd": 10_000,  # ... und genug Liquidität
+            "min_markets": 15,            # weniger Coins -> Ampel unbekannt (kein Filter)
+        },
+    },
+
+    # --- Handelsplan für Kaufsignale (Startbudget 100 €, siehe Papiertest) ---
+    "trade_plan": {
+        "budget_eur": 100,
+        "stake_eur": 15,              # Einsatz pro Trade
+        "max_positions": 4,           # höchstens so viele gleichzeitig offen
+        "take_profit_pct": 20,        # Gewinn mitnehmen
+        "stop_loss_pct": 15,          # Verlust begrenzen
+        "max_hold_minutes": 30,       # spätestens dann verkaufen
     },
 
     # --- Ausgabe / Alarme ---

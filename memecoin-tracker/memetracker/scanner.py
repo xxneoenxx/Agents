@@ -11,7 +11,7 @@ from .config import CHAINS
 from .http import HttpClient
 from .models import Evaluation, Market, signal_rank
 from .safety import assess
-from .scoring import evaluate, momentum
+from .scoring import evaluate, market_regime, momentum
 from .sources import DexScreener, GeckoTerminal, GoPlus, Honeypot, RugCheck, is_excluded, norm_address
 
 FILTER_LABELS = {
@@ -33,6 +33,8 @@ class ScanResult:
     started_at: float = field(default_factory=time.time)
     # Für den Papiertest: auch die im Vorfilter aussortierten Coins (Market, Grund)
     rejected: List[Tuple[Market, str]] = field(default_factory=list)
+    # Marktampel dieses Scans (Median-Trend der etablierten Coins)
+    regime: Dict[str, Any] = field(default_factory=dict)
 
 
 def prefilter(m: Market, f: Dict[str, Any]) -> Optional[str]:
@@ -135,6 +137,9 @@ class Scanner:
                 result.rejected.append((m, reason))
             else:
                 passed.append(m)
+        # Marktampel aus allen etablierten Coins dieses Scans (vor dem Vorfilter, ohne Stables/Majors)
+        excluded = {id(m) for m, r in result.rejected if r == "excluded"}
+        regime = result.regime = market_regime([m for m in markets if id(m) not in excluded], self.cfg)
 
         # Einzigartige Käufer nachladen (robuster als die reine Trade-Anzahl, die Bots aufblähen)
         missing: Dict[str, List[Market]] = {}
@@ -155,8 +160,8 @@ class Scanner:
         with ThreadPoolExecutor(max_workers=4) as pool:
             reports = list(pool.map(lambda mk: assess(mk, self.clients, self.cfg), deep))
 
-        evaluations = [evaluate(mk, rep, self.cfg) for mk, rep in zip(deep, reports)]
-        evaluations += [evaluate(mk, None, self.cfg) for mk in ranked[len(deep):]]
+        evaluations = [evaluate(mk, rep, self.cfg, regime) for mk, rep in zip(deep, reports)]
+        evaluations += [evaluate(mk, None, self.cfg, regime) for mk in ranked[len(deep):]]
         evaluations.sort(key=sort_key, reverse=True)
 
         result.evaluations = evaluations
@@ -169,6 +174,8 @@ class Scanner:
             "signals": dict(Counter(ev.signal for ev in evaluations)),
             "duration_s": round(time.time() - result.started_at, 1),
             "chains": [CHAINS[c]["label"] for c in self.cfg["chains"]],
+            "market": regime,
+            "plan": self.cfg.get("trade_plan", {}),
         }
         return result
 

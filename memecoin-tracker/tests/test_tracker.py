@@ -14,11 +14,12 @@ from memetracker.models import Market, SafetyReport
 from memetracker.output import write_html
 from memetracker.safety import evaluate_goplus_evm, evaluate_honeypot, evaluate_market, evaluate_rugcheck
 from memetracker.scanner import prefilter
-from memetracker.scoring import evaluate, momentum
+from memetracker.scoring import evaluate, market_regime, momentum, regime_from_values
 from memetracker.sources import clean_text, is_excluded, market_from_dexscreener, parse_gecko_pool
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 CFG = copy.deepcopy(DEFAULTS)
+GREEN = {"light": "gruen", "h1_median": 1.5, "n": 40}
 
 
 def fixture(name):
@@ -249,14 +250,50 @@ class ScoringTest(unittest.TestCase):
         ev = evaluate(m, clean_report(), CFG)
         self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
 
-    def test_young_token_never_strong(self):
+    def test_young_token_no_buy(self):
+        # Papiertest: unter 60 min ist Rug-Phase -> kein Kaufsignal, egal wie gut der Rest aussieht
         m = hyped_market(created_at_ms=int(time.time() * 1000) - 30 * 60 * 1000)
-        ev = evaluate(m, clean_report(holders=5000), CFG)
+        ev = evaluate(m, clean_report(holders=5000), CFG, GREEN)
+        self.assertEqual(ev.signal, "WATCH")
+        self.assertFalse(next(c for c in ev.checklist if c["key"] == "alter")["ok"])
+        self.assertIn("Alt genug", ev.signal_note)
+
+    def test_unknown_age_no_buy(self):
+        ev = evaluate(hyped_market(created_at_ms=None), clean_report(holders=5000), CFG, GREEN)
+        self.assertNotIn(ev.signal, ("BUY", "STRONG_BUY"))
+
+    def test_strong_needs_older_token(self):
+        m = hyped_market(created_at_ms=int(time.time() * 1000) - 90 * 60 * 1000)
+        ev = evaluate(m, clean_report(holders=5000), CFG, GREEN)
         self.assertEqual(ev.signal, "BUY")
-        self.assertIn("Älter als 1 Stunde", ev.signal_note)
+        self.assertIn("Alter (stark)", ev.signal_note)
+
+    def test_red_market_blocks_buy(self):
+        red = regime_from_values([-5.0] * 20, CFG)
+        self.assertEqual(red["light"], "rot")
+        ev = evaluate(hyped_market(), clean_report(holders=5000), CFG, red)
+        self.assertEqual(ev.signal, "WATCH")
+        self.assertIn("Marktampel", ev.signal_note)
+
+    def test_strong_needs_green_market(self):
+        yellow = regime_from_values([-1.0] * 20, CFG)
+        self.assertEqual(yellow["light"], "gelb")
+        self.assertEqual(evaluate(hyped_market(), clean_report(holders=5000), CFG, yellow).signal, "BUY")
+        # ohne Ampel (z. B. Einzel-Check): Kauf möglich, stark nicht
+        self.assertEqual(evaluate(hyped_market(), clean_report(holders=5000), CFG).signal, "BUY")
+
+    def test_market_regime_uses_established_liquid_coins(self):
+        old = int(time.time() * 1000) - 5 * 3600 * 1000
+        young = int(time.time() * 1000) - 10 * 60 * 1000
+        ms = [make_market(created_at_ms=old, price_change={"h1": 3}) for _ in range(15)]
+        ms += [make_market(created_at_ms=young, price_change={"h1": -90}) for _ in range(30)]  # zu jung
+        ms += [make_market(created_at_ms=old, liquidity_usd=2000, price_change={"h1": -90}) for _ in range(30)]
+        reg = market_regime(ms, CFG)
+        self.assertEqual((reg["light"], reg["n"], reg["h1_median"]), ("gruen", 15, 3))
+        self.assertEqual(market_regime(ms[:5], CFG)["light"], "unbekannt")
 
     def test_strong_signal_needs_real_attention(self):
-        ev = evaluate(hyped_market(), clean_report(holders=5000), CFG)
+        ev = evaluate(hyped_market(), clean_report(holders=5000), CFG, GREEN)
         self.assertEqual(ev.signal, "STRONG_BUY")
         self.assertTrue(all(c["ok"] for c in ev.checklist))
         self.assertGreaterEqual(ev.attention, 70)
@@ -332,6 +369,29 @@ class OutputTest(unittest.TestCase):
         self.assertNotIn("<img src=x", page)
         self.assertNotIn('href="javascript:', page)
         self.assertIn("&lt;script&gt;", page)
+
+    def test_html_shows_market_light_and_plan(self):
+        ev = evaluate(hyped_market(), clean_report(holders=5000), CFG, GREEN)
+        stats = {"candidates": 1, "chains": ["Solana"], "market": regime_from_values([-4.0] * 20, CFG),
+                 "plan": CFG["trade_plan"]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "out.html")
+            write_html(path, [ev], stats)
+            with open(path, encoding="utf-8") as fh:
+                page = fh.read()
+        self.assertIn("m-rot", page)
+        self.assertIn("keine Kaufsignale", page)
+        self.assertIn("Take-Profit +20 %", page)
+
+    def test_telegram_buy_contains_plan(self):
+        ev = evaluate(hyped_market(created_at_ms=int(time.time() * 1000) - 90 * 60 * 1000),
+                      clean_report(holders=5000), CFG, GREEN)
+        self.assertEqual(ev.signal, "BUY")
+        text = telegram_text(ev, CFG["trade_plan"])
+        self.assertIn("Stop-Loss −15 %", text)
+        self.assertIn("15 € Einsatz", text)
+        watch = evaluate(make_market(price_change={"m5": 1, "h1": -3, "h6": 1, "h24": 1}), clean_report(), CFG)
+        self.assertNotIn("Take-Profit", telegram_text(watch, CFG["trade_plan"]))
 
     def test_telegram_text_escapes(self):
         ev = evaluate(make_market(symbol="<b>X</b>"), clean_report(), CFG)

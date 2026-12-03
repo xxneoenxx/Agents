@@ -7,7 +7,7 @@ import tempfile
 import time
 import unittest
 
-from memetracker.analysis import CURRENT_BUY_RULE, first_hits, matches, portfolio, report, simulate, trade_cost
+from memetracker.analysis import V1_BUY_RULE, first_hits, matches, portfolio, report, simulate, trade_cost
 from memetracker.forwardtest import market_from_dict, market_to_dict, safety_from_dict, safety_to_dict
 from memetracker.models import SafetyReport
 
@@ -50,6 +50,21 @@ class SimulateTest(unittest.TestCase):
         s[2] = (60, 1.0, 50_000)
         self.assertEqual(simulate(s, 0)["exit"], "rug")
 
+    def test_price_spike_in_empty_pool_is_a_rug_not_a_rocket(self):
+        # Liquidität wird abgezogen, der Anzeigekurs springt auf das 1000-fache -> wertlos, kein Gewinn
+        s = series(0, [1.0] * 3 + [(1.1, 50_000), (1000.0, 500)] + [(1000.0, 500)] * 60)
+        t = simulate(s, 0)
+        self.assertEqual(t["exit"], "rug")
+        self.assertLessEqual(t["gross"], -0.9)
+        self.assertLess(t["max"], 0.2)
+
+    def test_no_entry_into_empty_pool(self):
+        s = series(0, [(1.0, 0.0)] * 80)
+        self.assertIsNone(simulate(s, 0))
+        # erst handelbar, wenn wieder Liquidität da ist
+        s = series(0, [(1.0, 0.0)] * 4 + [(2.0, 40_000)] * 76)
+        self.assertAlmostEqual(simulate(s, 0)["entry"], 2.0)
+
     def test_incomplete_window_and_no_entry(self):
         self.assertIsNone(simulate(series(0, [1.0] * 20), 0))          # erst 10 min Daten
         self.assertIsNone(simulate(series(10_000, [1.0] * 80), 0))      # kein Kurs kurz nach dem Signal
@@ -64,10 +79,10 @@ class RuleTest(unittest.TestCase):
         return base
 
     def test_current_rule(self):
-        self.assertTrue(matches(self.feature(), CURRENT_BUY_RULE))
+        self.assertTrue(matches(self.feature(), V1_BUY_RULE))
         for bad in ({"holders": 100}, {"danger": True}, {"h1": 350}, {"upb": 10}, {"stage": "rejected"},
                     {"m5": -20}, {"vol_h24": 20_000}, {"fatal": True}):
-            self.assertFalse(matches(self.feature(**bad), CURRENT_BUY_RULE), bad)
+            self.assertFalse(matches(self.feature(**bad), V1_BUY_RULE), bad)
 
     def test_first_hit_per_token(self):
         rows = [self.feature(ts=1), self.feature(ts=2), self.feature(key="solana:B", ts=3)]

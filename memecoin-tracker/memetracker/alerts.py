@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 from .config import CHAINS
 from .http import HttpClient, HttpError
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
-from .output import age, count, pct, usd
+from .output import age, count, pct, plan_text, usd
 
 LOG_FIELDS = ["zeit", "chain", "adresse", "symbol", "signal", "chance", "momentum", "sicherheit",
               "preis_usd", "mcap_usd", "liquiditaet_usd", "dexscreener"]
@@ -51,7 +51,7 @@ class AlertState:
             json.dump({"alerted": self.data}, fh, indent=1)
 
 
-def telegram_text(ev: Evaluation) -> str:
+def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> str:
     m = ev.market
     s = ev.safety
     e = html.escape
@@ -67,6 +67,8 @@ def telegram_text(ev: Evaluation) -> str:
     warnings = ev.cautions[:2] + [f.text for f in (s.by_level("danger", "warn") if s else [])][:3]
     for w in warnings[:3]:
         lines.append(f"⚠️ {e(w)}")
+    if plan and ev.signal in ("BUY", "STRONG_BUY"):
+        lines.append(f"🎯 {e(plan_text(plan))}")
     lines.append(f"\nAdresse (tippen = kopieren, dann in Fomo suchen):\n<code>{e(m.address)}</code>")
     links = [f'<a href="{e(m.url)}">DexScreener</a>'] if m.url else []
     if s:
@@ -132,7 +134,7 @@ def dispatch_signals(evaluations: Iterable[Evaluation], cfg: Dict[str, Any], sta
             continue
         log_signal(cfg["signal_log"], ev)
         if telegram:
-            err = send_telegram(http, tg["bot_token"], tg["chat_id"], telegram_text(ev))
+            err = send_telegram(http, tg["bot_token"], tg["chat_id"], telegram_text(ev, cfg.get("trade_plan")))
             say(f"Telegram-Fehler: {err}" if err else f"→ Telegram-Alarm gesendet: ${ev.market.symbol}", bool(err))
         if push is not None:
             reached = push.notify(ev)

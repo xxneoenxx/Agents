@@ -245,6 +245,17 @@ function card(t) {
   </a>`;
 }
 
+function planText(p) {
+  if (!p || !p.stake_eur) return '';
+  return `${p.stake_eur} € Einsatz · Take-Profit +${p.take_profit_pct} % · Stop-Loss −${p.stop_loss_pct} % · spätestens nach ${p.max_hold_minutes} min verkaufen`;
+}
+
+function marketBanner(m) {
+  if (!m || !m.text) return '';
+  const light = ['rot', 'gelb', 'gruen'].includes(m.light) ? m.light : 'unbekannt';
+  return `<div class="market m-${light}">${esc(m.text)}</div>`;
+}
+
 function viewSignals() {
   if (!S.data) {
     return S.error ? `<div class="callout err">${esc(S.error)}</div>`
@@ -262,6 +273,7 @@ function viewSignals() {
     ? `<div class="empty">Gerade keine ${S.filter === 'buy' ? 'Kaufsignale' : 'Tokens in dieser Ansicht'}.<br>Der Radar sucht weiter – neue Signale kommen per Push.</div>`
     : '<div class="empty">Der erste Scan läuft gerade (ca. 1 Minute) …</div>';
   return `
+    ${marketBanner(stats.market)}
     <div class="chips">${chips}</div>
     <div class="list">${shown.map(card).join('') || empty}</div>
     <p class="disclaimer">${esc(stats.candidates || 0)} Kandidaten · ${esc(stats.passed_filter || 0)} nach Vorfilter ·
@@ -324,6 +336,8 @@ function detail(t, { refreshable = true } = {}) {
     </div>
     <p class="note">Kopieren, in Fomo die Suche öffnen und einfügen. Prüfe dort, dass Name, Chain und Market Cap übereinstimmen.</p>
   </div>
+  ${(t.signal === 'BUY' || t.signal === 'STRONG_BUY') && S.data && S.data.stats && S.data.stats.plan
+    ? `<div class="callout info"><b>🎯 Handelsplan</b><br>${esc(planText(S.data.stats.plan))}</div>` : ''}
 
   ${(t.checklist || []).length ? `<h3 class="section-title">Signal-Check</h3>
     <div class="panel"><ul class="items">${t.checklist.map((c) => `<li class="${c.ok ? 'ok' : 'no'}">${esc(c.label)}: <b>${esc(c.value)}</b> <small>(nötig ${esc(c.need)})</small></li>`).join('')}</ul></div>` : ''}

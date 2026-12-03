@@ -181,6 +181,13 @@ class SecretsAndPushManagerTest(TempDirTest):
         self.assertTrue(payload["url"].startswith("/#/token/solana/"))
         self.assertLess(len(json.dumps(payload).encode()), 1500)
 
+    def test_buy_payload_contains_short_plan(self):
+        ev = evaluate(make_market(), clean_report(), self.cfg)
+        ev.signal = "BUY"
+        payload = push_payload(ev, self.cfg["trade_plan"])
+        self.assertIn("TP +20 %", payload["body"])
+        self.assertIn("SL −15 %", payload["body"])
+
     def test_dispatch_pushes_once(self):
         class FakePush:
             def __init__(self):
