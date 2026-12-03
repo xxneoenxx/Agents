@@ -14,6 +14,7 @@
     "include_bonding_curve": false
   },
 
+  "gecko_new_pool_chains": ["solana"],
   "max_safety_checks": 30,
 
   "attention": {
@@ -55,7 +56,7 @@
     "dumping_m5_pct": -15
   },
 
-  "watch_interval_seconds": 90,
+  "watch_interval_seconds": 60,
   "html_report": "signale.html",
   "state_file": ".memetracker_state.json",
   "signal_log": "signal_log.csv",

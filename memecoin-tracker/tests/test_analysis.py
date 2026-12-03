@@ -7,7 +7,7 @@ import tempfile
 import time
 import unittest
 
-from memetracker.analysis import CURRENT_BUY_RULE, first_hits, matches, report, simulate
+from memetracker.analysis import CURRENT_BUY_RULE, first_hits, matches, portfolio, report, simulate, trade_cost
 from memetracker.forwardtest import market_from_dict, market_to_dict, safety_from_dict, safety_to_dict
 from memetracker.models import SafetyReport
 
@@ -72,6 +72,32 @@ class RuleTest(unittest.TestCase):
     def test_first_hit_per_token(self):
         rows = [self.feature(ts=1), self.feature(ts=2), self.feature(key="solana:B", ts=3)]
         self.assertEqual([r["ts"] for r in first_hits(rows, lambda f: True)], [1, 3])
+
+
+class PortfolioTest(unittest.TestCase):
+    def trade(self, start, end, gross, liq=1_000_000):
+        return {"entry_ts": start, "exit_ts": end, "gross": gross, "entry_liq": liq}
+
+    def test_cost_model(self):
+        self.assertAlmostEqual(trade_cost(20, 30_000, fee=0.005), 0.01 + 4 * 20 / 30_000)
+        self.assertGreater(trade_cost(100, 10_000), trade_cost(10, 10_000))  # größere Order = mehr Slippage
+
+    def test_sequential_trades_with_costs(self):
+        pf = portfolio([self.trade(0, 10, 0.5), self.trade(20, 30, -0.2)], budget=100, stake=20, fee=0.005)
+        cost = 20 * trade_cost(20, 1_000_000, 0.005)
+        self.assertAlmostEqual(pf["final"], 100 + 10 - 4 - 2 * cost, places=6)
+        self.assertEqual((pf["taken"], pf["wins"]), (2, 1))
+        self.assertAlmostEqual(pf["max_drawdown"], 4 + cost, places=6)
+
+    def test_position_limit_and_cash(self):
+        trades = [self.trade(0, 100, 0.1), self.trade(1, 100, 0.1), self.trade(2, 100, 0.1)]
+        pf = portfolio(trades, budget=100, stake=40, fee=0.0)  # max. 2 gleichzeitig
+        self.assertEqual((pf["taken"], pf["skipped"]), (2, 1))
+        self.assertAlmostEqual(pf["final"], 100 + 2 * 4 - 2 * 40 * trade_cost(40, 1_000_000, 0.0), places=6)
+
+    def test_total_loss_is_floored(self):
+        pf = portfolio([self.trade(0, 10, -1.5)], budget=100, stake=20, fee=0.005)
+        self.assertAlmostEqual(pf["final"], 80)
 
 
 class RoundtripTest(unittest.TestCase):

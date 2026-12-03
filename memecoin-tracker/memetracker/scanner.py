@@ -79,11 +79,16 @@ class Scanner:
     # -- Schritt 1: Kandidaten sammeln ------------------------------------
     def discover(self) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
         chains = self.cfg["chains"]
-        found = self.dex.discover(chains)
-        gt_found, pool_stats = self.gecko.discover(chains)
-        found += gt_found
-        if "solana" in chains:
-            found += self.clients["rugcheck"].discover()
+        # Die drei Quellen laufen über verschiedene Server -> gleichzeitig abfragen
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            dex_job = pool.submit(self.dex.discover, chains)
+            gt_job = pool.submit(self.gecko.discover, chains, self.cfg.get("gecko_new_pool_chains", ["solana"]))
+            rc_job = pool.submit(self.clients["rugcheck"].discover) if "solana" in chains else None
+            found = dex_job.result()
+            gt_found, pool_stats = gt_job.result()
+            found += gt_found
+            if rc_job:
+                found += rc_job.result()
 
         candidates: Dict[str, Dict[str, Any]] = {}
         for chain, address, source in found:

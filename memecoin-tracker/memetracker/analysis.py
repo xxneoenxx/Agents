@@ -102,6 +102,7 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
     max_ret, min_ret = 0.0, 0.0
     exit_ret: Optional[float] = None
     exit_reason = "zeit"
+    exit_ts = end_ts
     last_ret = 0.0
     missing = 0
     for ts, price, liq in series[i + 1:]:
@@ -110,7 +111,7 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
         if price is None:
             missing += 1
             if missing >= 4:  # 2 Minuten kein Kurs mehr -> als Rug werten
-                exit_ret, exit_reason = -0.9, "rug"
+                exit_ret, exit_reason, exit_ts = -0.9, "rug", ts
                 break
             continue
         missing = 0
@@ -123,19 +124,20 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
         if exit_ret is None:
             rugged = (entry_liq and liq is not None and liq < 0.25 * entry_liq) or r < -0.8
             if rugged:
-                exit_ret, exit_reason = r, "rug"
+                exit_ret, exit_reason, exit_ts = r, "rug", ts
                 break
             if tp is not None and r >= tp:
-                exit_ret, exit_reason = tp, "tp"
+                exit_ret, exit_reason, exit_ts = tp, "tp", ts
                 break
             if sl is not None and r <= -sl:
-                exit_ret, exit_reason = r, "sl"  # Kurs kann durch den Stop durchrutschen
+                exit_ret, exit_reason, exit_ts = r, "sl", ts  # Kurs kann durch den Stop durchrutschen
                 break
     if exit_ret is None:
         exit_ret = last_ret
     for h in HORIZONS:
         rets_at.setdefault(h, last_ret if exit_reason != "rug" else exit_ret)
-    return {"entry_ts": entry_ts, "entry": entry, "gross": exit_ret, "net": exit_ret - cost, "exit": exit_reason,
+    return {"entry_ts": entry_ts, "exit_ts": exit_ts, "entry": entry, "entry_liq": entry_liq,
+            "gross": exit_ret, "net": exit_ret - cost, "exit": exit_reason,
             "max": max_ret, "min": min_ret, **{f"r{h}": rets_at[h] for h in HORIZONS}}
 
 
@@ -256,6 +258,62 @@ def search(rows, prices, start: Dict[str, Any], min_trades: int = 6, passes: int
 
 
 # ---------------------------------------------------------------------------
+# Portfolio mit Startbudget
+# ---------------------------------------------------------------------------
+def trade_cost(stake_usd: float, liq_usd: Optional[float], fee: float = 0.005) -> float:
+    """Kosten eines Trades (Kauf + Verkauf) als Anteil: Gebühr je Seite + Preis-Impact im AMM-Pool.
+
+    Bei x*y=k bewegt ein Kauf über Δ den Preis um ca. 2Δ/Liquidität – einmal beim Kauf, einmal beim Verkauf.
+    """
+    impact = min(0.15, 2 * stake_usd / liq_usd) if liq_usd else 0.02
+    return 2 * fee + 2 * impact
+
+
+def portfolio(trades: List[Dict[str, Any]], budget: float = 100.0, stake: float = 20.0,
+              max_positions: Optional[int] = None, fee: float = 0.005) -> Dict[str, Any]:
+    """Spielt die Trades chronologisch mit echtem Budget durch (fester Einsatz pro Trade, keine Hebel)."""
+    max_positions = max_positions or max(1, int(budget // stake))
+    cash = budget
+    open_pos: List[Tuple[float, float, float]] = []  # (exit_ts, stake, auszahlung)
+    taken = skipped = wins = 0
+    fees_paid = 0.0
+    peak = budget
+    max_dd = 0.0
+    results: List[float] = []
+
+    def close_until(ts: float) -> None:
+        nonlocal cash, peak, max_dd
+        for pos in sorted([p for p in open_pos if p[0] <= ts]):
+            open_pos.remove(pos)
+            cash += pos[2]
+            equity = cash + sum(p[1] for p in open_pos)
+            peak = max(peak, equity)
+            max_dd = max(max_dd, peak - equity)
+
+    for t in sorted(trades, key=lambda x: x["entry_ts"]):
+        close_until(t["entry_ts"])
+        if len(open_pos) >= max_positions or cash < stake - 1e-9:
+            skipped += 1
+            continue
+        cost = trade_cost(stake, t.get("entry_liq") or t.get("liq"), fee)
+        payout = max(0.0, stake * (1 + t["gross"]) - stake * cost)
+        fees_paid += stake * cost
+        cash -= stake
+        open_pos.append((t["exit_ts"], stake, payout))
+        taken += 1
+        wins += payout > stake
+        results.append(payout - stake)
+    close_until(math.inf)
+    return {"budget": budget, "stake": stake, "max_positions": max_positions, "final": cash, "profit": cash - budget,
+            "taken": taken, "skipped": skipped, "wins": wins, "fees": fees_paid, "max_drawdown": max_dd,
+            "best": max(results) if results else 0.0, "worst": min(results) if results else 0.0}
+
+
+def eur(x: float) -> str:
+    return f"{x:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+# ---------------------------------------------------------------------------
 # Bericht
 # ---------------------------------------------------------------------------
 def fmt_pct(x: Optional[float]) -> str:
@@ -279,7 +337,7 @@ def bucket_table(rows, prices, feature: str, edges: List[float], label: str, **k
 
 
 def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Optional[float] = None,
-           rule_file: Optional[str] = None) -> Tuple[str, Dict[str, Any]]:
+           rule_file: Optional[str] = None, budget: float = 100.0, fee: float = 0.005) -> Tuple[str, Dict[str, Any]]:
     obs, prices = load(outdir)
     rows = [features(r) for r in obs]
     deep = [f for f in rows if f["stage"] == "deep"]
@@ -365,8 +423,33 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     result["exit"] = grid[0] if grid else None
     add("")
 
-    # 5) Frühester Einstieg
-    add("## 5. Frühester Einstieg: Wann waren die Raketen erkennbar?\n")
+    # 5) Startbudget
+    best_exit = result["exit"] or {"tp": None, "sl": None}
+    exit_kw = {"tp": best_exit.get("tp"), "sl": best_exit.get("sl"), "delay": delay, "cost": 0.0}
+    add(f"## 5. Mit {eur(budget)} Startbudget\n")
+    tp_txt = f"+{best_exit['tp'] * 100:.0f} %" if best_exit.get("tp") else "keiner"
+    sl_txt = f"−{best_exit['sl'] * 100:.0f} %" if best_exit.get("sl") else "keiner"
+    add(f"Neue Regel mit dem besten Ausstieg (Take-Profit {tp_txt}, Stop-Loss {sl_txt}, spätestens nach 30 min). "
+        f"Kosten je Trade: Fomo-Gebühr {fee * 100:.1f} % pro Kauf und Verkauf plus Slippage passend zur "
+        "Ordergröße und Liquidität.\n")
+    add("| Einsatz pro Trade | Max. gleichzeitig | Trades | Übersprungen | Gewonnen | Endkapital | Gewinn | "
+        "Gebühren + Slippage | Größter Rückgang |")
+    add("|---|---|---|---|---|---|---|---|---|")
+    budget_rows = []
+    trades_new = run_trades(first_hits(rows, lambda f: matches(f, best_rule)), prices, **exit_kw)
+    trades_old = run_trades(first_hits(rows, lambda f: matches(f, start_rule)), prices, **exit_kw)
+    for stake in (10.0, 20.0, 33.0):
+        pf = portfolio(trades_new, budget=budget, stake=stake, fee=fee)
+        budget_rows.append(pf)
+        add(f"| {eur(stake)} | {pf['max_positions']} | {pf['taken']} | {pf['skipped']} | {pf['wins']} | "
+            f"{eur(pf['final'])} | {eur(pf['profit'])} | {eur(pf['fees'])} | {eur(pf['max_drawdown'])} |")
+    old_pf = portfolio(trades_old, budget=budget, stake=20.0, fee=fee)
+    add(f"\nZum Vergleich die bisherige Regel mit 20 € pro Trade: {old_pf['taken']} Trades, Endkapital "
+        f"{eur(old_pf['final'])} ({eur(old_pf['profit'])}).\n")
+    result["budget"] = {"new": budget_rows, "old_20": old_pf, "exit": exit_kw}
+
+    # 6) Frühester Einstieg
+    add("## 6. Frühester Einstieg: Wann waren die Raketen erkennbar?\n")
     first_seen: Dict[str, Dict[str, Any]] = {}
     for f in rows:
         first_seen.setdefault(f["key"], f)

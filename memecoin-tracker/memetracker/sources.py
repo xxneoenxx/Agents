@@ -180,15 +180,20 @@ class GeckoTerminal:
     def __init__(self, http: HttpClient) -> None:
         self.http = http
 
-    def discover(self, chains: List[str]) -> Tuple[List[Tuple[str, str, str]], Dict[str, Dict[str, Any]]]:
+    def discover(self, chains: List[str], new_pool_chains: Iterable[str] = ("solana",)
+                 ) -> Tuple[List[Tuple[str, str, str]], Dict[str, Dict[str, Any]]]:
         """Liefert Kandidaten + Trader-Statistik je Pool (Key = chain:pool_address)."""
+        new_pool_chains = set(new_pool_chains)
         found: List[Tuple[str, str, str]] = []
         pool_stats: Dict[str, Dict[str, Any]] = {}
         for chain in chains:
             network = CHAINS[chain].get("gecko")
             if not network:
                 continue
-            for kind, tag in (("trending_pools", "gt-trending"), ("new_pools", "gt-neu")):
+            kinds = [("trending_pools", "gt-trending")]
+            if chain in new_pool_chains:  # neue Pools sind auf EVM-Chains fast nur leere Pools
+                kinds.append(("new_pools", "gt-neu"))
+            for kind, tag in kinds:
                 try:
                     data = self.http.get_json(f"{GECKO}/networks/{network}/{kind}", ttl=45)
                 except HttpError:

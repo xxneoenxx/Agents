@@ -241,7 +241,7 @@ def cmd_auswertung(args, cfg) -> int:
         today = _dt.datetime.now().replace(hour=hh, minute=mm, second=0, microsecond=0)
         split = today.timestamp()
     text, result = report(args.ordner, cost=args.kosten / 100, delay=args.verzoegerung, train_until=split,
-                          rule_file=args.regel)
+                          rule_file=args.regel, budget=args.budget, fee=args.gebuehr / 100)
     print(text)
     if args.bericht:
         with open(args.bericht, "w", encoding="utf-8") as fh:
@@ -307,6 +307,8 @@ def build_parser() -> argparse.ArgumentParser:
     aw.add_argument("--split", help="Uhrzeit HH:MM: Regel-Suche nur davor, danach wird getestet")
     aw.add_argument("--regel", help="JSON mit Start-Regel (z. B. aus einer früheren Auswertung)")
     aw.add_argument("--bericht", help="Bericht als Markdown speichern")
+    aw.add_argument("--budget", type=float, default=100.0, help="Startbudget in Euro")
+    aw.add_argument("--gebuehr", type=float, default=0.5, help="Fomo-Gebühr pro Kauf/Verkauf in %%")
 
     sv = sub.add_parser("server", help="iPhone-App + Push-Benachrichtigungen")
     sv.add_argument("--host", help="Standard: 127.0.0.1 (0.0.0.0 = im WLAN erreichbar)")

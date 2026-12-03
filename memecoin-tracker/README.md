@@ -33,7 +33,7 @@ python3 -m memetracker scan
 | `python3 -m memetracker scan` | Einmal scannen. Zeigt Kauf- und Beobachtungssignale und speichert das Dashboard `signale.html`. |
 | `python3 -m memetracker scan --details` | Wie oben, plus ausführlicher Bericht für jedes Kaufsignal. |
 | `python3 -m memetracker scan --alle` | Zeigt auch neutrale und gemiedene Tokens. |
-| `python3 -m memetracker watch` | Scannt dauerhaft (Standard: alle 90 s), aktualisiert das Dashboard und schickt neue Kaufsignale an Telegram. Beenden mit Strg+C. |
+| `python3 -m memetracker watch` | Scannt dauerhaft (Standard: jede Minute), aktualisiert das Dashboard und schickt neue Kaufsignale an Telegram. Beenden mit Strg+C. |
 | `python3 -m memetracker check <ADRESSE>` | Prüft einen bestimmten Token komplett, zum Beispiel einen, den du in Fomo gesehen hast. Bei EVM-Adressen wird die Chain automatisch gesucht, sonst `--chain base`. |
 | `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale seitdem entwickelt haben, mit Trefferquote. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |

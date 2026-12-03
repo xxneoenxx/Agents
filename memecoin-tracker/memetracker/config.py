@@ -42,6 +42,9 @@ DEFAULTS: Dict[str, Any] = {
         "include_bonding_curve": False,
     },
 
+    # Für welche Chains GeckoTerminals „neue Pools“ abgefragt werden (kostet Zeit wegen Rate-Limit)
+    "gecko_new_pool_chains": ["solana"],
+
     # Wie viele der vielversprechendsten Kandidaten pro Scan tief geprüft werden
     "max_safety_checks": 30,
 
@@ -87,7 +90,7 @@ DEFAULTS: Dict[str, Any] = {
     },
 
     # --- Ausgabe / Alarme ---
-    "watch_interval_seconds": 90,
+    "watch_interval_seconds": 60,
     "html_report": "signale.html",
     "state_file": ".memetracker_state.json",
     "signal_log": "signal_log.csv",
