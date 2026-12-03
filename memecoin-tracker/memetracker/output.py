@@ -136,7 +136,7 @@ def _colpct(x: float, c: Colors, width: int = 6) -> str:
 
 
 def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
-    """Handelsplan für ein Kaufsignal, z. B. „15 € Einsatz · nach 10 min verkaufen · Notbremse Stop-Loss −25 %“."""
+    """Handelsplan für ein Kaufsignal, z. B. „15 € Einsatz · Ziel +50 % · spätestens nach 10 min verkaufen · …“."""
     if not plan:
         return ""
     tp, sl, hold = plan.get("take_profit_pct"), plan.get("stop_loss_pct"), plan.get("max_hold_minutes")
@@ -145,10 +145,10 @@ def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
         parts = [f"Plan: {plan['stake_eur']:g} €"]
         if delay:
             parts.append(f"nur in {delay:g} s kaufen")
-        if hold:
-            parts.append(f"nach {hold:g} min raus")
         if tp:
-            parts.append(f"TP +{tp:g} %")
+            parts.append(f"Ziel +{tp:g} %")
+        if hold:
+            parts.append(f"spätestens nach {hold:g} min raus" if tp else f"nach {hold:g} min raus")
         if sl:
             parts.append(f"SL −{sl:g} %")
         return " · ".join(parts)
@@ -156,10 +156,10 @@ def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
              "gleichzeitig)"]
     if delay:
         parts.append(f"nur innerhalb von {delay:g} s nach dem Signal kaufen")
+    if tp:
+        parts.append(f"Ziel +{tp:g} %: dort verkaufen, was darüber geht, entscheidest du")
     if hold:
         parts.append(f"nach {hold:g} min verkaufen" if not tp else f"spätestens nach {hold:g} min verkaufen")
-    if tp:
-        parts.append(f"Take-Profit +{tp:g} %")
     if sl:
         parts.append(f"Notbremse Stop-Loss −{sl:g} %")
     fee = fee_rate(plan["stake_eur"] * plan.get("eur_usd", EUR_USD))

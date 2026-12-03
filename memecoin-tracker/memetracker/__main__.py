@@ -17,7 +17,7 @@ import time
 from typing import Any, Dict, List
 
 from . import __version__
-from .alerts import AlertState, compute_bilanz, dispatch_signals, send_telegram
+from .alerts import AlertState, TargetWatch, compute_bilanz, dispatch_signals, dispatch_targets, send_telegram
 from .config import CHAINS, load_config
 from .models import SIGNAL_LABELS, signal_rank
 from .output import make_colors, pct, price, print_details, print_stats, print_table, write_html, write_json
@@ -32,10 +32,13 @@ def _progress(c):
 
 
 def _handle_signals(result: ScanResult, cfg: Dict[str, Any], state: AlertState, scanner: Scanner,
-                    telegram: bool, c) -> None:
-    """Neue Kaufsignale ins Logbuch schreiben und optional per Telegram melden."""
-    dispatch_signals(result.evaluations, cfg, state, scanner.http, telegram=telegram,
-                     say=lambda msg, err: print(c(msg, "91" if err else "92")))
+                    telegram: bool, c, watch: "TargetWatch | None" = None) -> None:
+    """Neue Kaufsignale ins Logbuch schreiben und optional per Telegram melden; erreichte Kursziele melden."""
+    say = lambda msg, err: print(c(msg, "91" if err else "92"))  # noqa: E731
+    sent = dispatch_signals(result.evaluations, cfg, state, scanner.http, telegram=telegram, say=say)
+    if watch is not None:
+        dispatch_targets(watch, scanner.dex, cfg, scanner.http, telegram=telegram, say=say)
+        watch.add(sent)
 
 
 def cmd_scan(args, cfg) -> int:
@@ -66,6 +69,7 @@ def cmd_watch(args, cfg) -> int:
     c = make_colors()
     scanner = Scanner(cfg)
     state = AlertState(cfg["state_file"])
+    watch = TargetWatch(cfg.get("trade_plan"))
     interval = max(30, args.intervall or cfg["watch_interval_seconds"])
     tg = cfg["telegram"]
     telegram = bool(tg["bot_token"] and tg["chat_id"]) and not args.ohne_telegram
@@ -87,7 +91,7 @@ def cmd_watch(args, cfg) -> int:
             print_table(result.evaluations, c, show_all=False, limit=args.limit)
             if cfg["html_report"]:
                 write_html(cfg["html_report"], result.evaluations, result.stats, refresh_seconds=interval)
-            _handle_signals(result, cfg, state, scanner, telegram, c)
+            _handle_signals(result, cfg, state, scanner, telegram, c, watch)
             time.sleep(max(5, interval - (time.time() - started)))
     except KeyboardInterrupt:
         print(c("\nBeendet.", "90"))

@@ -8,7 +8,8 @@ import tempfile
 import time
 import unittest
 
-from memetracker.alerts import AlertState, log_signal, read_log, telegram_text
+from memetracker.alerts import (AlertState, TargetWatch, dispatch_targets, log_signal, read_log,
+                                telegram_text)
 from memetracker.config import DEFAULTS, load_config
 from memetracker.models import Market, SafetyReport
 from memetracker.output import plan_text, write_html
@@ -412,14 +413,16 @@ class OutputTest(unittest.TestCase):
 
     def test_plan_text_with_and_without_take_profit(self):
         plan = dict(CFG["trade_plan"])
-        self.assertNotIn("Take-Profit", plan_text(plan))
+        text = plan_text(plan)
+        self.assertIn("Ziel +50 %: dort verkaufen, was darüber geht, entscheidest du", text)
+        self.assertIn("spätestens nach 10 min verkaufen", text)
+        self.assertIn("innerhalb von 60 s", text)
+        self.assertIn("Fomo-Gebühr bei diesem Einsatz ca. 4,0 %", text)
+        self.assertIn("Ziel +50 % · spätestens nach 10 min raus", plan_text(plan, short=True))
+        plan["take_profit_pct"] = None
+        self.assertNotIn("Ziel", plan_text(plan))
+        self.assertNotIn("spätestens", plan_text(plan))
         self.assertIn("nach 10 min verkaufen", plan_text(plan))
-        self.assertIn("innerhalb von 60 s", plan_text(plan))
-        self.assertIn("Fomo-Gebühr bei diesem Einsatz ca. 4,0 %", plan_text(plan))
-        plan["take_profit_pct"] = 30
-        self.assertIn("Take-Profit +30 %", plan_text(plan))
-        self.assertIn("spätestens nach 10 min", plan_text(plan))
-        self.assertIn("TP +30 %", plan_text(plan, short=True))
         self.assertEqual(plan_text(None), "")
 
     def test_telegram_text_escapes(self):
@@ -427,6 +430,79 @@ class OutputTest(unittest.TestCase):
         text = telegram_text(ev)
         self.assertIn("&lt;b&gt;X&lt;/b&gt;", text)
         self.assertIn(ev.market.address, text)
+
+
+class FakeDex:
+    def __init__(self, markets):
+        self.markets = markets
+        self.calls = []
+
+    def best_markets(self, chain, addresses):
+        self.calls.append((chain, sorted(addresses)))
+        return {m.address.lower(): m for m in self.markets if m.chain == chain and m.address in addresses}
+
+
+class FakePush:
+    def __init__(self):
+        self.sent = []
+
+    def notify_payload(self, payload, signal):
+        self.sent.append((payload, signal))
+        return 1
+
+
+class TargetWatchTest(unittest.TestCase):
+    def signal(self, signal="BUY", **kw):
+        ev = evaluate(make_market(**kw), clean_report(holders=5000), CFG, GREEN)
+        ev.signal = signal
+        return ev
+
+    def test_target_reached_once(self):
+        watch = TargetWatch(CFG["trade_plan"])
+        key = make_market().key.lower()
+        watch.add([self.signal(price_usd=0.001)], now=1000)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.0014)}, now=1100), [])
+        hits = watch.check({key: make_market(price_usd=0.00155)}, now=1200)
+        self.assertEqual(len(hits), 1)
+        self.assertAlmostEqual(hits[0]["gain"], 0.55)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.002)}, now=1230), [])  # nur einmal melden
+
+    def test_no_target_after_plan_ended_or_on_rug_or_fake_jump(self):
+        key = make_market().key.lower()
+        watch = TargetWatch(CFG["trade_plan"])
+        watch.add([self.signal(price_usd=0.001)], now=0)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.002, liquidity_usd=500)}, now=60), [])
+        self.assertEqual(watch.check({key: make_market(price_usd=1.0)}, now=90), [])
+        self.assertEqual(watch.check({key: make_market(price_usd=0.002)}, now=11 * 60 + 61), [])
+        self.assertEqual(watch.open, {})
+
+    def test_upgrade_keeps_first_signal_price_and_watch_signals_are_ignored(self):
+        key = make_market().key.lower()
+        watch = TargetWatch(CFG["trade_plan"])
+        watch.add([self.signal(price_usd=0.001), self.signal("WATCH", address="Other1")], now=0)
+        watch.add([self.signal("STRONG_BUY", price_usd=0.0013)], now=120)
+        self.assertEqual(list(watch.open), [key])
+        self.assertEqual(watch.open[key]["price"], 0.001)
+
+    def test_inactive_without_target(self):
+        watch = TargetWatch({**CFG["trade_plan"], "take_profit_pct": None})
+        watch.add([self.signal(price_usd=0.001)], now=0)
+        self.assertFalse(watch.active)
+        self.assertEqual(watch.open, {})
+
+    def test_dispatch_sends_push(self):
+        watch = TargetWatch(CFG["trade_plan"])
+        watch.add([self.signal(price_usd=0.001)])
+        dex, push = FakeDex([make_market(price_usd=0.0016)]), FakePush()
+        hits = dispatch_targets(watch, dex, CFG, http=None, push=push)
+        self.assertEqual(len(hits), 1)
+        payload, signal = push.sent[0]
+        self.assertEqual(signal, "BUY")
+        self.assertEqual(payload["title"], "🎯 Ziel +50 % erreicht: $TEST")
+        self.assertIn("+60%", payload["body"])
+        self.assertIn("entscheidest du", payload["body"])
+        self.assertEqual(dispatch_targets(watch, dex, CFG, http=None, push=push), [])
+        self.assertEqual(len(dex.calls), 1)  # nichts mehr offen -> keine Abfrage
 
 
 class AlertTest(unittest.TestCase):

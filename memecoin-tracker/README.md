@@ -96,11 +96,18 @@ gelaufen waren oder in den letzten 5 Minuten fielen, haben danach meist verloren
 
 **Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
 15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nur innerhalb von 60 Sekunden nach dem Signal kaufen**,
-**nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als Notbremse. Wer erst nach 90–120 Sekunden einstieg,
-lag im Papiertest deutlich schlechter. Deshalb scannt der Bot alle 30 Sekunden. Im Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten halten war besser als
-30 Minuten, und ein enger Take-Profit oder Stop-Loss hat mehr gekostet als gebracht. Der Plan steht im
-Dashboard, in der App, in der Push-Nachricht und bei Telegram. Weil der Einstieg schnell gehen muss, gilt:
-Push kommt → innerhalb von einer Minute kaufen oder auslassen.
+**Ziel +50 %**, **spätestens nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als Notbremse. Wer erst nach
+90–120 Sekunden einstieg, lag im Papiertest deutlich schlechter. Deshalb scannt der Bot alle 30 Sekunden. Im
+Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten halten war besser als 30 Minuten, und ein enger
+Take-Profit (+20 % oder +30 %) hat mehr gekostet als gebracht. Der Plan steht im Dashboard, in der App, in der
+Push-Nachricht und bei Telegram. Weil der Einstieg schnell gehen muss, gilt: Push kommt → innerhalb von einer
+Minute kaufen oder auslassen.
+
+**Kursziel +50 %:** Steigt ein Coin innerhalb der 10 Minuten um 50 % über den Kurs beim Signal, schickt der Bot
+eine eigene Nachricht „🎯 Ziel +50 % erreicht“ (Push und Telegram). Laut Plan wird dann verkauft. Was darüber
+geht, entscheidest du selbst, z. B. einen Teil laufen lassen. Im Papiertest wurde das Ziel selten erreicht, hat dann
+aber Spitzen gesichert, die sonst in den 10 Minuten wieder abbröckelten (v4 über 8 Stunden: 100 € → 93,65 € statt
+88,68 €). Einstellbar mit `take_profit_pct` in `trade_plan`, `null` schaltet das Ziel ab.
 
 **Gebühren bei Fomo:** Auf Solana kostet eine Order zwischen 5 und 47,50 USDC laut CryptoSlate (Stand Okt. 2026)
 2 % Gebühr, von 47,50 bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %. Bei 15 € Einsatz sind das zusammen etwa
@@ -110,7 +117,7 @@ die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vo
 > **Stand nach 8 Stunden Papiertest (4 Phasen):** „Meiden“, Mindestalter und Liquiditätsgrenze schützen vor den
 > meisten Rugs, und die aktuelle Regel (v4) verliert von allen getesteten Regeln am wenigsten. Mit Fomos Gebühr bei
 > kleinen Orders (2 % je Seite) hat aber noch keine Regel Gewinn gemacht: 100 € wurden mit v4 in der Simulation zu
-> 88,68 €, ohne Gebühr wären es 110,28 € gewesen. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
+> 88,68 € (mit Kursziel +50 %: 93,65 €), ohne Gebühr wären es 110,28 € gewesen. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
 
 | Signal | Bedeutung |
 |---|---|

@@ -301,3 +301,26 @@ Wert aber um ±3 Prozentpunkte. Von null ist er also nicht zu unterscheiden.
 hinterherzulaufen. Die Signale sind ein Filter gegen die schlimmsten Fehler, keine Gewinnmaschine. Echtes Geld
 höchstens in Beträgen, die du verlieren kannst. Der größte Hebel ist die Gebühr. Prüf in der App, welche Gebühr bei
 deinem Einsatz wirklich anfällt und ob Fomo selbst einen Rabatt anbietet.
+
+## Kursziel +50 % (nach Phase 4)
+
+Wunsch: ein festes Ziel von +50 % pro Trade. Was darüber hinausgeht, entscheidet man selbst. Getestet auf allen
+4 Phasen mit v4, Wiedereinstieg, Einstieg nach 60 s, Notbremse −25 % und echten Fomo-Kosten (15 € Einsatz):
+
+| Haltedauer | Ohne Ziel | Ziel +20 % | Ziel +30 % | Ziel +50 % |
+|---|---|---|---|---|
+| 10 min | 88,68 € | 81,03 € | 85,32 € | **93,65 €** |
+| 20 min | 72,85 € | 77,38 € | 79,99 € | 81,60 € |
+| 30 min | 78,28 € | 89,15 € | 94,14 € | 90,67 € |
+| 60 min | 88,14 € | 97,20 € | 94,83 € | 98,97 € |
+
+*Endkapital aus 100 €. Bei 30 und 60 Minuten Haltedauer gab es nur 13–16 Trades, die Werte schwanken stark.*
+
+Mit 10 Minuten Haltedauer wurde +50 % in 2 von 36 Trades erreicht. Beide Male sicherte das Ziel einen Gewinn,
+der bis zum Ende der 10 Minuten wieder geschrumpft wäre (S-CLAUDIA in Phase 4: Hoch +61 %, nach 10 Minuten nur
+noch +22 %). Ein Ziel von +50 % kostet kaum etwas, weil es nur bei echten Spitzen greift. Engere Ziele (+20 %,
++30 %) schnitten bei 10 Minuten schlechter ab, weil sie die wenigen großen Gewinner zu früh abschneiden.
+
+**Eingebaut:** Ziel +50 % im Handelsplan, Haltedauer bleibt 10 Minuten (spätestens dann verkaufen). Erreicht ein
+Signal-Coin das Ziel, kommt eine eigene Push- und Telegram-Nachricht „🎯 Ziel +50 % erreicht“. Das Ziel ändert
+nichts am Gesamtbild: Auch damit lag v4 über 8 Stunden mit Fomo-Gebühren im Minus (−6,35 €).

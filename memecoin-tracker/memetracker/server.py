@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, webpush
-from .alerts import AlertState, compute_bilanz, dispatch_signals
+from .alerts import AlertState, TargetWatch, compute_bilanz, dispatch_signals, dispatch_targets
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import count, pct, plan_text, usd
@@ -162,11 +162,14 @@ class PushManager:
         return status, text
 
     def notify(self, ev: Evaluation) -> int:
+        return self.notify_payload(push_payload(ev, self.plan), ev.signal)
+
+    def notify_payload(self, payload: Dict[str, Any], signal: str) -> int:
+        """Schickt eine Nachricht an alle Geräte, die Signale dieser Stufe abonniert haben."""
         if not self.available:
             return 0
         with self.lock:
-            targets = [s for s in self.subs if signal_rank(ev.signal) >= signal_rank(s.get("min_signal", "BUY"))]
-        payload = push_payload(ev, self.plan)
+            targets = [s for s in self.subs if signal_rank(signal) >= signal_rank(s.get("min_signal", "BUY"))]
         return sum(1 for s in targets if 200 <= self.send_to(s, payload)[0] < 300)
 
 
@@ -251,6 +254,7 @@ class AppContext:
 def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult], None],
               say: Callable[[str, bool], None]) -> None:
     state = AlertState(ctx.cfg["state_file"])
+    watch = TargetWatch(ctx.cfg.get("trade_plan"))
     while not ctx.stop.is_set():
         started = time.time()
         with ctx.lock:
@@ -259,8 +263,11 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             result = ctx.scanner.scan()
             ctx.set_payload(build_payload(result))
             on_result(result)
-            dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,
-                             push=ctx.push, say=say)
+            sent = dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,
+                                    push=ctx.push, say=say)
+            dispatch_targets(watch, ctx.scanner.dex, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push,
+                             say=say)
+            watch.add(sent)
         except Exception as exc:  # Netzwerkprobleme dürfen den Server nicht beenden
             with ctx.lock:
                 ctx.last_error = str(exc)[:300]

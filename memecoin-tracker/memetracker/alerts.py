@@ -1,4 +1,4 @@
-"""Telegram-Alarme, Alarm-Gedächtnis und Signal-Logbuch (für die Bilanz)."""
+"""Telegram-Alarme, Alarm-Gedächtnis, Kursziel-Meldungen und Signal-Logbuch (für die Bilanz)."""
 from __future__ import annotations
 
 import csv
@@ -7,12 +7,13 @@ import json
 import os
 import statistics
 import time
+import urllib.parse
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from .config import CHAINS
 from .http import HttpClient, HttpError
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
-from .output import age, count, pct, plan_text, usd
+from .output import age, count, pct, plan_text, price, usd
 
 LOG_FIELDS = ["zeit", "chain", "adresse", "symbol", "signal", "chance", "momentum", "sicherheit",
               "preis_usd", "mcap_usd", "liquiditaet_usd", "dexscreener"]
@@ -144,6 +145,120 @@ def dispatch_signals(evaluations: Iterable[Evaluation], cfg: Dict[str, Any], sta
         sent.append(ev)
     state.save()
     return sent
+
+
+class TargetWatch:
+    """Verfolgt frische Kaufsignale und meldet einmal, wenn das Kursziel des Handelsplans erreicht ist.
+
+    Gemessen wird ab dem Kurs beim Signal (gekauft wird laut Plan innerhalb von 60 s). Ist die Haltedauer vorbei
+    (plus eine Minute Puffer), ist der Trade laut Plan beendet und es wird nicht mehr gemeldet.
+    """
+
+    MAX_JUMP = 50  # Kurs über das 50-Fache: manipulierter Anzeigekurs, kein echtes Ziel
+
+    def __init__(self, plan: Optional[Dict[str, Any]]) -> None:
+        plan = plan or {}
+        self.target = (plan.get("take_profit_pct") or 0) / 100
+        self.window = (plan.get("max_hold_minutes") or 30) * 60 + 60
+        self.open: Dict[str, Dict[str, Any]] = {}
+
+    @property
+    def active(self) -> bool:
+        return self.target > 0
+
+    def add(self, evaluations: Iterable[Evaluation], now: Optional[float] = None) -> None:
+        if not self.active:
+            return
+        now = time.time() if now is None else now
+        for ev in evaluations:
+            m = ev.market
+            if ev.signal not in ("BUY", "STRONG_BUY") or not m.price_usd:
+                continue
+            key = m.key.lower()
+            if key in self.open and now - self.open[key]["ts"] <= self.window:
+                continue  # läuft schon (z. B. Hochstufung Kauf -> Stark): ab dem ersten Signal messen
+            self.open[key] = {"ts": now, "price": m.price_usd, "symbol": m.symbol, "chain": m.chain,
+                              "address": m.address, "signal": ev.signal, "url": m.url}
+
+    def by_chain(self) -> Dict[str, List[str]]:
+        out: Dict[str, List[str]] = {}
+        for pos in self.open.values():
+            out.setdefault(pos["chain"], []).append(pos["address"])
+        return out
+
+    def check(self, markets: Dict[str, Any], now: Optional[float] = None) -> List[Dict[str, Any]]:
+        """``markets``: Schlüssel (klein geschrieben) -> aktueller Markt. Gibt erreichte Ziele zurück."""
+        now = time.time() if now is None else now
+        hits: List[Dict[str, Any]] = []
+        for key, pos in list(self.open.items()):
+            if now - pos["ts"] > self.window:
+                del self.open[key]
+                continue
+            m = markets.get(key)
+            if m is None or not m.price_usd or (m.liquidity_usd or 0) < 1000:
+                continue  # kein Kurs oder Pool leer (Rug): kein Ziel
+            gain = m.price_usd / pos["price"] - 1
+            if self.target <= gain < self.MAX_JUMP - 1:
+                hits.append({**pos, "gain": gain, "price_now": m.price_usd, "minutes": (now - pos["ts"]) / 60})
+                del self.open[key]
+        return hits
+
+
+def target_telegram_text(hit: Dict[str, Any], target_pct: float) -> str:
+    e = html.escape
+    label = CHAINS.get(hit["chain"], {}).get("label", hit["chain"])
+    lines = [
+        f"🎯 <b>Ziel +{target_pct:g} % erreicht: ${e(hit['symbol'])}</b> ({e(label)})",
+        f"{pct(hit['gain'] * 100)} seit dem Kaufsignal vor {hit['minutes']:.0f} min "
+        f"({price(hit['price'])} → {price(hit['price_now'])})",
+        "Laut Plan jetzt verkaufen. Was darüber geht, entscheidest du selbst.",
+        f"\nAdresse:\n<code>{e(hit['address'])}</code>",
+    ]
+    if hit.get("url"):
+        lines.append(f'<a href="{e(hit["url"])}">DexScreener</a>')
+    return "\n".join(lines)
+
+
+def target_push_payload(hit: Dict[str, Any], target_pct: float) -> Dict[str, Any]:
+    return {
+        "title": f"🎯 Ziel +{target_pct:g} % erreicht: ${hit['symbol']}",
+        "body": f"{pct(hit['gain'] * 100)} seit dem Kaufsignal vor {hit['minutes']:.0f} min · laut Plan jetzt "
+                "verkaufen, was darüber geht, entscheidest du",
+        "url": f"/#/token/{hit['chain']}/{urllib.parse.quote(hit['address'])}",
+        "tag": f"{hit['chain']}:{hit['address']}:ziel",
+        "signal": hit["signal"],
+    }
+
+
+def dispatch_targets(watch: TargetWatch, dex: Any, cfg: Dict[str, Any], http: HttpClient, telegram: bool = False,
+                     push: Any = None, say: Callable[[str, bool], None] = lambda msg, err: None) -> List[Dict[str, Any]]:
+    """Aktuelle Kurse der offenen Signale holen und erreichte Kursziele per Telegram/Push melden.
+
+    ``push`` braucht ``notify_payload(payload, signal) -> int`` (Anzahl erreichter Geräte).
+    """
+    if not watch.active or not watch.open:
+        return []
+    markets: Dict[str, Any] = {}
+    for chain, addresses in watch.by_chain().items():
+        try:
+            for market in dex.best_markets(chain, addresses).values():
+                markets[market.key.lower()] = market
+        except Exception as exc:  # Netzwerkprobleme dürfen den Bot nicht beenden
+            say(f"Kursziel-Prüfung fehlgeschlagen ({chain}): {exc}", True)
+    target_pct = watch.target * 100
+    hits = watch.check(markets)
+    tg = cfg["telegram"]
+    for hit in hits:
+        say(f"🎯 Ziel +{target_pct:g} % erreicht: ${hit['symbol']} ({pct(hit['gain'] * 100)})", False)
+        if telegram:
+            err = send_telegram(http, tg["bot_token"], tg["chat_id"], target_telegram_text(hit, target_pct))
+            if err:
+                say(f"Telegram-Fehler: {err}", True)
+        if push is not None:
+            reached = push.notify_payload(target_push_payload(hit, target_pct), hit["signal"])
+            if reached:
+                say(f"→ Push an {reached} Gerät(e) gesendet: Ziel ${hit['symbol']}", False)
+    return hits
 
 
 def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50) -> Dict[str, Any]:

@@ -109,8 +109,10 @@ DEFAULTS: Dict[str, Any] = {
         "stake_eur": 15,              # Einsatz pro Trade
         "max_positions": 4,           # höchstens so viele gleichzeitig offen
         # Papiertest: Das Momentum älterer Coins hält nur kurz. 10 min halten war besser als 30 min,
-        # und enge Take-Profit/Stop-Loss haben mehr gekostet als gebracht. Der Stop ist nur die Notbremse.
-        "take_profit_pct": None,      # kein fester Take-Profit (Zahl = Gewinn ab x % mitnehmen)
+        # und enge Take-Profit/Stop-Loss (+20/+30 %) haben mehr gekostet als gebracht. Der Stop ist nur die Notbremse.
+        # Kursziel +50 %: selten erreicht, sichert dann aber Spitzen, die sonst in 10 min wieder abbröckeln
+        # (8 h Papiertest, v4: 100 € -> 93,65 € statt 88,68 €). Was darüber geht, entscheidest du selbst.
+        "take_profit_pct": 50,        # Kursziel: bei +50 % verkaufen (None = kein Ziel)
         "stop_loss_pct": 25,          # Notbremse
         "max_hold_minutes": 10,       # dann verkaufen
         "max_entry_delay_seconds": 60,  # später als 60 s nach dem Signal nicht mehr einsteigen (Papiertest)

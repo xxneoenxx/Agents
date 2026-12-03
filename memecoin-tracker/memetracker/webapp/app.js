@@ -249,8 +249,8 @@ function planText(p) {
   if (!p || !p.stake_eur) return '';
   const parts = [`${p.stake_eur} € Einsatz`];
   if (p.max_entry_delay_seconds) parts.push(`nur innerhalb von ${p.max_entry_delay_seconds} s nach dem Signal kaufen`);
+  if (p.take_profit_pct) parts.push(`Ziel +${p.take_profit_pct} %: dort verkaufen, was darüber geht, entscheidest du`);
   if (p.max_hold_minutes) parts.push(`${p.take_profit_pct ? 'spätestens ' : ''}nach ${p.max_hold_minutes} min verkaufen`);
-  if (p.take_profit_pct) parts.push(`Take-Profit +${p.take_profit_pct} %`);
   if (p.stop_loss_pct) parts.push(`Notbremse Stop-Loss −${p.stop_loss_pct} %`);
   return parts.join(' · ');
 }
