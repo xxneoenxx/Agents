@@ -218,6 +218,40 @@ def cmd_link(args, cfg) -> int:
     return 0
 
 
+def cmd_papiertest(args, cfg) -> int:
+    from .forwardtest import Collector
+
+    if args.breit:  # für die Suche nach dem frühesten Einstieg: auch sehr junge/kleine Coins erfassen
+        cfg["filters"].update({"min_liquidity_usd": 5000, "min_mcap_usd": 10000, "min_age_minutes": 3,
+                               "min_volume_h1_usd": 2000, "min_txns_h1": 20})
+        cfg["max_safety_checks"] = 40
+    print(f"Papiertest: {args.minuten} min · Scan alle {args.intervall} s · Kurse alle 30 s · Ordner {args.ordner}")
+    Collector(cfg, args.ordner, scan_interval=args.intervall, say=lambda m: print(m, flush=True)).run(args.minuten * 60)
+    return 0
+
+
+def cmd_auswertung(args, cfg) -> int:
+    import json as _json
+    from .analysis import report
+
+    split = None
+    if args.split:
+        import datetime as _dt
+        hh, mm = (int(x) for x in args.split.split(":"))
+        today = _dt.datetime.now().replace(hour=hh, minute=mm, second=0, microsecond=0)
+        split = today.timestamp()
+    text, result = report(args.ordner, cost=args.kosten / 100, delay=args.verzoegerung, train_until=split,
+                          rule_file=args.regel)
+    print(text)
+    if args.bericht:
+        with open(args.bericht, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        with open(args.bericht.rsplit(".", 1)[0] + ".json", "w", encoding="utf-8") as fh:
+            _json.dump(result, fh, ensure_ascii=False, indent=1, default=str)
+        print(f"\nBericht gespeichert: {args.bericht}")
+    return 0
+
+
 def cmd_telegram_test(args, cfg) -> int:
     c = make_colors()
     tg = cfg["telegram"]
@@ -260,6 +294,20 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("telegram-test", help="Telegram-Verbindung testen")
     sub.add_parser("link", help="iPhone-Link + QR-Code anzeigen (z. B. wenn der Server im Hintergrund läuft)")
 
+    pt = sub.add_parser("papiertest", help="Live-Papiertest: Signale sammeln und Kurse danach verfolgen")
+    pt.add_argument("--minuten", type=int, default=120)
+    pt.add_argument("--intervall", type=int, default=120, help="Sekunden zwischen Scans")
+    pt.add_argument("--ordner", default="papiertest")
+    pt.add_argument("--breit", action="store_true", help="auch sehr junge/kleine Coins erfassen")
+
+    aw = sub.add_parser("auswertung", help="Papiertest auswerten und bessere Regeln suchen")
+    aw.add_argument("--ordner", default="papiertest")
+    aw.add_argument("--kosten", type=float, default=2.0, help="Kosten pro Trade in %% (Gebühr + Slippage)")
+    aw.add_argument("--verzoegerung", type=float, default=60, help="Sekunden zwischen Signal und Einstieg")
+    aw.add_argument("--split", help="Uhrzeit HH:MM: Regel-Suche nur davor, danach wird getestet")
+    aw.add_argument("--regel", help="JSON mit Start-Regel (z. B. aus einer früheren Auswertung)")
+    aw.add_argument("--bericht", help="Bericht als Markdown speichern")
+
     sv = sub.add_parser("server", help="iPhone-App + Push-Benachrichtigungen")
     sv.add_argument("--host", help="Standard: 127.0.0.1 (0.0.0.0 = im WLAN erreichbar)")
     sv.add_argument("--port", type=int, help="Standard: 8080")
@@ -287,7 +335,8 @@ def main(argv: List[str] | None = None) -> int:
     if args.cmd is None:
         args = parser.parse_args(list(argv if argv is not None else sys.argv[1:]) + ["scan"])
     handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz,
-                "telegram-test": cmd_telegram_test, "server": cmd_server, "link": cmd_link}
+                "telegram-test": cmd_telegram_test, "server": cmd_server, "link": cmd_link,
+                "papiertest": cmd_papiertest, "auswertung": cmd_auswertung}
     return handlers[args.cmd](args, cfg)
 
 

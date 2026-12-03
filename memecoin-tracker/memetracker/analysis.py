@@ -1,0 +1,395 @@
+"""Auswertung des Papiertests: Wie haben sich Coins NACH dem Signal entwickelt – und welche Regeln wären besser?
+
+Annahmen (realistisch statt geschönt):
+  - Einstieg erst `delay` Sekunden nach dem Signal (Reaktionszeit), zum dann aktuellen Kurs
+  - Kosten pro Trade (Kauf + Verkauf) `cost`, z. B. 2 % für Gebühr + Slippage
+  - Ausstieg: Take-Profit / Stop-Loss (falls gesetzt) oder spätestens nach `horizon` Minuten
+  - Rug: Liquidität fällt unter 25 % des Einstiegs oder der Kurs um mehr als 80 % -> Ausstieg zum dann gültigen Kurs
+"""
+from __future__ import annotations
+
+import bisect
+import json
+import math
+import os
+import statistics
+from collections import defaultdict
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+HORIZONS = (5, 10, 20, 30)
+
+
+# ---------------------------------------------------------------------------
+# Daten laden
+# ---------------------------------------------------------------------------
+def load(outdir: str) -> Tuple[List[Dict[str, Any]], Dict[str, List[Tuple[float, Optional[float], Optional[float]]]]]:
+    obs: List[Dict[str, Any]] = []
+    with open(os.path.join(outdir, "beobachtungen.jsonl"), "r", encoding="utf-8") as fh:
+        for line in fh:
+            try:
+                obs.append(json.loads(line))
+            except ValueError:
+                continue
+    prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
+    path = os.path.join(outdir, "kurse.jsonl")
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    p = json.loads(line)
+                except ValueError:
+                    continue
+                prices[p["key"].lower()].append((p["ts"], p.get("price"), p.get("liq")))
+    for series in prices.values():
+        series.sort(key=lambda x: x[0])
+    obs.sort(key=lambda r: r["ts"])
+    return obs, prices
+
+
+# ---------------------------------------------------------------------------
+# Kennzahlen je Beobachtung
+# ---------------------------------------------------------------------------
+def features(row: Dict[str, Any]) -> Dict[str, Any]:
+    m = row["market"]
+    pc, vol = m.get("price_change") or {}, m.get("volume") or {}
+    buyers, sellers = (m.get("buyers") or {}).get("h1"), (m.get("sellers") or {}).get("h1")
+    buys, sells = (m.get("buys") or {}).get("h1", 0), (m.get("sells") or {}).get("h1", 0)
+    safety = row.get("safety") or {}
+    holders = (safety.get("details") or {}).get("holders")
+    flags = safety.get("flags") or []
+    created = m.get("created_at_ms")
+    age = (row["ts"] * 1000 - created) / 60000 if created else None
+    if buyers or sellers:
+        ratio = buyers / (buyers + sellers) if (buyers or 0) + (sellers or 0) else None
+    else:
+        ratio = buys / (buys + sells) if buys + sells else None
+    vol_h1 = vol.get("h1") or 0.0
+    return {
+        "ts": row["ts"], "key": row["key"], "symbol": m.get("symbol"), "chain": m.get("chain"),
+        "stage": row["stage"], "reason": row.get("reason"), "signal": row.get("signal"),
+        "momentum": row.get("momentum"), "attention": row.get("attention"), "safety": row.get("safety_score"),
+        "holders": holders if isinstance(holders, (int, float)) and holders > 0 else None,
+        "buyers": buyers, "upb": vol_h1 / buyers if buyers else None,
+        "vol_h1": vol_h1, "vol_h24": vol.get("h24") or 0.0,
+        "mcap": m.get("mcap") or m.get("fdv"), "liq": m.get("liquidity_usd"), "age": age,
+        "m5": pc.get("m5") or 0.0, "h1": pc.get("h1") or 0.0, "h6": pc.get("h6") or 0.0,
+        "buy_ratio": ratio, "danger": any(f["level"] == "danger" for f in flags),
+        "fatal": any(f["level"] == "fatal" for f in flags), "failed": row.get("failed") or [],
+        "dex": m.get("dex"), "sources": m.get("sources") or [],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Trade-Simulation
+# ---------------------------------------------------------------------------
+def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_signal: float, *, delay: float = 60,
+             horizon_min: float = 30, cost: float = 0.02, tp: Optional[float] = None,
+             sl: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Simuliert einen Trade. Gibt None zurück, wenn kein Einstieg möglich oder das Fenster noch nicht vorbei ist."""
+    if not series:
+        return None
+    times = [s[0] for s in series]
+    i = bisect.bisect_left(times, t_signal + delay)
+    while i < len(series) and series[i][1] is None and series[i][0] < t_signal + delay + 180:
+        i += 1
+    if i >= len(series) or series[i][1] is None or series[i][0] > t_signal + delay + 180:
+        return None
+    entry_ts, entry, entry_liq = series[i]
+    end_ts = entry_ts + horizon_min * 60
+    if times[-1] < end_ts - 45:
+        return None  # Beobachtungsfenster noch nicht abgeschlossen
+    rets_at: Dict[int, Optional[float]] = {}
+    max_ret, min_ret = 0.0, 0.0
+    exit_ret: Optional[float] = None
+    exit_reason = "zeit"
+    last_ret = 0.0
+    missing = 0
+    for ts, price, liq in series[i + 1:]:
+        if ts > end_ts + 1:
+            break
+        if price is None:
+            missing += 1
+            if missing >= 4:  # 2 Minuten kein Kurs mehr -> als Rug werten
+                exit_ret, exit_reason = -0.9, "rug"
+                break
+            continue
+        missing = 0
+        r = price / entry - 1
+        last_ret = r
+        max_ret, min_ret = max(max_ret, r), min(min_ret, r)
+        for h in HORIZONS:
+            if h not in rets_at and ts >= entry_ts + h * 60 - 15:
+                rets_at[h] = r
+        if exit_ret is None:
+            rugged = (entry_liq and liq is not None and liq < 0.25 * entry_liq) or r < -0.8
+            if rugged:
+                exit_ret, exit_reason = r, "rug"
+                break
+            if tp is not None and r >= tp:
+                exit_ret, exit_reason = tp, "tp"
+                break
+            if sl is not None and r <= -sl:
+                exit_ret, exit_reason = r, "sl"  # Kurs kann durch den Stop durchrutschen
+                break
+    if exit_ret is None:
+        exit_ret = last_ret
+    for h in HORIZONS:
+        rets_at.setdefault(h, last_ret if exit_reason != "rug" else exit_ret)
+    return {"entry_ts": entry_ts, "entry": entry, "gross": exit_ret, "net": exit_ret - cost, "exit": exit_reason,
+            "max": max_ret, "min": min_ret, **{f"r{h}": rets_at[h] for h in HORIZONS}}
+
+
+# ---------------------------------------------------------------------------
+# Regeln (entsprechen der Checkliste im Tracker)
+# ---------------------------------------------------------------------------
+CURRENT_BUY_RULE = {
+    "min_safety": 65, "no_danger": True, "min_momentum": 60, "min_attention": 50, "min_holders": 500,
+    "min_buyers": 100, "min_vol24": 100_000, "min_upb": 25, "min_h1": 0.0001, "max_h1": 300, "min_m5": -15,
+    "min_buy_ratio": 0.5, "min_age": 0, "max_age": None, "max_mcap": None,
+}
+
+
+def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
+    if f["stage"] != "deep" or f["fatal"] or f["safety"] is None:
+        return False
+    def ge(val, limit):
+        return limit is None or (val is not None and val >= limit)
+    def le(val, limit):
+        return limit is None or (val is not None and val <= limit)
+    return (ge(f["safety"], rule.get("min_safety")) and not (rule.get("no_danger") and f["danger"])
+            and ge(f["momentum"], rule.get("min_momentum")) and ge(f["attention"], rule.get("min_attention"))
+            and ge(f["holders"], rule.get("min_holders")) and ge(f["buyers"], rule.get("min_buyers"))
+            and ge(f["vol_h24"], rule.get("min_vol24")) and (f["upb"] is None or ge(f["upb"], rule.get("min_upb")))
+            and ge(f["h1"], rule.get("min_h1")) and f["h1"] < (rule.get("max_h1") or math.inf)
+            and f["m5"] > (rule.get("min_m5") if rule.get("min_m5") is not None else -math.inf)
+            and (f["buy_ratio"] is None or ge(f["buy_ratio"], rule.get("min_buy_ratio")))
+            and ge(f["age"], rule.get("min_age")) and le(f["age"], rule.get("max_age"))
+            and le(f["mcap"], rule.get("max_mcap")))
+
+
+def first_hits(rows: Iterable[Dict[str, Any]], predicate) -> List[Dict[str, Any]]:
+    """Pro Token nur der erste Treffer – so wie ein Alarm nur einmal kommt."""
+    seen, out = set(), []
+    for f in rows:
+        if f["key"] in seen or not predicate(f):
+            continue
+        seen.add(f["key"])
+        out.append(f)
+    return out
+
+
+def run_trades(hits: List[Dict[str, Any]], prices, **kw) -> List[Dict[str, Any]]:
+    trades = []
+    for f in hits:
+        t = simulate(prices.get(f["key"].lower(), []), f["ts"], **kw)
+        if t:
+            trades.append({**f, **t})
+    return trades
+
+
+def summarize(trades: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if not trades:
+        return {"n": 0}
+    net = [t["net"] for t in trades]
+    return {
+        "n": len(trades), "avg": statistics.mean(net), "median": statistics.median(net),
+        "win": sum(1 for x in net if x > 0) / len(net), "sum": sum(net),
+        "avg_max": statistics.mean(t["max"] for t in trades), "avg_min": statistics.mean(t["min"] for t in trades),
+        "rugs": sum(1 for t in trades if t["exit"] == "rug"),
+        **{f"r{h}": statistics.mean(t[f"r{h}"] for t in trades) for h in HORIZONS},
+    }
+
+
+def exit_grid(hits, prices, cost=0.02, delay=60) -> List[Dict[str, Any]]:
+    out = []
+    for tp in (None, 0.15, 0.25, 0.4, 0.6, 1.0):
+        for sl in (None, 0.1, 0.15, 0.25, 0.4):
+            s = summarize(run_trades(hits, prices, tp=tp, sl=sl, cost=cost, delay=delay))
+            if s["n"]:
+                out.append({"tp": tp, "sl": sl, **s})
+    return sorted(out, key=lambda x: x["avg"], reverse=True)
+
+
+SEARCH_SPACE = {
+    "min_momentum": [40, 50, 55, 60, 65, 70, 75],
+    "min_attention": [0, 30, 40, 50, 60, 70, 80],
+    "min_safety": [50, 60, 65, 70, 80, 90],
+    "min_holders": [None, 150, 300, 500, 1000, 2000],
+    "min_buyers": [None, 50, 100, 200, 400],
+    "min_vol24": [None, 50_000, 100_000, 300_000, 1_000_000],
+    "min_upb": [None, 15, 25, 40, 60],
+    "max_h1": [50, 100, 200, 300, 500, None],
+    "min_h1": [None, -10, 0.0001, 10, 25],
+    "min_m5": [None, -15, -5, 0],
+    "min_buy_ratio": [None, 0.45, 0.5, 0.55, 0.6],
+    "min_age": [0, 10, 30, 60, 120],
+    "max_age": [None, 30, 60, 180, 720],
+    "max_mcap": [None, 250_000, 1_000_000, 5_000_000],
+}
+
+
+def search(rows, prices, start: Dict[str, Any], min_trades: int = 6, passes: int = 2,
+           exit_kw: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], Dict[str, Any], List[str]]:
+    """Koordinatensuche: jeden Parameter einzeln verbessern (Ziel: Ø Netto-Rendite, mind. `min_trades` Trades)."""
+    exit_kw = exit_kw or {}
+    def score(rule):
+        s = summarize(run_trades(first_hits(rows, lambda f: matches(f, rule)), prices, **exit_kw))
+        return (s["avg"] if s["n"] >= min_trades else -math.inf), s
+
+    best = dict(start)
+    best_score, best_sum = score(best)
+    log = [f"Start: Ø {fmt_pct(best_score)} bei {best_sum['n']} Trades"]
+    for _ in range(passes):
+        improved = False
+        for param, values in SEARCH_SPACE.items():
+            for v in values:
+                if v == best.get(param):
+                    continue
+                cand = {**best, param: v}
+                sc, sm = score(cand)
+                if sc > best_score + 0.005:
+                    best, best_score, best_sum, improved = cand, sc, sm, True
+                    log.append(f"{param} = {v}: Ø {fmt_pct(sc)} bei {sm['n']} Trades")
+        if not improved:
+            break
+    return best, best_sum, log
+
+
+# ---------------------------------------------------------------------------
+# Bericht
+# ---------------------------------------------------------------------------
+def fmt_pct(x: Optional[float]) -> str:
+    if x is None or (isinstance(x, float) and math.isinf(x)):
+        return "–"
+    return f"{x * 100:+.1f} %".replace(".", ",")
+
+
+def bucket_table(rows, prices, feature: str, edges: List[float], label: str, **kw) -> List[str]:
+    out = [f"| {label} | Coins | Ø nach 30 min | Gewinnquote | Ø Hoch | Ø Tief |", "|---|---|---|---|---|---|"]
+    bounds = [-math.inf] + edges + [math.inf]
+    for lo, hi in zip(bounds, bounds[1:]):
+        hits = first_hits(rows, lambda f, lo=lo, hi=hi: f[feature] is not None and lo <= f[feature] < hi)
+        s = summarize(run_trades(hits, prices, **kw))
+        if not s["n"]:
+            continue
+        name = (f"< {edges[0]:g}" if lo == -math.inf else f"≥ {lo:g}" if hi == math.inf else f"{lo:g} – {hi:g}")
+        out.append(f"| {name} | {s['n']} | {fmt_pct(s['avg'])} | {s['win'] * 100:.0f} % | {fmt_pct(s['avg_max'])} | "
+                   f"{fmt_pct(s['avg_min'])} |")
+    return out
+
+
+def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Optional[float] = None,
+           rule_file: Optional[str] = None) -> Tuple[str, Dict[str, Any]]:
+    obs, prices = load(outdir)
+    rows = [features(r) for r in obs]
+    deep = [f for f in rows if f["stage"] == "deep"]
+    if not rows:
+        return "Keine Daten.", {}
+    t0, t1 = rows[0]["ts"], rows[-1]["ts"]
+    kw = {"cost": cost, "delay": delay}
+    lines: List[str] = []
+    add = lines.append
+    import time as _t
+    add("# Auswertung Papiertest\n")
+    add(f"Zeitraum: {_t.strftime('%d.%m. %H:%M', _t.localtime(t0))} – {_t.strftime('%H:%M', _t.localtime(t1))} · "
+        f"{len({r['scan'] for r in obs})} Scans · {len({f['key'] for f in rows})} Coins beobachtet · "
+        f"{len({f['key'] for f in deep})} davon tief geprüft · {sum(len(v) for v in prices.values())} Kurspunkte")
+    add(f"Annahmen: Einstieg {delay:.0f} s nach dem Signal, {cost * 100:.0f} % Kosten pro Trade (Kauf+Verkauf), "
+        "Ausstieg nach 30 min (ohne TP/SL), Rug = Liquidität < 25 % oder Kurs −80 %.\n")
+
+    # 1) Live-Signale
+    add("## 1. Wie liefen die Signale des Bots?\n")
+    add("| Signal | Coins | Ø nach 5 min | Ø nach 10 min | Ø nach 20 min | Ø nach 30 min (netto) | Gewinnquote | Ø Hoch | Ø Tief | Rugs |")
+    add("|---|---|---|---|---|---|---|---|---|---|")
+    for sig, label in (("STRONG_BUY", "🟢🟢 Stark"), ("BUY", "🟢 Kauf"), ("WATCH", "🟡 Beobachten"),
+                       ("NEUTRAL", "⚪ Neutral"), ("AVOID", "🔴 Meiden")):
+        s = summarize(run_trades(first_hits(rows, lambda f, sig=sig: f["signal"] == sig), prices, **kw))
+        if s["n"]:
+            add(f"| {label} | {s['n']} | {fmt_pct(s['r5'])} | {fmt_pct(s['r10'])} | {fmt_pct(s['r20'])} | "
+                f"{fmt_pct(s['avg'])} | {s['win'] * 100:.0f} % | {fmt_pct(s['avg_max'])} | {fmt_pct(s['avg_min'])} | {s['rugs']} |")
+    add("\n*Ø Hoch / Ø Tief: bester bzw. schlechtester Stand innerhalb der 30 Minuten (brutto).*\n")
+
+    # 2) Kennzahlen
+    add("## 2. Welche Kennzahlen sagen Gewinner voraus?\n")
+    add("Alle tief geprüften Coins, jeweils ab der ersten Beobachtung.\n")
+    for feat, edges, label in (("momentum", [40, 55, 70], "Momentum"), ("attention", [40, 55, 70], "Aufmerksamkeit"),
+                               ("safety", [65, 80, 95], "Sicherheit"), ("holders", [300, 1000, 3000], "Holder"),
+                               ("buyers", [100, 300, 1000], "Käufer 1h"), ("upb", [15, 25, 60], "$ pro Käufer"),
+                               ("h1", [0, 30, 100, 300], "Kurs 1h (%)"), ("m5", [-10, 0, 10], "Kurs 5 min (%)"),
+                               ("age", [30, 60, 180, 720], "Alter (min)"), ("mcap", [100_000, 300_000, 1_000_000], "Market Cap ($)"),
+                               ("buy_ratio", [0.5, 0.55, 0.6], "Käuferanteil 1h")):
+        add(f"### {label}\n")
+        lines.extend(bucket_table(deep, prices, feat, edges, label, **kw))
+        add("")
+
+    # 3) Regel-Suche (Training) + Test
+    split = train_until if train_until else None
+    train = [f for f in rows if split is None or f["ts"] < split]
+    test = [f for f in rows if split is not None and f["ts"] >= split]
+    start_rule = dict(CURRENT_BUY_RULE)
+    if rule_file and os.path.exists(rule_file):
+        with open(rule_file, "r", encoding="utf-8") as fh:
+            start_rule.update(json.load(fh).get("rule", {}))
+    cur = summarize(run_trades(first_hits(train, lambda f: matches(f, start_rule)), prices, **kw))
+    best_rule, best_sum, log = search(train, prices, start_rule, exit_kw=kw)
+    add("## 3. Bessere Kaufregel (Suche auf den Daten" + (" bis zum Split" if split else "") + ")\n")
+    add(f"Aktuelle Kaufregel: {cur['n']} Trades, Ø {fmt_pct(cur.get('avg'))}, Gewinnquote "
+        f"{(cur.get('win') or 0) * 100:.0f} %.\n")
+    add("Suchverlauf:\n")
+    lines.extend(f"- {entry}" for entry in log)
+    changed = {k: v for k, v in best_rule.items() if start_rule.get(k) != v}
+    add(f"\nGeänderte Schwellen: `{json.dumps(changed, ensure_ascii=False)}`\n")
+    add(f"Ergebnis: {best_sum.get('n', 0)} Trades, Ø {fmt_pct(best_sum.get('avg'))}, Median {fmt_pct(best_sum.get('median'))}, "
+        f"Gewinnquote {(best_sum.get('win') or 0) * 100:.0f} %, Ø Hoch {fmt_pct(best_sum.get('avg_max'))}.\n")
+    result: Dict[str, Any] = {"rule": best_rule, "train": best_sum, "current": cur}
+    if test:
+        t_cur = summarize(run_trades(first_hits(test, lambda f: matches(f, start_rule)), prices, **kw))
+        t_new = summarize(run_trades(first_hits(test, lambda f: matches(f, best_rule)), prices, **kw))
+        add("### Test auf neuen Daten (nach dem Split)\n")
+        add("| Regel | Trades | Ø netto | Median | Gewinnquote |\n|---|---|---|---|---|")
+        for name, s in (("bisher", t_cur), ("neu", t_new)):
+            add(f"| {name} | {s['n']} | {fmt_pct(s.get('avg'))} | {fmt_pct(s.get('median'))} | "
+                f"{(s.get('win') or 0) * 100:.0f} % |")
+        add("")
+        result["test_current"], result["test_new"] = t_cur, t_new
+
+    # 4) Ausstieg
+    hits = first_hits(rows, lambda f: matches(f, best_rule))
+    grid = exit_grid(hits, prices, cost=cost, delay=delay)
+    add("## 4. Bester Ausstieg für die neue Regel\n")
+    add("| Take-Profit | Stop-Loss | Trades | Ø netto | Gewinnquote |\n|---|---|---|---|---|")
+    for g in grid[:8]:
+        add(f"| {'+' + format(g['tp'] * 100, '.0f') + ' %' if g['tp'] else 'keiner'} | "
+            f"{'−' + format(g['sl'] * 100, '.0f') + ' %' if g['sl'] else 'keiner'} | {g['n']} | {fmt_pct(g['avg'])} | "
+            f"{g['win'] * 100:.0f} % |")
+    result["exit"] = grid[0] if grid else None
+    add("")
+
+    # 5) Frühester Einstieg
+    add("## 5. Frühester Einstieg: Wann waren die Raketen erkennbar?\n")
+    first_seen: Dict[str, Dict[str, Any]] = {}
+    for f in rows:
+        first_seen.setdefault(f["key"], f)
+    rockets = []
+    for key, f in first_seen.items():
+        t = simulate(prices.get(key.lower(), []), f["ts"], delay=delay, cost=cost)
+        if t and t["max"] >= 0.5:
+            buy = next((g for g in rows if g["key"] == key and g["signal"] in ("BUY", "STRONG_BUY")), None)
+            new = next((g for g in rows if g["key"] == key and matches(g, best_rule)), None)
+            rockets.append((f, t, buy, new))
+    rockets.sort(key=lambda x: x[1]["max"], reverse=True)
+    add(f"{len(rockets)} Coins stiegen innerhalb von 30 min nach dem ersten Auftauchen um mind. +50 %.\n")
+    add("| Coin | Hoch | Zuerst gesehen als | Alter | Holder | Kaufsignal (bisher) | Kaufsignal (neue Regel) |")
+    add("|---|---|---|---|---|---|---|")
+    for f, t, buy, new in rockets[:15]:
+        seen_as = f["signal"] if f["stage"] != "rejected" else f"aussortiert: {f['reason']}"
+        def when(g):
+            return "nie" if g is None else f"nach {(g['ts'] - f['ts']) / 60:.0f} min"
+        add(f"| ${f['symbol']} | {fmt_pct(t['max'])} | {seen_as} | {('%.0f min' % f['age']) if f['age'] else '?'} | "
+            f"{f['holders'] or '–'} | {when(buy)} | {when(new)} |")
+    reasons = defaultdict(int)
+    for rocket in rockets:
+        reasons[rocket[0]["reason"] or rocket[0]["signal"]] += 1
+    result["rockets"] = {"count": len(rockets), "first_seen_as": dict(reasons)}
+    add("")
+    return "\n".join(lines), result

@@ -1,0 +1,110 @@
+"""Tests für Papiertest und Auswertung (synthetische Kursverläufe)."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import time
+import unittest
+
+from memetracker.analysis import CURRENT_BUY_RULE, first_hits, matches, report, simulate
+from memetracker.forwardtest import market_from_dict, market_to_dict, safety_from_dict, safety_to_dict
+from memetracker.models import SafetyReport
+
+from tests.test_tracker import make_market
+
+
+def series(t0, prices, step=30, liq=50_000):
+    """Kursreihe ab t0 mit 30-s-Abständen. Preis None = kein Kurs."""
+    out = []
+    for i, p in enumerate(prices):
+        out.append((t0 + i * step, p, liq if not isinstance(p, tuple) else p[1]))
+    return [(t, (p[0] if isinstance(p, tuple) else p), l) for t, p, l in out]
+
+
+class SimulateTest(unittest.TestCase):
+    def test_entry_after_delay_and_hold(self):
+        # Signal bei t=0; Kurs ab t=60 bei 1.0, steigt dann linear auf 1.5 nach 30 min
+        s = series(0, [0.9, 0.95, 1.0] + [1.0 + 0.5 * i / 60 for i in range(1, 62)])
+        t = simulate(s, 0, delay=60, cost=0.02)
+        self.assertAlmostEqual(t["entry"], 1.0)
+        self.assertAlmostEqual(t["gross"], 0.5, delta=0.02)
+        self.assertAlmostEqual(t["net"], t["gross"] - 0.02)
+        self.assertEqual(t["exit"], "zeit")
+        self.assertGreater(t["r30"], t["r5"])
+
+    def test_take_profit_and_stop_loss(self):
+        up = series(0, [1.0] * 3 + [1.1, 1.2, 1.3, 1.1] + [1.0] * 60)
+        t = simulate(up, 0, delay=60, tp=0.25, sl=0.15)
+        self.assertEqual(t["exit"], "tp")
+        self.assertAlmostEqual(t["gross"], 0.25)
+        down = series(0, [1.0] * 3 + [0.95, 0.7, 1.5] + [1.5] * 60)
+        t = simulate(down, 0, delay=60, tp=0.25, sl=0.15)
+        self.assertEqual(t["exit"], "sl")
+        self.assertAlmostEqual(t["gross"], -0.3)  # Kurs rutscht durch den Stop
+
+    def test_rug_by_liquidity_and_missing_prices(self):
+        s = series(0, [1.0] * 3 + [(0.9, 50_000), (0.5, 5_000)] + [0.5] * 60)
+        self.assertEqual(simulate(s, 0)["exit"], "rug")
+        s = series(0, [1.0] * 3 + [None] * 70)
+        s[2] = (60, 1.0, 50_000)
+        self.assertEqual(simulate(s, 0)["exit"], "rug")
+
+    def test_incomplete_window_and_no_entry(self):
+        self.assertIsNone(simulate(series(0, [1.0] * 20), 0))          # erst 10 min Daten
+        self.assertIsNone(simulate(series(10_000, [1.0] * 80), 0))      # kein Kurs kurz nach dem Signal
+
+
+class RuleTest(unittest.TestCase):
+    def feature(self, **kw):
+        base = {"stage": "deep", "fatal": False, "danger": False, "safety": 90, "momentum": 70, "attention": 70,
+                "holders": 2000, "buyers": 400, "vol_h24": 500_000, "upb": 80, "h1": 40, "m5": 2, "buy_ratio": 0.6,
+                "age": 120, "mcap": 500_000, "key": "solana:A", "ts": 0}
+        base.update(kw)
+        return base
+
+    def test_current_rule(self):
+        self.assertTrue(matches(self.feature(), CURRENT_BUY_RULE))
+        for bad in ({"holders": 100}, {"danger": True}, {"h1": 350}, {"upb": 10}, {"stage": "rejected"},
+                    {"m5": -20}, {"vol_h24": 20_000}, {"fatal": True}):
+            self.assertFalse(matches(self.feature(**bad), CURRENT_BUY_RULE), bad)
+
+    def test_first_hit_per_token(self):
+        rows = [self.feature(ts=1), self.feature(ts=2), self.feature(key="solana:B", ts=3)]
+        self.assertEqual([r["ts"] for r in first_hits(rows, lambda f: True)], [1, 3])
+
+
+class RoundtripTest(unittest.TestCase):
+    def test_market_and_safety_serialization(self):
+        m = make_market()
+        self.assertEqual(market_from_dict(json.loads(json.dumps(market_to_dict(m)))), m)
+        rep = SafetyReport(checked=True)
+        rep.add("danger", "X", "Test", 10)
+        rep.details["holders"] = 123
+        back = safety_from_dict(json.loads(json.dumps(safety_to_dict(rep))))
+        self.assertEqual(back.score, rep.score)
+        self.assertEqual(back.details["holders"], 123)
+
+    def test_report_runs_on_synthetic_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            now = time.time() - 3600
+            m = market_to_dict(make_market())
+            rep = SafetyReport(checked=True)
+            rep.details["holders"] = 2500
+            obs = {"ts": now, "scan": 1, "key": m["chain"] + ":" + m["address"], "stage": "deep", "signal": "BUY",
+                   "chance": 80, "momentum": 75, "attention": 70, "safety_score": 95, "failed": [],
+                   "market": m, "safety": safety_to_dict(rep)}
+            with open(os.path.join(tmp, "beobachtungen.jsonl"), "w") as fh:
+                fh.write(json.dumps(obs) + "\n")
+            with open(os.path.join(tmp, "kurse.jsonl"), "w") as fh:
+                for i in range(80):
+                    fh.write(json.dumps({"ts": now + i * 30, "key": obs["key"], "price": 1 + i * 0.01,
+                                         "liq": 50_000, "mcap": 1}) + "\n")
+            text, result = report(tmp)
+        self.assertIn("Wie liefen die Signale", text)
+        self.assertIn("🟢 Kauf", text)
+        self.assertIn("rule", result)
+
+
+if __name__ == "__main__":
+    unittest.main()

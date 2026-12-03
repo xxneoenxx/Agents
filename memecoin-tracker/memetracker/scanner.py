@@ -31,6 +31,8 @@ class ScanResult:
     evaluations: List[Evaluation] = field(default_factory=list)
     stats: Dict[str, Any] = field(default_factory=dict)
     started_at: float = field(default_factory=time.time)
+    # Für den Papiertest: auch die im Vorfilter aussortierten Coins (Market, Grund)
+    rejected: List[Tuple[Market, str]] = field(default_factory=list)
 
 
 def prefilter(m: Market, f: Dict[str, Any]) -> Optional[str]:
@@ -125,6 +127,7 @@ class Scanner:
             reason = prefilter(m, self.cfg["filters"])
             if reason:
                 rejected[reason] += 1
+                result.rejected.append((m, reason))
             else:
                 passed.append(m)
 
