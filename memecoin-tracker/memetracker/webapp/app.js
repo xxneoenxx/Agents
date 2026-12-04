@@ -496,6 +496,10 @@ async function runCheck() {
   }
 }
 
+function num(n) {
+  return Number(n || 0).toLocaleString('de-DE');
+}
+
 function learningBox(l) {
   if (!l) return '';
   const w = l.wallets || {};
@@ -505,8 +509,8 @@ function learningBox(l) {
   <div class="panel">
     <p><b>Nachweis:</b> ${esc(done)} von ${esc(l.proof_trades)} Kaufsignalen nach Plan bewertet (${esc(share)} %)</p>
     <div class="meter ${share >= 100 ? 'hi' : share >= 30 ? 'mid' : 'lo'}" style="margin:-4px 0 10px"><i style="width:${Math.max(2, share)}%"></i></div>
-    ${l.wallets ? `<p><b>Wallet-Radar:</b> ${count(w.wallets)} Wallets gesehen · ${count(w.rated)} bewertet · ${count(w.smart)} Smart Money · ${count(w.pending)} warten auf Bewertung</p>` : ''}
-    <p><b>Lerndaten:</b> ${esc(l.learning_days)} Tag${l.learning_days === 1 ? '' : 'e'} gesammelt${l.learning_rows ? ` (ca. ${count(l.learning_rows)} Messpunkte)` : ''}</p>
+    ${l.wallets ? `<p><b>Wallet-Radar:</b> ${num(w.wallets)} Wallets gesehen · ${num(w.rated)} bewertet · ${num(w.smart)} Smart Money · ${num(w.pending)} warten auf Bewertung</p>` : ''}
+    <p><b>Lerndaten:</b> ${esc(l.learning_days)} Tag${l.learning_days === 1 ? '' : 'e'} gesammelt${l.learning_rows ? ` (ca. ${num(l.learning_rows)} Messpunkte)` : ''}</p>
     ${l.news_topics != null ? `<p><b>News-Radar:</b> ${esc(l.news_topics)} Themen im Blick</p>` : ''}
     <p class="note">Ein Vorteil von +3 % je Trade lässt sich erst nach rund ${esc(l.proof_trades)} bewerteten Signalen sicher erkennen – vorher sagt die Bilanz wenig.</p>
   </div>`;
