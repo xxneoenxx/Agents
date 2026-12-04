@@ -229,6 +229,11 @@ die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vo
 - **Chance (0–100):** 45 % Momentum + 30 % Sicherheit + 25 % Aufmerksamkeit. Das ist der Rohwert zum
   Sortieren. Das Signal kommt allein aus der Checkliste.
 
+> **Ehrlich:** Die Werte beschreiben den Coin, sie sind keine Prognose. Verglichen mit anderen Coins zur selben
+> Zeit liefen solche mit höherem Momentum, mehr Aufmerksamkeit oder höherer Sicherheit in den nächsten 10 Minuten
+> nicht besser (Papiertests vom 3. und 4. Dezember, rund 1.300 Messpunkte). Was nachweislich hilft, sind die
+> Rug-Filter: Holder-Grenze, FLAT-Prüfung, Rug-Ampel und Marktampel.
+
 Die Schwellen lassen sich in `config.json` unter `attention` und `signals` anpassen.
 
 **Ablauf eines Scans:** Kandidaten sammeln (DexScreener-Boosts, Profile und Community-Takeovers,
