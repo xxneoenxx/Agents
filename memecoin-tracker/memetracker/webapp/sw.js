@@ -1,7 +1,7 @@
 /* Service Worker: App-Hülle offline verfügbar machen + Push-Benachrichtigungen anzeigen. */
 'use strict';
 
-const CACHE = 'meme-radar-v22';
+const CACHE = 'meme-radar-v23';
 const SHELL = ['/', '/app.js', '/app.css', '/manifest.webmanifest', '/icons/icon-192.png',
   '/icons/apple-touch-icon.png'];
 

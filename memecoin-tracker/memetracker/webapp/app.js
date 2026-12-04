@@ -542,6 +542,7 @@ function learningBox(l) {
     <p><b>Lerndaten:</b> ${esc(l.learning_days)} Tag${l.learning_days === 1 ? '' : 'e'} gesammelt${l.learning_rows ? ` (ca. ${num(l.learning_rows)} Messpunkte)` : ''}</p>
     ${l.news_topics != null ? `<p><b>News-Radar:</b> ${esc(l.news_topics)} Themen im Blick</p>` : ''}
     ${historyLines(l.history)}
+    ${l.plan_verdict !== 'Vorteil nachgewiesen' ? `<p class="note"><b>Bis zum Nachweis höchstens 5 € pro Trade</b> oder nur beobachten: In einer Simulation von 370 Trades wäre das 100-€-Budget bei 15 € Einsatz und einem Vorteil von −3 % je Trade in 91 % der Fälle vorher aufgebraucht, bei 5 € in 9 %.</p>` : ''}
     <p class="note">Ein Vorteil von +3 % je Trade lässt sich erst nach rund ${esc(l.proof_trades)} bewerteten Signalen sicher erkennen – vorher sagt die Bilanz wenig.</p>
   </div>`;
 }
