@@ -146,6 +146,18 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   [SolanaTools](https://solanatools-io.pages.dev/blog/solana-trading-bot-fees-compared)). Mit denselben Trades
   wären aus 100 € mit v4 bei 1 % pro Seite 79,60 € geworden, bei 0,5 % 85,30 €, mit Fomo 68,20 €. Auch das wäre
   noch ein Verlust gewesen.
+- **Was-wäre-wenn mit günstigerer App (Backtest 4.12. abends, so wie die Pushs kommen, Pool-Gebühr und Slippage
+  gleich, 6 Phasen, 100 € Start):**
+
+  | Regel | Trades | Fomo (2 % je Seite) | 1 % je Seite | 0,5 % je Seite | neue Daten (P6) bei 0,5 % |
+  |---|---|---|---|---|---|
+  | v3 | 27 | 92,68 € | 100,78 € | 104,83 € | −1,6 % je Trade |
+  | v4 | 19 | 91,34 € | 96,74 € | 99,44 € | −1,6 % je Trade |
+  | v5 | 12 | 111,53 € | 115,13 € | 116,93 € | −2,9 % je Trade |
+  | v6? (Kandidat) | 19 | 114,57 € | 120,27 € | 123,12 € | −2,9 % je Trade |
+
+  Eine günstigere App bringt jeder Regel 2–3 Prozentpunkte je Trade. Auf den neuen Daten bleibt aber auch dann jede
+  Regel im Minus – der Gebühren-Hebel ist wichtig, reicht allein in diesem Zeitraum aber nicht.
 - **Größere Einsätze helfen kaum:** Ab 47,50 USDC sinkt die Fomo-Gebühr in Prozent, aber in Pools mit 25.000 $
   Liquidität steigt die Slippage fast im gleichen Maß.
 - **Fomo hat für Memecoins vermutlich nur Marktorders.** Eine Vergleichsseite auf fomo.family und mehrere
