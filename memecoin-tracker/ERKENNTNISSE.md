@@ -149,6 +149,8 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
 | Später einsteigen (90–120 s nach dem Signal) | deutlich schlechter |
 | „Rug-Welle“ als Marktampel | Unter neuen Coins gibt es ständig 25–75 Rugs pro Stunde, das unterscheidet nichts |
 | Nachziehender Stop (z. B. ab +20 % mit 15 % Abstand) oder Stop auf Einstand ab +10 % | schlechter als der jetzige Plan (v4: 60–66 € statt 68 €), die Kurse zappeln zu stark |
+| Wiedereinstieg kurz nach einem Trade (11–60 min nach dem vorigen Signal desselben Coins) | klar schlechter: v3 47 Trades, Ø rund −9 %, nur 10 im Plus. Deshalb jetzt 2 h Push-Sperre pro Coin |
+| Holder-Wachstum als Indikator (wie schnell kommen neue Holder dazu?) | bei schnellem Wachstum (über +2,4 % in 30 min) öfter große Gewinner, aber auch die meisten Rugs (10,9 % statt rund 2 %), im Schnitt nicht besser |
 | Rug-Warnzeichen als zusätzlicher Filter für Kaufsignale | bringt nichts: Fast jedes Kaufsignal hat 1–2 Warnzeichen (hoher Käuferanteil gehört zum Momentum). Deshalb nur als Hinweis, in der Push erst ab 3. |
 | Coins mit „Q“ im Namen meiden (die drei Rugs vom 3.12.) | kein Betreiber-Muster, sondern ein Thema (Quantum): 9 von 20 solcher Coins wurden ausgeräumt, bei allen anderen tief geprüften Coins 83 von 170 |
 
