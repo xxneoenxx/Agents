@@ -20,8 +20,10 @@ dünn ist, steht das dabei.
 3. **Die Gebühr entscheidet.** Die Trades der besten Regel liegen vor Gebühren leicht im Plus. Fomo-Gebühr plus
    Slippage kosten bei 15 € Einsatz rund 4,2 % pro Trade, mehr als die Regel im Schnitt verdient. Dazu kommen bei
    vielen BNB- und Base-Coins Token-Steuern (z. B. 4 % + 4,1 %), die der Bot jetzt ausschließt.
-4. **Schnelligkeit zählt beim Kaufen und beim Verkaufen.** Kauf später als 60 s nach dem Signal und Verkauf erst
-   60 s nach dem Kursziel kosten jeweils deutlich.
+4. **Der Ausstieg ist nicht der Hebel.** Über 211 passende Einstiege aus allen Phasen endeten 93 % durch die
+   10-Minuten-Grenze; keine Ausstiegsregel (engeres Ziel, Nachziehen, in Sprünge verkaufen, 5 oder 15 min) war
+   messbar besser als der Plan. Auch die Verzögerung beim Kauf (bis 2 min) und beim Verkauf (30 oder 60 s) machte auf
+   breiter Basis keinen messbaren Unterschied. Die früheren Befunde dazu hingen an wenigen Trades mit Kursspitzen.
 
 ## 1. Wie Rugs heute ablaufen
 
@@ -135,9 +137,10 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
 - **Fomo hat für Memecoins vermutlich nur Marktorders.** Eine Vergleichsseite auf fomo.family und mehrere
   Rezensionen nennen Limit-, Stop-Loss- und Take-Profit-Orders nur für Perps, nicht für Tokens. Offiziell bestätigt
   ist das nicht (die Seite war von hier aus nicht erreichbar), ein Blick in den Verkaufen-Bildschirm der App klärt
-  es. Das heißt: Jeder Ausstieg muss von Hand passieren. Im Backtest kostete ein Verkauf 60 s statt 30 s nach dem Auslöser viel
-  (v4: 47,65 € statt 67,78 € aus 100 €), weil Spitzen in Sekunden wieder abbröckeln. Deshalb schickt der Bot jetzt
-  zu jedem Ausstieg eine Push-Nachricht.
+  es. Das heißt: Jeder Ausstieg muss von Hand passieren. Auf den Regel-Trades kostete ein Verkauf 60 s statt 30 s nach
+  dem Auslöser viel (v4: 47,65 € statt 67,78 € aus 100 €), weil die wenigen Spitzen in Sekunden wieder abbröckeln.
+  Über alle 211 Einstiege (fast nur Zeit-Ausstiege) war kein Unterschied messbar. Die Push-Nachricht zu jedem Ausstieg
+  hilft also vor allem bei den seltenen Spitzen.
 
 ### Token-Steuern: versteckte Kosten auf BNB und Base
 
@@ -155,10 +158,32 @@ Prüfungen mit „pair not found“), für etablierte Paare wie CAKE funktionier
 
 ### Wie schnell kaufen?
 
-Kauf 30 s nach dem Signal war nicht besser als 60 s (v5: 116,28 € gegen 117,00 € aus 100 €), ab 90 s deutlich
-schlechter (109,05 €, nach 120 s 102,74 €). Die Kauf-Push nennt deshalb jetzt die Uhrzeit, bis zu der gekauft wird
-(„Kaufen nur bis 14:03:20“), und die App zählt das Kauf-Fenster sichtbar herunter. Push-Nachrichten kommen manchmal
-verspätet an, mit der Uhrzeit sieht man sofort, wie viel Zeit noch bleibt.
+Auf den 11 Trades von v5 war Kauf nach 30 s nicht besser als nach 60 s (116,28 € gegen 117,00 € aus 100 €), nach
+90 s schlechter (109,05 €, nach 120 s 102,74 €). Über alle 211 passenden Einstiege der sechs Phasen (Solana, ab 60 min
+Alter, 25.000 $ Liquidität, 1.000 Holder, nicht FLAT) war bis 2 Minuten aber kein Unterschied messbar (±1 %, alle
+95-%-Spannen über null hinweg). Erst nach 3 Minuten wurde es bei Coins mit Momentum ≥ 70 tendenziell schlechter
+(−1,7 %, nicht sicher). Schnell kaufen schadet also nicht, und so ist der Plan getestet. Die Kauf-Push nennt die
+Uhrzeit, bis zu der laut Plan gekauft wird („Kaufen nur bis 14:03:20“), und die App zählt das Kauf-Fenster herunter.
+
+### Ausstiegsregeln auf breiter Basis
+
+Dieselben 211 Einstiege mit verschiedenen Ausstiegen (Bruttoertrag, gepaart je Einstieg, 95-%-Spanne über Coins):
+
+| Ausstieg | Ø brutto | gegen den Plan |
+|---|---|---|
+| Plan: Ziel +50 %, Notbremse −25 %, 10 min | −1,55 % | – |
+| nur 10 min halten (kein Ziel, kein Stop) | −1,31 % | +0,25 % (−0,41 bis +1,29) |
+| Ziel +20 % | −1,74 % | −0,20 % (−0,62 bis +0,10) |
+| Notbremse −15 % | −1,49 % | +0,08 % (−0,44 bis +0,72) |
+| 5 min halten | −0,99 % | +0,55 % (−0,57 bis +1,71) |
+| 15 min halten | −1,48 % | +0,06 % (−0,69 bis +0,76) |
+| in einen Sprung verkaufen (≥ +10 % in 60 s) | −1,72 % | −0,18 % (−0,93 bis +0,51) |
+| nachziehen ab +15 %, 10 % Abstand | −1,48 % | +0,06 % (−0,03 bis +0,22) |
+| Verkauf 60 s statt 30 s nach dem Auslöser | −1,13 % | +0,45 % (−0,18 bis +1,41) |
+
+Von 211 Einstiegen endeten 196 durch die Zeit, 10 an der Notbremse, 3 am Ziel und 2 als Rug. Ausstiegsregeln
+verschieben den Ertrag kaum, der Plan bleibt. Ein Vorteil muss aus der Auswahl der Coins oder aus niedrigeren Kosten
+kommen.
 
 ## 5. Was getestet wurde und nicht funktioniert
 
@@ -168,7 +193,7 @@ verspätet an, mit der Uhrzeit sieht man sofort, wie viel Zeit noch bleibt.
 | Einbrüche kaufen (−20 % in 10 min, nur Coins ohne Warnzeichen) | 41 Trades, nach Gebühren −0,3 % pro Trade, in Phase 4 −13,7 %. Knapp, aber kein Vorteil. |
 | Enge Kursziele (+20 %, +30 %) | schneiden die wenigen großen Gewinner ab, schlechter als +50 % |
 | Länger halten (15–60 min) | schlechter als 10 min: Das Momentum älterer Coins hält nur kurz |
-| Später einsteigen (90–120 s nach dem Signal) | deutlich schlechter |
+| Später einsteigen (90–120 s nach dem Signal) | auf den Regel-Trades deutlich schlechter, über 211 Einstiege bis 2 min kein messbarer Unterschied (siehe Abschnitt 4) |
 | „Rug-Welle“ als Marktampel | Unter neuen Coins gibt es ständig 25–75 Rugs pro Stunde, das unterscheidet nichts |
 | Nachziehender Stop (z. B. ab +20 % mit 15 % Abstand) oder Stop auf Einstand ab +10 % | schlechter als der jetzige Plan (v4: 60–66 € statt 68 €), die Kurse zappeln zu stark |
 | Wiedereinstieg kurz nach einem Trade (11–60 min nach dem vorigen Signal desselben Coins) | klar schlechter: v3 47 Trades, Ø rund −9 %, nur 10 im Plus. Deshalb jetzt 2 h Push-Sperre pro Coin |

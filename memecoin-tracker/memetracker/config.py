@@ -134,8 +134,9 @@ DEFAULTS: Dict[str, Any] = {
         "max_hold_minutes": 10,       # dann verkaufen
         "max_entry_delay_seconds": 60,  # später als 60 s nach dem Signal nicht mehr einsteigen (Papiertest)
         # Fomo bietet für Memecoins offenbar nur Marktorders (kein automatisches Ziel, kein Stop-Loss). Deshalb meldet der Bot
-        # jeden Ausstieg per Push/Telegram: Ziel, Notbremse, Rug-Alarm und "Zeit um". Papiertest: Wer 60 s statt
-        # 30 s nach dem Auslöser verkauft, verliert deutlich mehr (v4: 47,65 € statt 67,78 € aus 100 €).
+        # jeden Ausstieg per Push/Telegram: Ziel, Notbremse, Rug-Alarm und "Zeit um". Auf den Regel-Trades verlor, wer
+        # 60 s statt 30 s nach dem Auslöser verkaufte, deutlich mehr (v4: 47,65 € statt 67,78 € aus 100 €, wenige
+        # Spitzen); über 211 Einstiege war der Unterschied nicht messbar.
         "exit_alerts": True,
         "rug_alert_liq_drop_pct": 40,   # Rug-Alarm, wenn die Liquidität seit dem Signal um so viel % fällt
     },
@@ -182,7 +183,8 @@ DEFAULTS: Dict[str, Any] = {
     "daily_report_hour": 21,
 
     # --- Ausgabe / Alarme ---
-    # Papiertest: Einstieg bis 60 s nach dem Signal war gut, ab 90-120 s deutlich schlechter -> alle 30 s scannen
+    # Papiertest: Einstieg bis 60 s nach dem Signal ist so getestet (auf den Regel-Trades war 90-120 s schlechter,
+    # über 211 Einstiege bis 2 min kein messbarer Unterschied) -> alle 30 s scannen
     "watch_interval_seconds": 30,
     "html_report": "signale.html",
     "state_file": ".memetracker_state.json",

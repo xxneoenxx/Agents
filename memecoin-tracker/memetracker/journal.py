@@ -1,8 +1,8 @@
 """Trade-Tagebuch: deine echten Käufe und Verkäufe (ein Tipp in der App).
 
-Warum: Der Backtest nimmt an, dass du 60 s nach dem Signal kaufst und 30 s nach der Ausstiegsmeldung verkaufst. Im
-Papiertest kostete schon ein Kauf nach 90 statt 60 s deutlich (v5: 109 € statt 117 € aus 100 €). Wie schnell du
-wirklich bist und was nach Fomo-Gebühr und Slippage übrig bleibt, zeigt erst das Tagebuch.
+Warum: Der Backtest nimmt an, dass du 60 s nach dem Signal kaufst und 30 s nach der Ausstiegsmeldung verkaufst, und
+schätzt die Slippage. Wie schnell du wirklich bist und was nach Fomo-Gebühr und Slippage übrig bleibt, zeigt erst
+das Tagebuch.
 
 - Kurs und Liquidität werden beim Tipp von DexScreener geholt (so nah wie möglich an deinem echten Kauf/Verkauf).
 - Trägst du beim Verkauf den Erlös aus Fomo ein, ist das Ergebnis exakt (alle Kosten drin). Sonst wird es aus den

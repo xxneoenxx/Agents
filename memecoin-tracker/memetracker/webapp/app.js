@@ -260,7 +260,7 @@ function topicFacts(tp) {
   return bits.join(' · ');
 }
 
-// Kauf-Fenster: laut Plan nur bis 60 s nach dem Signal kaufen (später war es im Papiertest deutlich schlechter)
+// Kauf-Fenster: laut Plan nur bis 60 s nach dem Signal kaufen (so ist der Plan getestet)
 function buyWindowS() {
   const plan = (S.data && S.data.stats && S.data.stats.plan) || {};
   return Number(plan.max_entry_delay_seconds || 60);

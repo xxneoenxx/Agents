@@ -130,8 +130,10 @@ Ob du trotzdem kaufst, entscheidest du.
 
 **Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
 15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nur innerhalb von 60 Sekunden nach dem Signal kaufen**,
-**Ziel +50 %**, **spätestens nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als Notbremse. Wer erst nach
-90–120 Sekunden einstieg, lag im Papiertest deutlich schlechter. Deshalb scannt der Bot alle 30 Sekunden. Im
+**Ziel +50 %**, **spätestens nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als Notbremse. Auf den
+wenigen Trades der Kaufregeln lag ein Einstieg nach 90–120 Sekunden deutlich schlechter; über alle 211 passenden
+Einstiege der Papiertests war bis 2 Minuten aber kein Unterschied messbar, erst nach 3 Minuten tendenziell. Schnell
+kaufen schadet also nicht, und so ist der Plan getestet. Der Bot scannt alle 30 Sekunden. Im
 Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten halten war besser als 30 Minuten, und ein enger
 Take-Profit (+20 % oder +30 %) hat mehr gekostet als gebracht. Der Plan steht im Dashboard, in der App, in der
 Push-Nachricht und bei Telegram. Weil der Einstieg schnell gehen muss, gilt: Push kommt → innerhalb von einer
@@ -140,8 +142,9 @@ Minute kaufen oder auslassen.
 **Ausstiegsmeldungen:** Fomo bietet für Memecoins nach unserem Stand (Dez. 2026) nur Marktorders an, also kein
 automatisches Kursziel und keinen Stop-Loss. Deshalb meldet der Bot jeden Ausstieg selbst, per Push und Telegram, je Signal einmal:
 „🎯 Ziel +50 % erreicht“, „🛑 Notbremse −25 %“, „🚨 Rug-Alarm“ (Liquidität seit dem Signal um 40 % gefallen oder
-Pool leer) und „⏱️ 10 Minuten um“. Schnell verkaufen lohnt sich: Im Backtest brachte Verkauf 60 statt 30 Sekunden
-nach dem Auslöser aus 100 € nur 47,65 € statt 67,78 €. Abschaltbar mit `exit_alerts` in `trade_plan`, die
+Pool leer) und „⏱️ 10 Minuten um“. Schnell verkaufen ist vor allem bei den seltenen Spitzen wichtig: Auf den
+Regel-Trades brachte Verkauf 60 statt 30 Sekunden nach dem Auslöser aus 100 € nur 47,65 € statt 67,78 €, weil Spitzen
+in Sekunden abbröckeln; über alle 211 Einstiege (meist Zeit-Ausstiege) war der Unterschied nicht messbar. Abschaltbar mit `exit_alerts` in `trade_plan`, die
 Rug-Schwelle mit `rug_alert_liq_drop_pct`. In der App stehen laufende Kaufsignale oben unter „⏱️ Laufende
 Kaufsignale nach Plan“: seit wann, Stand seit dem Signal und wie lange noch bis zum Verkauf.
 
@@ -288,8 +291,9 @@ Wie schnell du wirklich bist und was nach Fomo-Gebühr und Slippage übrig bleib
    Sekunden nach der Push du im Median gekauft hast (und wie oft später als 60 s), Haltedauer und Trefferquote.
    Vertippt? Der neueste Eintrag lässt sich zurücknehmen.
 
-Warum das wichtig ist: Im Papiertest kostete schon ein Kauf 90 statt 60 Sekunden nach dem Signal deutlich (v5:
-109 € statt 117 € aus 100 €). Erst das Tagebuch zeigt, ob der Plan bei dir so funktioniert wie im Backtest. Die
+Warum das wichtig ist: Der Backtest rechnet mit Kauf nach 60 Sekunden, Verkauf 30 Sekunden nach der Meldung und
+geschätzter Slippage. Erst das Tagebuch zeigt, ob der Plan bei dir so funktioniert wie im Backtest und was nach
+allen Kosten wirklich übrig bleibt. Die
 Einträge liegen in `.memetracker_journal.json` (bleibt auf deinem Rechner).
 
 ## iPhone-App mit Push-Benachrichtigungen
