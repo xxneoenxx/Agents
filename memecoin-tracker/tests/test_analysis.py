@@ -8,7 +8,7 @@ import time
 import unittest
 
 from memetracker.analysis import (CURRENT_BUY_RULE, V1_BUY_RULE, V2_BUY_RULE, V3_BUY_RULE, V4_BUY_RULE, exit_grid,
-                                  first_hits, is_flat, matches, portfolio, reentry_hits, report, simulate, trade_cost)
+                                  cooldown_hits, first_hits, is_flat, matches, portfolio, reentry_hits, report, simulate, trade_cost)
 from memetracker.fees import fee_rate
 from memetracker.forwardtest import market_from_dict, market_to_dict, safety_from_dict, safety_to_dict
 from memetracker.models import SafetyReport
@@ -127,6 +127,11 @@ class RuleTest(unittest.TestCase):
         self.assertTrue(matches(self.feature(momentum=75), CURRENT_BUY_RULE))  # ohne Holder-Daten nicht blockieren
         self.assertFalse(is_flat(self.feature(top1=1.0, top10=8.0, mcap=5_000_000)))  # große Coins sind natürlich breit
         self.assertFalse(is_flat(self.feature(top1=1.0, top10=8.0, chain="bsc")))  # nur für Solana belegt
+
+    def test_cooldown_hits_like_pushes(self):
+        rows = [self.feature(ts=t) for t in (0, 700, 3600, 7300)] + [self.feature(key="solana:B", ts=60)]
+        hits = cooldown_hits(sorted(rows, key=lambda r: r["ts"]), lambda f: True, cooldown_min=120)
+        self.assertEqual([(h["key"], h["ts"]) for h in hits], [("solana:A", 0), ("solana:B", 60), ("solana:A", 7300)])
 
     def test_reentry_after_trade_is_over(self):
         rows = [self.feature(ts=t) for t in (0, 300, 660, 700)] + [self.feature(key="solana:B", ts=60)]

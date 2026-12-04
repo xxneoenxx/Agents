@@ -102,7 +102,7 @@
   "state_file": ".memetracker_state.json",
   "signal_log": "signal_log.csv",
   "alert_min_signal": "BUY",
-  "alert_cooldown_hours": 6,
+  "alert_cooldown_hours": 2,
   "telegram": {
     "_kommentar": "Besser als Umgebungsvariablen TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID setzen.",
     "bot_token": "",

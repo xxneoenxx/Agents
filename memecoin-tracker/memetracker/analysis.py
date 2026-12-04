@@ -276,6 +276,18 @@ def reentry_hits(rows: Iterable[Dict[str, Any]], predicate, hold_min: float = 30
     return out
 
 
+def cooldown_hits(rows: Iterable[Dict[str, Any]], predicate, cooldown_min: float = 120) -> List[Dict[str, Any]]:
+    """Wie die Push-Nachrichten kommen: pro Coin höchstens ein Treffer je Sperrzeit (``alert_cooldown_hours``)."""
+    busy: Dict[str, float] = {}
+    out = []
+    for f in rows:
+        if f["ts"] < busy.get(f["key"], 0) or not predicate(f):
+            continue
+        busy[f["key"]] = f["ts"] + cooldown_min * 60
+        out.append(f)
+    return out
+
+
 def run_trades(hits: List[Dict[str, Any]], prices, **kw) -> List[Dict[str, Any]]:
     trades = []
     for f in hits:
@@ -617,6 +629,12 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     add(f"Realistischer mit Verkauf 30 s nach der Nachricht (Fomo kennt nur Marktorders, verkauft wird von Hand): "
         f"{pf_late['taken']} Trades, Endkapital {eur(pf_late['final'])} ({eur(pf_late['profit'])}).\n")
     result["budget_late_exit"] = pf_late
+    cd_hours = float(DEFAULTS.get("alert_cooldown_hours") or 2)
+    pushed = run_trades(cooldown_hits(rows, cur_pred, cd_hours * 60), prices, **{**gross_kw, "exit_delay": 30})
+    pf_push = portfolio(pushed, budget=budget, stake=stake_plan, max_positions=plan["max_positions"], fee=fee)
+    add(f"So wie die Push-Nachrichten kommen (pro Coin höchstens ein Kaufsignal in {cd_hours:g} h, Verkauf 30 s nach "
+        f"der Nachricht): {pf_push['taken']} Trades, Endkapital {eur(pf_push['final'])} ({eur(pf_push['profit'])}).\n")
+    result["budget_as_pushed"] = pf_push
     result["budget"] = {"rows": budget_rows, "plan": plan}
 
     # 6) Frühester Einstieg

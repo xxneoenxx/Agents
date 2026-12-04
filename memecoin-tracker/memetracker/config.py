@@ -141,7 +141,10 @@ DEFAULTS: Dict[str, Any] = {
     "state_file": ".memetracker_state.json",
     "signal_log": "signal_log.csv",
     "alert_min_signal": "BUY",        # STRONG_BUY oder BUY
-    "alert_cooldown_hours": 6,
+    # Pro Coin höchstens ein Kauf-Alarm in 2 h (auch keine Extra-Push bei Hochstufung). Papiertest: Wiedereinstiege
+    # kurz nach einem Trade verlieren, 1-2 h Sperre war am besten (v5: 101,76 € statt 85,13 € mit Wiedereinstieg und
+    # 93,06 € mit 6 h Sperre, aus 100 € über 5 Phasen).
+    "alert_cooldown_hours": 2,
     "telegram": {
         "bot_token": "",              # oder Umgebungsvariable TELEGRAM_BOT_TOKEN
         "chat_id": "",                # oder Umgebungsvariable TELEGRAM_CHAT_ID

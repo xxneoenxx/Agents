@@ -301,7 +301,7 @@ Anmelde-Link öffnen) und zeigt am Ende den iPhone-Link mit QR-Code an. Den Stat
 
 5. `python3 -m memetracker telegram-test`, danach `python3 -m memetracker watch`.
 
-Pro Token wird höchstens alle 6 Stunden alarmiert. Ausnahme: Das Signal wird hochgestuft.
+Pro Token kommt höchstens alle 2 Stunden ein Kauf-Alarm, auch nicht bei einer Hochstufung zu „stark“ (`alert_cooldown_hours`). Im Papiertest verloren Wiedereinstiege kurz nach einem Trade im Schnitt 5–7 %, eine Sperre von 1–2 Stunden war am besten, 6 Stunden blockierten gute neue Anläufe.
 
 > Den Bot-Token nie in ein öffentliches Repository committen. `config.json` steht deshalb in `.gitignore`.
 

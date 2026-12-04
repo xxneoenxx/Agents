@@ -715,13 +715,15 @@ class AlertTest(unittest.TestCase):
     def test_cooldown_and_upgrade(self):
         with tempfile.TemporaryDirectory() as tmp:
             state = AlertState(os.path.join(tmp, "state.json"))
-            self.assertTrue(state.should_alert("solana:A", "BUY", 6))
+            self.assertTrue(state.should_alert("solana:A", "BUY", 2))
             state.mark("solana:A", "BUY")
-            self.assertFalse(state.should_alert("solana:A", "BUY", 6))
-            self.assertTrue(state.should_alert("solana:A", "STRONG_BUY", 6))
+            self.assertFalse(state.should_alert("solana:A", "BUY", 2))
+            self.assertFalse(state.should_alert("solana:A", "STRONG_BUY", 2))  # Hochstufung = Nachkauf: keine Extra-Push
             state.save()
             reloaded = AlertState(os.path.join(tmp, "state.json"))
-            self.assertFalse(reloaded.should_alert("solana:A", "BUY", 6))
+            self.assertFalse(reloaded.should_alert("solana:A", "BUY", 2))
+            reloaded.data["solana:A"]["ts"] -= 2 * 3600 + 1
+            self.assertTrue(reloaded.should_alert("solana:A", "STRONG_BUY", 2))
 
     def test_signal_log_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:

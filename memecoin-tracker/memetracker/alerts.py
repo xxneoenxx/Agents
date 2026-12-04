@@ -33,11 +33,15 @@ class AlertState:
                 self.data = {}
 
     def should_alert(self, key: str, signal: str, cooldown_hours: float) -> bool:
+        """Pro Coin höchstens ein Kauf-Alarm je Sperrzeit – auch keine Extra-Meldung bei der Hochstufung zu „stark“.
+
+        Papiertest (5 Phasen, v3–v5): Wiedereinstiege kurz nach einem Trade verloren im Schnitt 5–7 %, eine Sperre
+        von 1–2 h war am besten, 6 h blockierten gute neue Anläufe Stunden später. Die Hochstufung Kauf -> Stark
+        ist so ein schneller Nachkauf (S-CLAUDIA: 18 min nach dem Kaufsignal, danach −52 %).
+        """
         prev = self.data.get(key)
         if not prev:
             return True
-        if signal_rank(signal) > signal_rank(prev.get("signal", "NEUTRAL")):
-            return True  # Hochstufung, z. B. KAUFSIGNAL -> STARKES KAUFSIGNAL
         return time.time() - prev.get("ts", 0) > cooldown_hours * 3600
 
     def mark(self, key: str, signal: str) -> None:
