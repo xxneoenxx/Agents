@@ -329,6 +329,13 @@ aber dieser Gewinn stammt aus den Phasen, auf denen die Regel eingestellt wurde.
 damit **nicht** gezeigt. Bestätigt hat sich dagegen die Rug-Erkennung: Ampel „hoch“ 54 Coins mit 16 Rugs, „mittel“
 24 mit 3, „niedrig“ 11 ohne Rug.
 
+**Woran das Plus hängt:** Über alle sechs Phasen (wie die Pushs, alle Kosten) kommt v5 auf 12 Trades mit
+zusammen +77 Prozentpunkten – davon +105 aus nur zwei Trades (+56 % und +49 %, beide am 3.12. am Kursziel). Ohne
+diese zwei liegt v5 bei −2,8 % je Trade, der Kandidat v6? bei −0,5 %, v3 bei −6,2 %. Die Regeln leben von seltenen
+großen Treffern; auf breiter Basis erreichen nur rund 1,5 % der Einstiege das Ziel +50 %. Zwei solche Treffer in
+12 Trades sind eher Glück als Können. In der Zerlegung (mit Wiedereinstiegen, 6 Phasen) kosten Gebühren und
+Slippage rund 5,8 % je Trade, Rugs rund 2 %, die übrigen Trades liegen um null.
+
 **Obergrenze im Nachhinein:** Die Regelsuche der Auswertung über alle sechs Phasen zusammen (mit Wiedereinstiegen,
 Plan-Ausstieg, 5,2 % Kosten und Token-Steuer) startet bei v5 mit 30 Trades und −3,3 % je Trade. Schärft sie Schwellen
 nach, kommt sie bei 20 Trades auf +0,1 %, bei 15 auf +0,7 % und erst bei 10 Trades mit sieben zugeschnittenen
