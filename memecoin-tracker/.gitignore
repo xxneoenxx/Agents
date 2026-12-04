@@ -9,6 +9,8 @@ meme-radar.log
 .memetracker_state.json
 .memetracker_news.json
 .memetracker_wallets.json
+# Lerndaten des Servers (Dauer-Lernen)
+lerndaten/
 *.json.tmp
 # Server-Geheimnisse (Zugangsschlüssel, Push-Schlüssel) und angemeldete Geräte
 .memetracker_server.json

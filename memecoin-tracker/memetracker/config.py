@@ -165,6 +165,15 @@ DEFAULTS: Dict[str, Any] = {
         "signal_window_minutes": 10,
     },
     "wallets_file": ".memetracker_wallets.json",
+    # --- Dauer-Lernen: Der Server schreibt kompakte Lerndaten (tief geprüfte Coins + Kurse) in Tagesordner ---
+    # Auswertung jederzeit mit `python3 -m memetracker auswertung --ordner lerndaten`. Ca. 30 MB pro Tag.
+    "learning": {
+        "enabled": True,
+        "dir": "lerndaten",
+        "sample_seconds": 120,        # je Coin höchstens alle 2 min eine Zeile (Kaufsignale immer)
+        "poll_seconds": 30,           # Kurse der gemerkten Coins
+        "keep_days": 60,              # ältere Tagesordner werden gelöscht
+    },
     # Tagesbilanz der Kaufsignale nach Handelsplan per Push/Telegram, einmal täglich ab dieser Uhrzeit (None = aus)
     "daily_report_hour": 21,
 

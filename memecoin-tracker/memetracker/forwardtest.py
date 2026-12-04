@@ -204,3 +204,148 @@ class Collector:
             poller.join(timeout=60)
             self._write_status(end)
             self.say(f"Papiertest beendet: {self.scans} Scans, {self.price_polls} Kursabfragen.")
+
+
+# Felder, die die Auswertung braucht (kompakt, damit der Dauerbetrieb nicht zu viel Platz belegt)
+COMPACT_MARKET = ("chain", "address", "symbol", "name", "pair_address", "dex", "price_usd", "mcap", "fdv",
+                  "liquidity_usd", "created_at_ms", "price_change", "volume", "buys", "sells", "buyers", "sellers",
+                  "boosts", "sources", "quote_symbol", "is_bonding_curve")
+
+
+def compact_market(m: Market) -> Dict[str, Any]:
+    d = dataclasses.asdict(m)
+    return {k: d.get(k) for k in COMPACT_MARKET if k in d}
+
+
+def compact_safety(rep: Optional[SafetyReport]) -> Optional[Dict[str, Any]]:
+    if rep is None:
+        return None
+    return {"checked": rep.checked, "score": rep.score, "details": rep.details,
+            "flags": [{"code": f.code, "level": f.level} for f in rep.flags if f.level != "ok"]}
+
+
+class LiveRecorder:
+    """Dauer-Lernen im Server: schreibt tief geprüfte Coins (je Coin höchstens alle ``sample_seconds``) und alle
+    30 s ihre Kurse in einen Tagesordner – dasselbe Format wie der Papiertest, auswertbar mit
+    ``python3 -m memetracker auswertung --ordner lerndaten`` (alle Tage zusammen) oder einem einzelnen Tag.
+    Alte Tagesordner werden nach ``keep_days`` gelöscht."""
+
+    def __init__(self, cfg: Dict[str, Any], dex: Any, say: Callable[[str], None] = print) -> None:
+        c = cfg.get("learning") or {}
+        self.enabled = bool(c.get("enabled", True))
+        self.root = c.get("dir") or "lerndaten"
+        self.sample = float(c.get("sample_seconds", 120))
+        self.poll_interval = float(c.get("poll_seconds", 30))
+        self.keep_days = int(c.get("keep_days", 60))
+        self.dex = dex
+        self.say = say
+        self.lock = threading.Lock()
+        self.tracked: Dict[str, Dict[str, Any]] = {}
+        self._last: Dict[str, float] = {}
+        self.stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self.scans = 0
+
+    def _day_dir(self, ts: float) -> str:
+        path = os.path.join(self.root, time.strftime("%Y-%m-%d", time.localtime(ts)))
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    def _append(self, name: str, rows: List[Dict[str, Any]], ts: float) -> None:
+        if not rows:
+            return
+        with open(os.path.join(self._day_dir(ts), name), "a", encoding="utf-8") as fh:
+            for row in rows:
+                fh.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+    def record(self, result: ScanResult, now: Optional[float] = None) -> int:
+        """Tief geprüfte Coins eines Scans mitschreiben (gedrosselt je Coin). Gibt die Zahl geschriebener Zeilen zurück."""
+        if not self.enabled:
+            return 0
+        ts = time.time() if now is None else now
+        self.scans += 1
+        market_h1 = (result.regime or {}).get("h1_median")
+        rows: List[Dict[str, Any]] = []
+        for ev in result.evaluations:
+            if ev.safety is None:
+                continue
+            key = ev.market.key
+            with self.lock:
+                self.tracked[key] = {"chain": ev.market.chain, "address": ev.market.address, "last_seen": ts}
+            if ts - self._last.get(key, 0) < self.sample and ev.signal not in ("BUY", "STRONG_BUY"):
+                continue
+            self._last[key] = ts
+            rows.append({
+                "ts": ts, "scan": self.scans, "key": key, "stage": "deep", "market_h1": market_h1,
+                "signal": ev.signal, "chance": ev.chance, "momentum": ev.momentum, "attention": ev.attention,
+                "safety_score": ev.safety_score, "failed": [c["key"] for c in ev.checklist if not c["ok"]],
+                "market": compact_market(ev.market), "safety": compact_safety(ev.safety),
+                "news": ({k: ev.news[k] for k in ("term", "score", "fresh")} if ev.news else None),
+                "smart": ev.smart_money,
+            })
+        try:
+            self._append("beobachtungen.jsonl", rows, ts)
+        except OSError as exc:
+            self.say(f"Lerndaten nicht gespeichert: {exc}")
+            return 0
+        return len(rows)
+
+    def poll_prices(self, now: Optional[float] = None) -> int:
+        now = time.time() if now is None else now
+        with self.lock:
+            active = {k: v for k, v in self.tracked.items() if v["last_seen"] >= now - TRACK_SECONDS_AFTER_LAST_SEEN}
+            self.tracked = active
+        by_chain: Dict[str, List[str]] = {}
+        for info in active.values():
+            by_chain.setdefault(info["chain"], []).append(info["address"])
+        rows: List[Dict[str, Any]] = []
+        for chain, addrs in by_chain.items():
+            try:
+                markets = self.dex.best_markets(chain, addrs)
+            except Exception:  # Netzwerk: nächster Versuch in 30 s
+                continue
+            for market in markets.values():
+                rows.append({"ts": now, "key": market.key, "price": market.price_usd, "liq": market.liquidity_usd})
+        try:
+            self._append("kurse.jsonl", rows, now)
+        except OSError:
+            return 0
+        return len(rows)
+
+    def cleanup(self, now: Optional[float] = None) -> int:
+        """Tagesordner älter als ``keep_days`` löschen (nur Ordner mit Datumsnamen und Lerndaten-Dateien)."""
+        now = time.time() if now is None else now
+        if not os.path.isdir(self.root):
+            return 0
+        cutoff = time.strftime("%Y-%m-%d", time.localtime(now - self.keep_days * 86400))
+        removed = 0
+        for name in sorted(os.listdir(self.root)):
+            path = os.path.join(self.root, name)
+            if len(name) == 10 and name[4] == "-" and name[7] == "-" and name < cutoff and os.path.isdir(path):
+                for fname in ("beobachtungen.jsonl", "kurse.jsonl"):
+                    fpath = os.path.join(path, fname)
+                    if os.path.exists(fpath):
+                        os.remove(fpath)
+                try:
+                    os.rmdir(path)
+                    removed += 1
+                except OSError:
+                    pass
+        return removed
+
+    def _loop(self) -> None:
+        while not self.stop.is_set():
+            started = time.time()
+            try:
+                self.poll_prices()
+            except Exception as exc:  # darf den Server nie stören
+                self.say(f"Lerndaten-Kurse fehlgeschlagen: {exc}")
+            self.stop.wait(max(5.0, self.poll_interval - (time.time() - started)))
+
+    def start(self) -> None:
+        if not self.enabled or self._thread is not None:
+            return
+        self.cleanup()
+        self._thread = threading.Thread(target=self._loop, daemon=True, name="lerndaten")
+        self._thread.start()
+

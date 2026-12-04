@@ -30,6 +30,7 @@ from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
 from .news import NewsTracker, dispatch_news, update_news
+from .forwardtest import LiveRecorder
 from .wallets import WalletRadar
 from .scoring import RUG_WARNING_PREFIX
 
@@ -228,6 +229,7 @@ class AppContext:
         self._bilanz_cache: Tuple[float, Optional[Dict[str, Any]]] = (0.0, None)
         self.news = NewsTracker(cfg, scanner.http)
         self.wallets = WalletRadar(cfg, scanner.http, scanner.dex)
+        self.recorder = LiveRecorder(cfg, scanner.dex)
         report = cfg.get("json_report")
         if report and os.path.exists(report):
             try:
@@ -324,6 +326,8 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             result = ctx.scanner.scan()
             update_news(ctx.news, result, say)
             ctx.wallets.update(result.evaluations, say=say)
+            ctx.recorder.start()
+            ctx.recorder.record(result)
             ctx.set_payload(build_payload(result, ctx.news))
             on_result(result)
             sent = dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,

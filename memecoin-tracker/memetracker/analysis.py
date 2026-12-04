@@ -31,6 +31,22 @@ MAX_TICK_JUMP = 50            # mehr als x-fach in 30 s: kein echter Kurs (z. B.
 # Daten laden
 # ---------------------------------------------------------------------------
 def load(outdir: str) -> Tuple[List[Dict[str, Any]], Dict[str, List[Tuple[float, Optional[float], Optional[float]]]]]:
+    """Papiertest-Ordner laden. Ein Ordner mit Tagesordnern (Lerndaten des Servers) wird zusammengeführt."""
+    if not os.path.exists(os.path.join(outdir, "beobachtungen.jsonl")):
+        days = sorted(d for d in (os.listdir(outdir) if os.path.isdir(outdir) else [])
+                      if os.path.exists(os.path.join(outdir, d, "beobachtungen.jsonl")))
+        if days:
+            all_obs: List[Dict[str, Any]] = []
+            all_prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
+            for d in days:
+                o, p = load(os.path.join(outdir, d))
+                all_obs += o
+                for k, v in p.items():
+                    all_prices[k] += v
+            for series in all_prices.values():
+                series.sort(key=lambda x: x[0])
+            all_obs.sort(key=lambda r: r["ts"])
+            return all_obs, all_prices
     obs: List[Dict[str, Any]] = []
     with open(os.path.join(outdir, "beobachtungen.jsonl"), "r", encoding="utf-8") as fh:
         for line in fh:

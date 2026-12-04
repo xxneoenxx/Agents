@@ -221,6 +221,24 @@ aber 486 Wallets in mindestens zwei, 38 sogar in fünf oder mehr Coins, Stoff zu
 Indikator hilft, ist noch nicht bewiesen.** Er ändert die Signale nicht und wird im Papiertest mitgeschrieben.
 `python3 -m memetracker wallets` zeigt, was der Radar bisher gelernt hat.
 
+## Dauer-Lernen: Der Bot sammelt Lerndaten, während er läuft
+
+Der Server schreibt nebenbei kompakte Lerndaten in den Ordner `lerndaten/` (ein Unterordner pro Tag): jeden tief
+geprüften Coin mit allen Kennzahlen, Sicherheitsprüfung, News-Thema und Smart-Money-Indikator (je Coin höchstens
+alle 2 Minuten, Kaufsignale immer) und alle 30 Sekunden die Kurse dieser Coins. Das ist dasselbe Format wie beim
+Papiertest. So entsteht mit jedem Tag Dauerbetrieb ein größerer Datensatz, ohne dass du extra etwas startest.
+
+Auswerten, über alle Tage zusammen oder für einen Tag:
+
+```
+python3 -m memetracker auswertung --ordner lerndaten --bericht lernbericht.md
+python3 -m memetracker auswertung --ordner lerndaten/2026-12-05
+```
+
+Der Bericht zeigt dann zum Beispiel, wie die Kaufregeln „wie die Pushs“ abgeschnitten haben, ob Coins mit
+News-Thema besser liefen und wie Holder-Verteilung und Rugs zusammenhängen. Etwa 30 MB pro Tag, Tagesordner älter
+als 60 Tage werden gelöscht. Einstellungen unter `learning` (`enabled: false` schaltet es ab).
+
 ## iPhone-App mit Push-Benachrichtigungen
 
 Die App heißt **Meme Radar**. Sie ist eine Web-App: Du fügst sie über Safari zum Home-Bildschirm hinzu,
@@ -386,6 +404,7 @@ Häufige Anpassungen:
 | `signal_log_plan.json` | Gespeicherte Ergebnisse der Bilanz nach Handelsplan (je Signal einmal berechnet) |
 | `.memetracker_news.json` | Merkt sich, welche News-Themen schon gemeldet wurden |
 | `.memetracker_wallets.json` | Gedächtnis des Wallet-Radars (bewertete Käufe je Wallet) |
+| `lerndaten/` | Lerndaten des Servers, ein Ordner pro Tag (für `auswertung --ordner lerndaten`) |
 | `signale.json` | Letzter Scan für die App, damit nach einem Neustart sofort Daten da sind |
 | `.memetracker_server.json` | **Geheim:** Zugangsschlüssel und Push-Schlüssel des Servers. Nicht weitergeben. |
 | `push_subscriptions.json` | Für Push angemeldete Geräte |

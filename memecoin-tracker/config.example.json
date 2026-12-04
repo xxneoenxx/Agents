@@ -122,6 +122,14 @@
     "min_win_rate": 0.55,
     "signal_window_minutes": 10
   },
+  "learning": {
+    "_kommentar": "Dauer-Lernen: Der Server schreibt kompakte Lerndaten (tief geprüfte Coins + Kurse) in lerndaten/JJJJ-MM-TT. Auswertung mit: python3 -m memetracker auswertung --ordner lerndaten",
+    "enabled": true,
+    "dir": "lerndaten",
+    "sample_seconds": 120,
+    "poll_seconds": 30,
+    "keep_days": 60
+  },
   "daily_report_hour": 21,
   "watch_interval_seconds": 30,
   "html_report": "signale.html",
