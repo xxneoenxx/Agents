@@ -115,6 +115,15 @@ class RuleTest(unittest.TestCase):
         taxed = run_trades([hit], {"solana:a": series}, delay=60, cost=0.02, horizon_min=10)
         self.assertAlmostEqual(plain[0]["net"] - taxed[0]["net"], 0.08)
 
+    def test_trade_with_data_gap_is_not_evaluated(self):
+        """Fällt die Aufzeichnung aus, darf nicht der erste Kurs nach der Lücke als Verkaufskurs zählen."""
+        from memetracker.analysis import simulate
+        t0 = 1_796_400_000
+        ok = [(t0 + i * 30, 1.0, 50_000) for i in range(60)]
+        self.assertIsNotNone(simulate(ok, t0, delay=60, horizon_min=10, exit_delay=30))
+        gap = [(t0 + i * 30, 1.0, 50_000) for i in range(8)] + [(t0 + 2400 + i * 30, 1.5, 50_000) for i in range(40)]
+        self.assertIsNone(simulate(gap, t0, delay=60, horizon_min=10, exit_delay=30))
+
     def test_current_rule(self):
         self.assertTrue(matches(self.feature(), V1_BUY_RULE))
         for bad in ({"holders": 100}, {"danger": True}, {"h1": 350}, {"upb": 10}, {"stage": "rejected"},

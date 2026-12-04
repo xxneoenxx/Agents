@@ -26,6 +26,9 @@ HORIZONS = (5, 10, 20, 30)
 MIN_TRADABLE_LIQ = 1_000      # darunter ist ein Kurs nicht handelbar (toter oder leergezogener Pool)
 RETURN_CAP = 1.0              # für robuste Durchschnitte: Gewinne über +100 % zählen nur als +100 %
 MAX_TICK_JUMP = 50            # mehr als x-fach in 30 s: kein echter Kurs (z. B. gefälschter Stablecoin)
+# Größte erlaubte Lücke in einer Kursreihe während eines Trades. Fällt die Aufzeichnung aus (Neustart, Rechner aus),
+# ist der Trade nicht beobachtbar – sonst würde der erste Kurs nach der Lücke als Verkaufskurs zählen.
+MAX_PRICE_GAP_S = 180
 
 
 # ---------------------------------------------------------------------------
@@ -170,6 +173,10 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
     end_ts = entry_ts + horizon_min * 60
     if times[-1] < end_ts + exit_delay - 45:
         return None  # Beobachtungsfenster noch nicht abgeschlossen
+    j_end = bisect.bisect_right(times, end_ts + exit_delay + 60)
+    window = times[i:j_end + 1]
+    if any(b - a > MAX_PRICE_GAP_S for a, b in zip(window, window[1:])):
+        return None  # Datenlücke im Trade-Fenster (z. B. Aufzeichnung ausgefallen): nicht auswertbar
     rets_at: Dict[int, Optional[float]] = {}
     max_ret, min_ret = 0.0, 0.0
     exit_ret: Optional[float] = None
