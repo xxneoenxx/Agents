@@ -495,8 +495,16 @@ Häufige Anpassungen:
 
 ## Grenzen (ehrlich)
 
+- **Noch kein nachgewiesener Vorteil.** Auf den wirklich neuen Daten des sechsten Papiertests lag die aktuelle
+  Regel bei 5 Trades und −5,0 % je Trade. Ob sie nach Kosten im Plus ist, zeigt erst die Bilanz nach rund 370
+  Kaufsignalen (2–3 Wochen Dauerbetrieb).
 - **Keine Vorhersage.** Der Tracker erkennt Momentum, also Coins, die gerade laufen. Ob sie weiterlaufen,
-  weiß niemand.
+  weiß niemand. Messbar ist, wie stark sich ein Coin bewegt und wie hoch das Rug-Risiko ist, nicht die Richtung.
+- **Die Kosten sind die größte Hürde.** Bei 15 € Einsatz kostet Fomo rund 4 % pro Trade (Kauf + Verkauf plus
+  Slippage), ein Trade muss also erst einmal 4 % steigen. Auch außerhalb dieser Tests machten Fomo-Gebühren rund
+  ein Drittel der Gewinner-Wallets zu Verlierern.
+- **Am Ausstieg lässt sich wenig drehen.** Über 211 passende Einstiege war keine Ausstiegsregel messbar besser als
+  der Plan; 93 % der Trades enden durch die 10-Minuten-Grenze.
 - **Base, BNB und Monad:** Die freien Datenquellen liefern dort weniger Meme-Kandidaten als auf Solana.
   Coins, die du in Fomo entdeckst, kannst du mit `check <ADRESSE>` trotzdem voll prüfen.
 - **Kostenlose APIs:** Die Quellen haben Rate-Limits. Fällt eine aus, wird der Token als „ungeprüft“
