@@ -213,7 +213,8 @@ kommen.
 - **Ausstiegsmeldungen:** Push und Telegram bei Ziel +50 %, Notbremse −25 %, Rug-Alarm (Liquidität seit dem Signal
   um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`.
 - **Rug-Risiko-Ampel:** hoch (⛔ oder ≥ 3 Warnzeichen) / mittel (1–2 Warnzeichen oder < 1.000 Holder) / niedrig.
-  Rug binnen 30 min: 14,5 % / 2,7 % / 0 % (6 Phasen, 2.262 Messpunkte, „niedrig“ in allen Phasen ohne Rug).
+  Rug binnen 30 min: 11,9 % / 3,9 % / 0 % (6 Phasen bis zum Abend des 4.12., 2.666 Messpunkte, 232 Coins,
+  „niedrig“ in allen Phasen ohne Rug; mit dem Zwischenstand am Mittag waren es 14,5 % / 2,7 % / 0 %).
 - **Rug-Warnzeichen als Hinweis:** viele Käufe pro Käufer, sehr hoher Käuferanteil, hoher Umschlag, jünger als
   2 Stunden. In der App unter „Markt-Warnungen“, in der Push-Nachricht ab 3 Warnzeichen.
 - **News-Radar:** erkennt Themen mit Meme-Potenzial in Google News, Krypto-News, Wikipedia- und CoinGecko-Trends,

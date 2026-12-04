@@ -355,8 +355,9 @@ def rug_warnings(m: Market, cfg: Dict[str, Any]) -> List[str]:
     return out
 
 
-# Papiertest (6 Phasen, 2.262 Entscheidungen): Rug binnen 30 min bei "hoch" 14,5 %, "mittel" 2,7 %, "niedrig" 0 %.
-RISK_STATS = {"hoch": "14,5 %", "mittel": "2,7 %", "niedrig": "0 %"}
+# Papiertest (6 Phasen bis 4.12. abends, 2.666 Messpunkte, 232 Coins, je Coin höchstens alle 5 min): Rug binnen
+# 30 min bei "hoch" 11,9 %, "mittel" 3,9 %, "niedrig" 0 % (in allen sechs Phasen ohne Rug).
+RISK_STATS = {"hoch": "11,9 %", "mittel": "3,9 %", "niedrig": "0 %"}
 
 
 def risk_rating(safety: Optional[SafetyReport], cautions: List[str], cfg: Dict[str, Any]) -> Dict[str, Any]:

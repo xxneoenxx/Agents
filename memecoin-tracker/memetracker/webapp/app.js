@@ -424,7 +424,7 @@ function detail(t, { refreshable = true } = {}) {
 
   ${t.risk && t.risk.rug_rate ? `<h3 class="section-title">Rug-Risiko</h3>
     <div class="panel"><p><span class="risk r-${esc(t.risk.level)}">${esc(t.risk.level)}</span> ${esc((t.risk.reasons || []).join(' · '))}</p>
-    <p class="note">Im Papiertest wurde bei „${esc(t.risk.level)}“ in ${esc(t.risk.rug_rate)} der Fälle binnen 30 Minuten ausgeräumt (hoch 14,5 % · mittel 2,7 % · niedrig 0 %). Das sagt etwas über das Risiko, nicht über den Gewinn.</p></div>` : ''}
+    <p class="note">Im Papiertest wurde bei „${esc(t.risk.level)}“ in ${esc(t.risk.rug_rate)} der Fälle binnen 30 Minuten ausgeräumt (hoch 11,9 % · mittel 3,9 % · niedrig 0 %). Das sagt etwas über das Risiko, nicht über den Gewinn.</p></div>` : ''}
 
   ${(t.checklist || []).length ? `<h3 class="section-title">Signal-Check</h3>
     <div class="panel"><ul class="items">${t.checklist.map((c) => `<li class="${c.ok ? 'ok' : 'no'}">${esc(c.label)}: <b>${esc(c.value)}</b> <small>(nötig ${esc(c.need)})</small></li>`).join('')}</ul></div>` : ''}
