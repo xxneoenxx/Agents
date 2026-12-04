@@ -289,7 +289,8 @@ RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", V
 # Kandidaten, die erst auf neuen Daten (Lerndaten des Servers) beweisen müssen, dass sie besser sind.
 # v6?: v3 ohne Rug-Risiko "hoch" (kein ⛔, keine verdächtige Verteilung, weniger als 3 Rug-Warnzeichen). Auf den
 # 6 Phasen vom 3./4.12. live-nah 16 Trades, +7,8 % je Trade – aber auf denselben Daten ausgesucht.
-CANDIDATE_RULES = (("v6?", {**V3_BUY_RULE, "no_high_risk": True}),)
+# Wie die Live-Regel ohne Coins mit mehr als 2 % Token-Steuer – so würde der Kandidat im Bot laufen.
+CANDIDATE_RULES = (("v6?", {**V3_BUY_RULE, "no_high_risk": True, "max_tax": 2.0}),)
 
 
 def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
