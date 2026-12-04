@@ -225,7 +225,31 @@ Für neue Schwellen braucht es künftig deutlich mehr Trades, also Papiertests �
 Signale in der neuen Bilanz nach Handelsplan. Die heute geänderte Holder-Grenze (1.000) ist durch die Rug-Raten über
 alle Coins begründet, steht aber genauso unter Beobachtung.
 
-## 9. Offene Fragen
+## 9. Fahrplan zur Profitabilität
+
+**Wie viele Trades braucht ein Beweis?** Ein einzelner Trade schwankt um rund 29 % (Standardabweichung, v5
+live-nah). Um einen Vorteil von +3 % pro Trade mit 95 % Sicherheit nachzuweisen, braucht es rund 370 Trades, für
++5 % rund 130. v5 liefert bei Dauerbetrieb etwa 20 Kaufsignale am Tag. Ein belastbares Urteil braucht also
+**1–3 Wochen** echter Signale, nicht ein paar Stunden. Auch mit einer lockereren Regel (18 erste Signale) trennte
+kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 gut aussah, kippte auf 5–6.
+
+**Der Plan:**
+
+1. **Messen statt raten:** Server dauerhaft laufen lassen. Die Bilanz nach Handelsplan und die Tagesbilanz um
+   21 Uhr zeigen für jedes echte Kaufsignal, was der Plan mit Gebühr gebracht hätte. Nach 2–3 Wochen
+   (300+ Signale) gibt es ein ehrliches Urteil.
+2. **Neue Informationen sammeln:** Der Wallet-Radar baut sein Gedächtnis auf (welche Wallets kaufen früh in
+   später steigende Coins), der News-Radar schreibt die Themen mit. Beide werden in den Auswertungen erst nach ein
+   paar Tagen aussagekräftig. Die bisherigen Merkmale sagen nur die Stärke einer Bewegung voraus, nicht die
+   Richtung. Ein Vorteil muss also aus neuen Daten kommen, am ehesten aus dem Verhalten der Käufer.
+3. **Kosten im Blick behalten:** Bei 15 € frisst Fomo rund 4 % pro Trade. Jeder Prozentpunkt weniger Kosten zählt
+   so viel wie ein Prozentpunkt mehr Vorteil.
+4. **Risiko klein halten:** 15 € pro Trade, bis die Bilanz über viele Signale im Plus ist. Rug-Filter (FLAT,
+   Holder ≥ 1.000) und schnelle Ausstiegsmeldungen begrenzen die großen Verluste.
+5. **Nicht mehr nachschärfen auf wenigen Trades:** Neue Schwellen erst, wenn sie sich auf neuen Daten mit
+   genügend Trades bestätigen.
+
+## 10. Offene Fragen
 
 - **Wallet-Daten:** Gleichblock-Verkäufe und gleich große Verkäufe waren bei den Rugs vom 3.12. deutlich zu sehen.
   Ob das vorher verlässlich warnt, wird gerade mit Trade-Daten aus dem sechsten Papiertest geprüft.
