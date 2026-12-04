@@ -398,11 +398,12 @@ class AppContext:
                     # grob: ca. 1,3 KB je Zeile, komprimiert etwa 7× kleiner
                     rows += os.path.getsize(plain) // 1300 if os.path.exists(plain) else 0
                     rows += os.path.getsize(packed) * 7 // 1300 if os.path.exists(packed) else 0
-        plan = (bilanz or {}).get("plan_summary") or {}
+        plan = (bilanz or {}).get("plan_all") or (bilanz or {}).get("plan_summary") or {}
         return {"wallets": self.wallets.book.summary() if self.wallets.enabled else None,
                 "learning_days": days, "learning_rows": rows,
                 "news_topics": len(self.news.topics) if self.news.enabled else None,
-                "plan_trades": plan.get("count", 0), "proof_trades": self.PROOF_TRADES}
+                "plan_trades": plan.get("count", 0), "plan_avg_net": plan.get("avg_net"),
+                "proof_trades": self.PROOF_TRADES}
 
 
 def daily_report_due(state: AlertState, cfg: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
@@ -437,6 +438,12 @@ def send_daily_report(ctx: "AppContext", day: str, telegram: bool, say: Callable
         msg = {"title": "📊 Tagesbilanz: keine Kaufsignale heute", "body": ""}
     if mine:
         msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + "📓 Dein Tagebuch: " + mine
+    total = data.get("plan_all") or {}
+    if total.get("count"):
+        avg = f"{total['avg_net']:+.1f}".replace(".", ",")
+        msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + (
+            f"📈 Nachweis: {total['count']} von {AppContext.PROOF_TRADES} Kaufsignalen nach Plan bewertet, "
+            f"bisher Ø netto {avg} %")
     if check:
         msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + "🧠 Lern-Check (letzte 14 Tage, wie die Pushs): " + check
     say(f"{msg['title']} – {msg['body']}", False)

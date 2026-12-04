@@ -536,7 +536,7 @@ function learningBox(l) {
   const share = Math.round(done / (l.proof_trades || 370) * 100);
   return `<h3 class="section-title">🧠 Was der Bot lernt</h3>
   <div class="panel">
-    <p><b>Nachweis:</b> ${esc(done)} von ${esc(l.proof_trades)} Kaufsignalen nach Plan bewertet (${esc(share)} %)</p>
+    <p><b>Nachweis:</b> ${esc(done)} von ${esc(l.proof_trades)} Kaufsignalen nach Plan bewertet (${esc(share)} %)${l.plan_avg_net != null ? `, bisher Ø netto <span class="${cls(l.plan_avg_net)}">${pct(l.plan_avg_net)}</span>` : ''}</p>
     <div class="meter ${share >= 100 ? 'hi' : share >= 30 ? 'mid' : 'lo'}" style="margin:-4px 0 10px"><i style="width:${Math.max(2, share)}%"></i></div>
     ${l.wallets ? `<p><b>Wallet-Radar:</b> ${num(w.wallets)} Wallets gesehen · ${num(w.rated)} bewertet · ${num(w.smart)} Smart Money · ${num(w.pending)} warten auf Bewertung</p>` : ''}
     <p><b>Lerndaten:</b> ${esc(l.learning_days)} Tag${l.learning_days === 1 ? '' : 'e'} gesammelt${l.learning_rows ? ` (ca. ${num(l.learning_rows)} Messpunkte)` : ''}</p>

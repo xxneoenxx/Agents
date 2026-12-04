@@ -180,6 +180,25 @@ class JournalServerTest(TempDirTest):
         self.ctx.apply_watch_ops()
         self.assertNotIn(key, self.ctx.watch.open)
 
+    def test_daily_report_contains_journal_and_progress(self):
+        from unittest import mock
+        from memetracker.server import send_daily_report
+        day = time.strftime("%Y-%m-%d")
+        now = time.time()
+        self.ctx.journal.buy("solana", ADDR, "PEPE", 0.001, 50_000, now=now - 600, signal_ts=now - 650)
+        self.ctx.journal.sell("solana", ADDR, 0.0011, 50_000, now=now - 60, proceeds_eur=16.5)
+        sent = []
+        self.ctx.scanner.gecko = None
+        self.ctx.push.notify_payload = lambda payload, signal: sent.append(payload) or 1
+        bilanz = {"rows": [{"time": f"{day} 10:00:00", "plan": {"exit": "zeit", "net_pct": -2.0}}],
+                  "plan_summary": {"count": 1}, "plan_all": {"count": 42, "avg_net": -1.25}}
+        with mock.patch("memetracker.server.compute_bilanz", return_value=bilanz):
+            send_daily_report(self.ctx, day, telegram=False, say=lambda m, e: None)
+        body = sent[0]["body"]
+        self.assertIn("📓 Dein Tagebuch: 1 Trade · Ø netto +10,0 % · +1,50 € · Kauf im Median 50 s nach der Push", body)
+        self.assertIn("📈 Nachweis: 42 von 370 Kaufsignalen nach Plan bewertet, bisher Ø netto −1,2 %".replace("−", "-"),
+                      body.replace("−", "-"))
+
     def test_buy_without_price_is_still_recorded(self):
         self.ctx.scanner.dex = None  # DexScreener nicht erreichbar
         trade = self.ctx.journal_buy("solana", ADDR, symbol="PEPE")

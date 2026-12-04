@@ -485,14 +485,16 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50, gecko: Any = 
     Zeit, mit Fomo-Gebühr) aus Minutenkerzen. Fertige Ergebnisse werden gespeichert, pro Aufruf höchstens
     ``max_new`` neue Abfragen.
     """
-    first: Dict[str, Dict[str, str]] = {}
+    # Jede Kauf-Push zählt einzeln: Nach der Push-Sperre (2 h) darf derselbe Coin erneut gemeldet werden.
+    signals: Dict[str, Dict[str, str]] = {}
     for row in read_log(cfg["signal_log"]):
         if row.get("signal") in ("BUY", "STRONG_BUY"):
-            first.setdefault(f"{row['chain']}:{row['adresse']}", row)
+            signals.setdefault(f"{row['chain']}:{row['adresse']}@{row['zeit']}", row)
+    recent = sorted(signals.values(), key=lambda r: r["zeit"], reverse=True)[:limit]
 
     by_chain: Dict[str, List[str]] = {}
-    for row in first.values():
-        if row["chain"] in CHAINS:
+    for row in recent:
+        if row["chain"] in CHAINS and row["adresse"] not in by_chain.get(row["chain"], []):
             by_chain.setdefault(row["chain"], []).append(row["adresse"])
     now: Dict[str, Any] = {}
     for chain, addrs in by_chain.items():
@@ -500,7 +502,8 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50, gecko: Any = 
             now[market.key.lower()] = market
 
     rows: List[Dict[str, Any]] = []
-    for key, row in sorted(first.items(), key=lambda kv: kv[1]["zeit"], reverse=True)[:limit]:
+    for row in recent:
+        key = f"{row['chain']}:{row['adresse']}"
         then = _float(row.get("preis_usd"))
         market = now.get(key.lower())
         current = market.price_usd if market else None
@@ -520,7 +523,7 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50, gecko: Any = 
 
     plan = cfg.get("trade_plan") or {}
     if gecko is not None and rows:
-        _attach_plan(cfg, rows, first, gecko, plan, max_new)
+        _attach_plan(cfg, rows, signals, gecko, plan, max_new)
 
     changes = [r["change_pct"] for r in rows if r["change_pct"] is not None]
     summary = None
@@ -533,10 +536,25 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50, gecko: Any = 
             "big_wins": sum(1 for x in changes if x >= 50),
             "big_losses": sum(1 for x in changes if x <= -50),
         }
-    return {"rows": rows, "summary": summary, "plan_summary": _plan_summary(rows, plan)}
+    return {"rows": rows, "summary": summary, "plan_summary": _plan_summary(rows, plan),
+            "plan_all": _plan_summary_all(cfg, plan)}
 
 
-def _attach_plan(cfg: Dict[str, Any], rows: List[Dict[str, Any]], first: Dict[str, Dict[str, str]], gecko: Any,
+def _plan_summary_all(cfg: Dict[str, Any], plan: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Ergebnis nach Plan über alle je bewerteten Kaufsignale (gespeichert), nicht nur die letzten in der Liste –
+    das zählt für den Nachweis (rund 370 Trades)."""
+    path = _plan_cache_path(cfg)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            cache = json.load(fh) or {}
+    except (OSError, ValueError):
+        return None
+    return _plan_summary([{"plan": v} for v in cache.values() if isinstance(v, dict)], plan)
+
+
+def _attach_plan(cfg: Dict[str, Any], rows: List[Dict[str, Any]], signals: Dict[str, Dict[str, str]], gecko: Any,
                  plan: Dict[str, Any], max_new: int) -> None:
     path = _plan_cache_path(cfg)
     cache: Dict[str, Any] = {}
@@ -551,8 +569,8 @@ def _attach_plan(cfg: Dict[str, Any], rows: List[Dict[str, Any]], first: Dict[st
     now = time.time()
     for r in rows:
         key = f"{r['chain']}:{r['address']}"
-        log_row = first.get(key) or {}
         ck = f"{key}@{r['time']}"
+        log_row = signals.get(ck) or {}
         if ck in cache:
             r["plan"] = cache[ck]
             continue

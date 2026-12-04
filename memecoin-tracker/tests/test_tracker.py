@@ -794,6 +794,44 @@ class BilanzPlanTest(unittest.TestCase):
             self.assertIsNone(compute_bilanz(cfg, dex)["plan_summary"])  # ohne Kursquelle kein Plan-Ergebnis
 
 
+class BilanzEveryPushTest(unittest.TestCase):
+    def test_repeat_pushes_count_and_all_time_summary(self):
+        """Nach der Push-Sperre darf derselbe Coin wieder gemeldet werden – jede Push ist ein eigener Trade."""
+        import csv
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = {**CFG, "signal_log": os.path.join(tmp, "log.csv")}
+            ev = evaluate(make_market(price_usd=1.0), clean_report(), CFG)
+            ev.signal = "BUY"
+            log_signal(cfg["signal_log"], ev)
+            row = read_log(cfg["signal_log"])[0]
+            base = time.time() - 6 * 3600
+            rows = []
+            for hours in (0, 3):   # zwei Pushs desselben Coins, 3 h auseinander
+                rows.append({**row, "zeit": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(base + hours * 3600))})
+            with open(cfg["signal_log"], "w", encoding="utf-8", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=list(row.keys()), delimiter=";")
+                w.writeheader()
+                w.writerows(rows)
+
+            class WindowGecko:  # liefert Minutenkerzen passend zum angefragten Zeitfenster
+                calls = 0
+
+                def ohlcv_minute(self, chain, pool, before_ts, limit=20):
+                    self.calls += 1
+                    start = int((before_ts - limit * 60) // 60 * 60)
+                    return candles(start, [1.0] * limit)
+
+            gecko = WindowGecko()
+            dex = FakeDex([make_market(price_usd=1.0)])
+            data = compute_bilanz(cfg, dex, gecko=gecko)
+            self.assertEqual(len(data["rows"]), 2)
+            self.assertEqual(data["plan_all"]["count"], 2)
+            only_last = compute_bilanz(cfg, dex, limit=1, gecko=gecko)
+            self.assertEqual(len(only_last["rows"]), 1)
+            self.assertEqual(only_last["plan_summary"]["count"], 1)
+            self.assertEqual(only_last["plan_all"]["count"], 2)   # Nachweis zählt alle je bewerteten Signale
+
+
 class DailyReportTest(unittest.TestCase):
     def test_summary_of_todays_signals(self):
         from memetracker.alerts import daily_summary
