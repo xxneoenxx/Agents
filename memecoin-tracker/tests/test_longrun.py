@@ -141,6 +141,15 @@ class LearningDataTest(unittest.TestCase):
         obs2, _ = load_recent(self.root, days=1)  # nur der letzte Tag
         self.assertEqual(len(obs2), 1)
 
+    def test_load_only_last_days(self):
+        for day in (2, 3, 4):
+            self.write_day(time.mktime((2026, 12, day, 12, 0, 0, 0, 0, -1)))
+        self.assertEqual(len(load(self.root)[0]), 3)
+        obs, prices = load(self.root, 2)
+        self.assertEqual(len(obs), 2)
+        self.assertEqual(sum(len(v) for v in prices.values()), 2)
+        self.assertGreaterEqual(min(r["ts"] for r in obs), time.mktime((2026, 12, 3, 0, 0, 0, 0, 0, -1)))
+
     def test_late_rows_are_appended_to_existing_archive(self):
         yesterday = time.mktime((2026, 12, 3, 12, 0, 0, 0, 0, -1))
         today = time.mktime((2026, 12, 4, 12, 0, 0, 0, 0, -1))

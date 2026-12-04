@@ -54,11 +54,15 @@ def _read_jsonl(paths: List[str]) -> Iterable[Dict[str, Any]]:
             continue
 
 
-def load(outdir: str) -> Tuple[List[Dict[str, Any]], Dict[str, List[Tuple[float, Optional[float], Optional[float]]]]]:
-    """Papiertest-Ordner laden. Ein Ordner mit Tagesordnern (Lerndaten des Servers) wird zusammengeführt."""
+def load(outdir: str, days_limit: Optional[int] = None
+         ) -> Tuple[List[Dict[str, Any]], Dict[str, List[Tuple[float, Optional[float], Optional[float]]]]]:
+    """Papiertest-Ordner laden. Ein Ordner mit Tagesordnern (Lerndaten des Servers) wird zusammengeführt, auf Wunsch
+    nur die letzten ``days_limit`` Tage (alle Tage auf einmal brauchen nach Wochen mehrere GB Arbeitsspeicher)."""
     if not has_data(outdir):
         days = sorted(d for d in (os.listdir(outdir) if os.path.isdir(outdir) else [])
                       if has_data(os.path.join(outdir, d)))
+        if days_limit:
+            days = days[-days_limit:]
         if days:
             all_obs: List[Dict[str, Any]] = []
             all_prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
@@ -525,9 +529,11 @@ def bucket_table(rows, prices, feature: str, edges: List[float], label: str, **k
 
 def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Optional[float] = None,
            rule_file: Optional[str] = None, budget: float = 100.0,
-           fee: Optional[float] = None) -> Tuple[str, Dict[str, Any]]:
-    obs, prices = load(outdir)
+           fee: Optional[float] = None, days: Optional[int] = None) -> Tuple[str, Dict[str, Any]]:
+    obs, prices = load(outdir, days)
     rows = [features(r) for r in obs]
+    n_scans = len({r["ts"] for r in obs})
+    del obs  # Rohdaten werden ab hier nicht mehr gebraucht (spart bei Lerndaten viel Speicher)
     if not rows:
         return "Keine Daten.", {}
     add_market_regime(rows)
@@ -539,7 +545,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     import time as _t
     add("# Auswertung Papiertest\n")
     add(f"Zeitraum: {_t.strftime('%d.%m. %H:%M', _t.localtime(t0))} – {_t.strftime('%H:%M', _t.localtime(t1))} · "
-        f"{len({r['ts'] for r in obs})} Scans · {len({f['key'] for f in rows})} Coins beobachtet · "
+        f"{n_scans} Scans · {len({f['key'] for f in rows})} Coins beobachtet · "
         f"{len({f['key'] for f in deep})} davon tief geprüft · {sum(len(v) for v in prices.values())} Kurspunkte")
     add(f"Annahmen: Einstieg {delay:.0f} s nach dem Signal, {cost * 100:.0f} % Kosten pro Trade (Kauf+Verkauf), "
         "Ausstieg nach 30 min (ohne TP/SL, wenn nicht anders angegeben), Rug = Liquidität < 25 % bzw. < 1.000 $ "

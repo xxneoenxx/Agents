@@ -248,8 +248,12 @@ Auswerten, über alle Tage zusammen oder für einen Tag:
 
 ```
 python3 -m memetracker auswertung --ordner lerndaten --bericht lernbericht.md
+python3 -m memetracker auswertung --ordner lerndaten --tage 14
 python3 -m memetracker auswertung --ordner lerndaten/2026-12-05
 ```
+
+Standardmäßig rechnet die Auswertung die letzten 7 Tage (`--tage 0` = alle). Alle Tage auf einmal brauchen nach
+einigen Wochen mehrere GB Arbeitsspeicher; der Lern-Check am Abend liest die Daten dagegen schrittweise.
 
 Der Bericht zeigt dann zum Beispiel, wie die Kaufregeln „wie die Pushs“ abgeschnitten haben, ob Coins mit
 News-Thema besser liefen und wie Holder-Verteilung und Rugs zusammenhängen. Etwa 30 MB pro Tag. Abgeschlossene Tage

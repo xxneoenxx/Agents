@@ -341,7 +341,7 @@ def cmd_auswertung(args, cfg) -> int:
         split = today.timestamp()
     text, result = report(args.ordner, cost=args.kosten / 100, delay=args.verzoegerung, train_until=split,
                           rule_file=args.regel, budget=args.budget,
-                          fee=args.gebuehr / 100 if args.gebuehr is not None else None)
+                          fee=args.gebuehr / 100 if args.gebuehr is not None else None, days=args.tage or None)
     print(text)
     if args.bericht:
         with open(args.bericht, "w", encoding="utf-8") as fh:
@@ -421,6 +421,9 @@ def build_parser() -> argparse.ArgumentParser:
     aw.add_argument("--budget", type=float, default=100.0, help="Startbudget in Euro")
     aw.add_argument("--gebuehr", type=float, default=None,
                     help="fester Gebührensatz pro Kauf/Verkauf in %% (Standard: Fomo-Staffel nach Ordergröße)")
+    aw.add_argument("--tage", type=int, default=7,
+                    help="bei Lerndaten (Ordner mit Tagesordnern): nur die letzten N Tage (0 = alle, braucht viel "
+                         "Arbeitsspeicher)")
 
     sv = sub.add_parser("server", help="iPhone-App + Push-Benachrichtigungen")
     sv.add_argument("--host", help="Standard: 127.0.0.1 (0.0.0.0 = im WLAN erreichbar)")
