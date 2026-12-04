@@ -203,7 +203,8 @@ die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vo
 > Token-Steuer), wurden aus 100 € mit der aktuellen Regel v5 über alle sechs Phasen 111,53 € (12 Trades, +6,4 % je
 > Trade). Auf den wirklich neuen Daten des sechsten Tests waren es aber 5 Trades mit im Schnitt −5,9 %. **Ein Vorteil ist damit nicht bewiesen**,
 > dafür braucht es rund 370 bewertete Kaufsignale (2–3 Wochen Dauerbetrieb). Gut belegt ist die Rug-Erkennung
-> (Ampel, FLAT, Holder-Grenze) und dass die Kosten (Fomo rund 4 %, Token-Steuern) die größte Hürde sind.
+> (Ampel, FLAT, Holder-Grenze) und dass die Kosten (Fomo rund 4 %, Börse rund 1 %, Token-Steuern) die größte
+> Hürde sind.
 > Alles Gemessene steht in [`ERKENNTNISSE.md`](ERKENNTNISSE.md) und [`PAPIERTEST.md`](PAPIERTEST.md).
 
 | Signal | Bedeutung |
@@ -518,8 +519,8 @@ Häufige Anpassungen:
   Kaufsignalen (2–3 Wochen Dauerbetrieb).
 - **Keine Vorhersage.** Der Tracker erkennt Momentum, also Coins, die gerade laufen. Ob sie weiterlaufen,
   weiß niemand. Messbar ist, wie stark sich ein Coin bewegt und wie hoch das Rug-Risiko ist, nicht die Richtung.
-- **Die Kosten sind die größte Hürde.** Bei 15 € Einsatz kostet Fomo rund 4 % pro Trade (Kauf + Verkauf plus
-  Slippage), ein Trade muss also erst einmal 4 % steigen. Auch außerhalb dieser Tests machten Fomo-Gebühren rund
+- **Die Kosten sind die größte Hürde.** Bei 15 € Einsatz kostet Fomo rund 4 % pro Trade (Kauf + Verkauf), dazu
+  rund 1 % Pool-Gebühr der Börse und Slippage – ein Trade muss also erst einmal gut 5 % steigen. Auch außerhalb dieser Tests machten Fomo-Gebühren rund
   ein Drittel der Gewinner-Wallets zu Verlierern.
 - **Am Ausstieg lässt sich wenig drehen.** Über 211 passende Einstiege war keine Ausstiegsregel messbar besser als
   der Plan; 93 % der Trades enden durch die 10-Minuten-Grenze.

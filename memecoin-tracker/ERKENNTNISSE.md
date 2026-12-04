@@ -345,7 +345,7 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
    später steigende Coins), der News-Radar schreibt die Themen mit. Beide werden in den Auswertungen erst nach ein
    paar Tagen aussagekräftig. Die bisherigen Merkmale sagen nur die Stärke einer Bewegung voraus, nicht die
    Richtung. Ein Vorteil muss also aus neuen Daten kommen, am ehesten aus dem Verhalten der Käufer.
-3. **Kosten im Blick behalten:** Bei 15 € frisst Fomo rund 4 % pro Trade. Jeder Prozentpunkt weniger Kosten zählt
+3. **Kosten im Blick behalten:** Bei 15 € fressen Fomo und die Börse rund 5 % pro Trade. Jeder Prozentpunkt weniger Kosten zählt
    so viel wie ein Prozentpunkt mehr Vorteil. Coins mit Token-Steuer sind deshalb raus.
 4. **Die eigene Ausführung messen:** Das Trade-Tagebuch zeigt, ob du wirklich in 60 s kaufst und was nach allen
    Kosten bei dir ankommt. Liegt dein Ergebnis klar unter der Bilanz nach Plan, liegt es an der Ausführung, nicht an
