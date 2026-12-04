@@ -552,10 +552,18 @@ def make_handler(ctx: AppContext):
 
         # -- GET ---------------------------------------------------------
         def do_GET(self) -> None:
+            try:
+                self._get()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # App hat die Verbindung vor der Antwort geschlossen (z. B. Tab zu) – kein Fehler
+
+        def _get(self) -> None:
             url = urllib.parse.urlparse(self.path)
             if url.path.startswith("/api/"):
                 try:
                     self.api_get(url.path, urllib.parse.parse_qs(url.query))
+                except (BrokenPipeError, ConnectionResetError):
+                    raise
                 except Exception as exc:  # z. B. Datenquelle fällt bei /api/token aus
                     self.send_json(502, {"error": f"Fehler beim Abruf: {str(exc)[:200]}"})
             else:
@@ -622,6 +630,12 @@ def make_handler(ctx: AppContext):
 
         # -- POST --------------------------------------------------------
         def do_POST(self) -> None:
+            try:
+                self._post()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # App hat die Verbindung vor der Antwort geschlossen
+
+        def _post(self) -> None:
             path = urllib.parse.urlparse(self.path).path
             if not self.authorized():
                 self.send_json(401, {"error": "Zugangsschlüssel fehlt oder ist falsch"})
