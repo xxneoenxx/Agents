@@ -257,6 +257,20 @@ function topicFacts(tp) {
   return bits.join(' · ');
 }
 
+function positionsBox(positions) {
+  const list = positions || [];
+  if (!list.length) return '';
+  const rows = list.map((p) => {
+    const left = p.remaining_s > 0 ? `noch ca. ${Math.ceil(p.remaining_s / 60)} min` : 'jetzt verkaufen';
+    return `<a class="pos-row" href="${tokenHref(p)}">
+      <div class="name"><b>$${esc(p.symbol)}</b><small>seit ${esc(String(p.minutes).replace('.', ','))} min · ${esc(left)}${p.target_pct ? ` · Ziel +${esc(p.target_pct)} %` : ''}${p.stop_pct ? ` · Notbremse −${esc(p.stop_pct)} %` : ''}</small></div>
+      <div class="chg ${cls(p.gain_pct)}">${p.gain_pct == null ? '–' : pct(p.gain_pct)}</div>
+    </a>`;
+  }).join('');
+  return `<div class="posbox"><div class="posbox-head">⏱️ Laufende Kaufsignale nach Plan</div>${rows}
+    <p class="note">Stand seit dem Signal. Der Bot meldet per Push, wann laut Plan verkauft wird.</p></div>`;
+}
+
 function newsBox(news) {
   const topics = ((news || {}).topics || []).slice(0, 4);
   if (!topics.length) return '';
@@ -310,6 +324,7 @@ function viewSignals() {
     : '<div class="empty">Der erste Scan läuft gerade (ca. 1 Minute) …</div>';
   return `
     ${marketBanner(stats.market)}
+    ${positionsBox(S.data.positions)}
     ${newsBox(S.data.news)}
     <div class="chips">${chips}</div>
     <div class="list">${shown.map(card).join('') || empty}</div>

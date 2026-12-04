@@ -545,6 +545,19 @@ class TargetWatchTest(unittest.TestCase):
         hits = watch.check({key: make_market(price_usd=0.002, liquidity_usd=500)}, now=230)
         self.assertEqual([h["kind"] for h in hits], ["rug"])  # Pool leer: Rug-Alarm statt Kursziel
 
+    def test_snapshot_for_app(self):
+        key = make_market().key.lower()
+        watch = TargetWatch(CFG["trade_plan"])
+        watch.add([self.signal(price_usd=0.001)], now=0)
+        watch.check({key: make_market(price_usd=0.0012)}, now=240)
+        snap = watch.snapshot(now=240)
+        self.assertEqual(len(snap), 1)
+        self.assertAlmostEqual(snap[0]["gain_pct"], 20.0)
+        self.assertEqual(snap[0]["remaining_s"], 360)
+        self.assertEqual(snap[0]["target_pct"], 50)
+        self.assertEqual(snap[0]["stop_pct"], 25)
+        self.assertEqual(watch.snapshot(now=11 * 60 + 61), [])
+
     def test_exit_push_texts(self):
         watch = TargetWatch(CFG["trade_plan"])
         base = {"symbol": "TEST", "chain": "solana", "address": "Tok1", "signal": "BUY", "minutes": 4.0,

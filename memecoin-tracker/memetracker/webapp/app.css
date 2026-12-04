@@ -219,3 +219,12 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--safe-bott
 .topic small.ex { font-style: italic; }
 .tcoins { font-size: 13px; margin-top: 4px; }
 .tcoins a { color: var(--blue); text-decoration: none; margin-right: 6px; }
+
+/* Laufende Signale */
+.posbox { background: var(--surface); border: 1px solid var(--green); border-radius: 14px; padding: 10px 14px;
+  margin: 0 0 10px; }
+.posbox-head { font-weight: 600; font-size: 14px; }
+.pos-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line);
+  text-decoration: none; }
+.pos-row:first-of-type { margin-top: 6px; }
+.pos-row .chg { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }

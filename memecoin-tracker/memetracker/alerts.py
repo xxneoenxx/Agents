@@ -200,6 +200,23 @@ class TargetWatch:
             self.open[key] = {"ts": now, "price": m.price_usd, "liq": m.liquidity_usd, "symbol": m.symbol,
                               "chain": m.chain, "address": m.address, "signal": ev.signal, "url": m.url}
 
+    def snapshot(self, now: Optional[float] = None) -> List[Dict[str, Any]]:
+        """Laufende Signale für die App: seit wann, aktueller Stand, Restzeit bis zum Verkauf laut Plan."""
+        now = time.time() if now is None else now
+        out = []
+        for pos in sorted(self.open.values(), key=lambda p: p["ts"]):
+            age = now - pos["ts"]
+            if age > self.window:
+                continue
+            last = pos.get("last_price")
+            out.append({"symbol": pos["symbol"], "chain": pos["chain"], "address": pos["address"],
+                        "signal": pos["signal"], "since": pos["ts"], "minutes": round(age / 60, 1),
+                        "remaining_s": max(0, int(self.hold - age)),
+                        "gain_pct": round((last / pos["price"] - 1) * 100, 1) if last else None,
+                        "target_pct": round(self.target * 100) if self.target else None,
+                        "stop_pct": round(self.stop * 100) if self.stop else None, "url": pos.get("url")})
+        return out
+
     def by_chain(self) -> Dict[str, List[str]]:
         out: Dict[str, List[str]] = {}
         for pos in self.open.values():
@@ -235,6 +252,8 @@ class TargetWatch:
                 del self.open[key]  # verpasst (z. B. Bot pausiert): nicht mehr melden
                 continue
             m = markets.get(key)
+            if m is not None and getattr(m, "price_usd", None):
+                pos["last_price"], pos["last_liq"], pos["last_check"] = m.price_usd, m.liquidity_usd, now
             kind = self._kind(pos, m, age)
             if kind is None:
                 continue

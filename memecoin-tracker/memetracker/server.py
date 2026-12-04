@@ -238,6 +238,11 @@ class AppContext:
                         "server_time": time.time(), "version": __version__})
             return out
 
+    def set_positions(self, positions: List[Dict[str, Any]]) -> None:
+        """Laufende Signale (Countdown bis zum Verkauf laut Plan) in die App-Daten übernehmen."""
+        with self.lock:
+            self.payload = {**self.payload, "positions": positions}
+
     def set_payload(self, payload: Dict[str, Any]) -> None:
         with self.lock:
             self.payload = payload
@@ -289,6 +294,7 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             dispatch_targets(watch, ctx.scanner.dex, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push,
                              say=say)
             watch.add(sent)
+            ctx.set_positions(watch.snapshot())
         except Exception as exc:  # Netzwerkprobleme dürfen den Server nicht beenden
             with ctx.lock:
                 ctx.last_error = str(exc)[:300]

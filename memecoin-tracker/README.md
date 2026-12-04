@@ -125,7 +125,8 @@ automatisches Kursziel und keinen Stop-Loss. Deshalb meldet der Bot jeden Aussti
 „🎯 Ziel +50 % erreicht“, „🛑 Notbremse −25 %“, „🚨 Rug-Alarm“ (Liquidität seit dem Signal um 40 % gefallen oder
 Pool leer) und „⏱️ 10 Minuten um“. Schnell verkaufen lohnt sich: Im Backtest brachte Verkauf 60 statt 30 Sekunden
 nach dem Auslöser aus 100 € nur 47,65 € statt 67,78 €. Abschaltbar mit `exit_alerts` in `trade_plan`, die
-Rug-Schwelle mit `rug_alert_liq_drop_pct`.
+Rug-Schwelle mit `rug_alert_liq_drop_pct`. In der App stehen laufende Kaufsignale oben unter „⏱️ Laufende
+Kaufsignale nach Plan“: seit wann, Stand seit dem Signal und wie lange noch bis zum Verkauf.
 
 **Kursziel +50 %:** Steigt ein Coin innerhalb der 10 Minuten um 50 % über den Kurs beim Signal, schickt der Bot
 eine eigene Nachricht „🎯 Ziel +50 % erreicht“ (Push und Telegram). Laut Plan wird dann verkauft. Was darüber
