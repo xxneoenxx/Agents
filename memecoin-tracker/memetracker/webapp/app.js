@@ -496,12 +496,28 @@ async function runCheck() {
   }
 }
 
+function learningBox(l) {
+  if (!l) return '';
+  const w = l.wallets || {};
+  const done = Math.min(l.plan_trades || 0, l.proof_trades || 370);
+  const share = Math.round(done / (l.proof_trades || 370) * 100);
+  return `<h3 class="section-title">🧠 Was der Bot lernt</h3>
+  <div class="panel">
+    <p><b>Nachweis:</b> ${esc(done)} von ${esc(l.proof_trades)} Kaufsignalen nach Plan bewertet (${esc(share)} %)</p>
+    <div class="meter ${share >= 100 ? 'hi' : share >= 30 ? 'mid' : 'lo'}" style="margin:-4px 0 10px"><i style="width:${Math.max(2, share)}%"></i></div>
+    ${l.wallets ? `<p><b>Wallet-Radar:</b> ${count(w.wallets)} Wallets gesehen · ${count(w.rated)} bewertet · ${count(w.smart)} Smart Money · ${count(w.pending)} warten auf Bewertung</p>` : ''}
+    <p><b>Lerndaten:</b> ${esc(l.learning_days)} Tag${l.learning_days === 1 ? '' : 'e'} gesammelt${l.learning_rows ? ` (ca. ${count(l.learning_rows)} Messpunkte)` : ''}</p>
+    ${l.news_topics != null ? `<p><b>News-Radar:</b> ${esc(l.news_topics)} Themen im Blick</p>` : ''}
+    <p class="note">Ein Vorteil von +3 % je Trade lässt sich erst nach rund ${esc(l.proof_trades)} bewerteten Signalen sicher erkennen – vorher sagt die Bilanz wenig.</p>
+  </div>`;
+}
+
 function viewBilanz() {
   if (Date.now() - S.bilanzAt > 60000 && !S.bilanzLoading) setTimeout(loadBilanz, 0);
   const b = S.bilanz;
   if (!b) return '<div class="list"><div class="skeleton"></div></div>';
   if (!b.rows.length) {
-    return '<div class="empty">Noch keine Kaufsignale im Logbuch.<br>Sobald der Radar ein Kaufsignal findet, siehst du hier, wie es sich entwickelt.</div>';
+    return `${learningBox(b.learning)}<div class="empty">Noch keine Kaufsignale im Logbuch.<br>Sobald der Radar ein Kaufsignal findet, siehst du hier, wie es sich entwickelt.</div>`;
   }
   const s = b.summary;
   const tiles = s ? `
@@ -539,6 +555,7 @@ function viewBilanz() {
   return `${planTiles}${p ? '<h3 class="section-title">Seit dem Signal</h3>' : ''}${tiles}
     <h3 class="section-title">Signale</h3>
     <div class="panel">${rows}</div>
+    ${learningBox(b.learning)}
     <p class="disclaimer">„Nach Handelsplan“: Kauf 60 s nach dem Signal, dann Ziel, Notbremse oder Zeit wie im Plan,
     aus Minutenkursen, mit Fomo-Gebühr und Slippage. „Seit dem Signal“: Preis beim Signal vs. jetzt, ohne Gebühren.<br>
     Vertraue den Signalen erst, wenn sie sich über Wochen bewährt haben.</p>`;

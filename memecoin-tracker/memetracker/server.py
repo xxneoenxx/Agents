@@ -282,8 +282,28 @@ class AppContext:
         if cached is not None and expires > time.time():
             return cached
         data = compute_bilanz(self.cfg, self.scanner.dex, limit=100, gecko=self.scanner.gecko)
+        data["learning"] = self.learning_summary(data)
         self._bilanz_cache = (time.time() + 60, data)
         return data
+
+    # Für einen sicheren Nachweis von +3 % je Trade braucht es rund 370 bewertete Kaufsignale (Papiertest 4.12.)
+    PROOF_TRADES = 370
+
+    def learning_summary(self, bilanz: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Was der Bot bisher gelernt hat: Wallet-Gedächtnis, Lerndaten, News, Fortschritt zum Nachweis."""
+        days, rows = 0, 0
+        root = self.recorder.root
+        if self.recorder.enabled and os.path.isdir(root):
+            for name in os.listdir(root):
+                path = os.path.join(root, name, "beobachtungen.jsonl")
+                if os.path.exists(path):
+                    days += 1
+                    rows += max(0, os.path.getsize(path) // 1300)  # grob: ca. 1,3 KB je Zeile
+        plan = (bilanz or {}).get("plan_summary") or {}
+        return {"wallets": self.wallets.book.summary() if self.wallets.enabled else None,
+                "learning_days": days, "learning_rows": rows,
+                "news_topics": len(self.news.topics) if self.news.enabled else None,
+                "plan_trades": plan.get("count", 0), "proof_trades": self.PROOF_TRADES}
 
 
 def daily_report_due(state: AlertState, cfg: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:

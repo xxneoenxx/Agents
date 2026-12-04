@@ -219,6 +219,23 @@ class StubScanner:
         return evaluate(make_market(address=address), clean_report(), self.cfg)
 
 
+class LearningSummaryTest(TempDirTest):
+    def test_learning_summary(self):
+        d = self.tmp.name
+        cfg = {**self.cfg, "learning": {**self.cfg["learning"], "dir": os.path.join(d, "lerndaten")},
+               "wallets_file": os.path.join(d, "wallets.json"), "news_state_file": os.path.join(d, "news.json")}
+        os.makedirs(os.path.join(d, "lerndaten", "2026-12-04"))
+        with open(os.path.join(d, "lerndaten", "2026-12-04", "beobachtungen.jsonl"), "w") as fh:
+            fh.write("x" * 2600)
+        ctx = AppContext(cfg, StubScanner(cfg), PushManager(cfg, self.secret), self.secret["access_key"], 90)
+        out = ctx.learning_summary({"plan_summary": {"count": 12}})
+        self.assertEqual(out["learning_days"], 1)
+        self.assertEqual(out["learning_rows"], 2)
+        self.assertEqual(out["plan_trades"], 12)
+        self.assertEqual(out["proof_trades"], 370)
+        self.assertEqual(out["wallets"]["wallets"], 0)
+
+
 class ServerHttpTest(TempDirTest):
     def setUp(self):
         super().setUp()
