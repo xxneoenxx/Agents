@@ -133,6 +133,16 @@ class RuleTest(unittest.TestCase):
         hits = cooldown_hits(sorted(rows, key=lambda r: r["ts"]), lambda f: True, cooldown_min=120)
         self.assertEqual([(h["key"], h["ts"]) for h in hits], [("solana:A", 0), ("solana:B", 60), ("solana:A", 7300)])
 
+    def test_candidate_without_high_risk(self):
+        from memetracker.analysis import CANDIDATE_RULES, high_risk
+        rule = dict(CANDIDATE_RULES)["v6?"]
+        ok = self.feature(momentum=75, buy_ratio=0.55, buys_h1=600, buyers=400, vol_h1=50_000, liq=50_000, age=300)
+        self.assertFalse(high_risk(ok))
+        self.assertTrue(matches(ok, rule))
+        risky = self.feature(momentum=75, buy_ratio=0.7, buys_h1=1500, buyers=400, vol_h1=300_000, liq=50_000, age=300)
+        self.assertTrue(high_risk(risky))  # 3 Warnzeichen: viele Käufe/Käufer, Käuferanteil, Umschlag
+        self.assertFalse(matches(risky, rule))
+
     def test_reentry_after_trade_is_over(self):
         rows = [self.feature(ts=t) for t in (0, 300, 660, 700)] + [self.feature(key="solana:B", ts=60)]
         hits = reentry_hits(sorted(rows, key=lambda r: r["ts"]), lambda f: True, hold_min=10)

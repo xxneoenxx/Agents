@@ -94,7 +94,7 @@ def features(row: Dict[str, Any]) -> Dict[str, Any]:
         "stage": row["stage"], "reason": row.get("reason"), "signal": row.get("signal"),
         "momentum": row.get("momentum"), "attention": row.get("attention"), "safety": row.get("safety_score"),
         "holders": holders if isinstance(holders, (int, float)) and holders > 0 else None,
-        "buyers": buyers, "upb": vol_h1 / buyers if buyers else None,
+        "buyers": buyers, "upb": vol_h1 / buyers if buyers else None, "buys_h1": buys,
         "vol_h1": vol_h1, "vol_h24": vol.get("h24") or 0.0,
         "mcap": m.get("mcap") or m.get("fdv"), "liq": m.get("liquidity_usd"), "age": age,
         "m5": pc.get("m5") or 0.0, "h1": pc.get("h1") or 0.0, "h6": pc.get("h6") or 0.0,
@@ -217,6 +217,26 @@ def _delayed_exit(series, times, i_entry: int, entry: float, entry_liq: Optional
     return series[k][1] / entry - 1, reason, series[k][0]
 
 
+def rug_warning_count(f: Dict[str, Any]) -> int:
+    """Rug-Warnzeichen wie im Bot (scoring.rug_warnings) aus den gespeicherten Kennzahlen."""
+    n = 0
+    buyers, buys = f.get("buyers"), f.get("buys_h1")
+    if buyers and buys and buys / buyers > 2.8:
+        n += 1
+    if f.get("buy_ratio") is not None and f["buy_ratio"] > 0.6:
+        n += 1
+    if f.get("vol_h1") and f.get("liq") and f["vol_h1"] / f["liq"] > 4:
+        n += 1
+    if f.get("age") is not None and f["age"] < 120:
+        n += 1
+    return n
+
+
+def high_risk(f: Dict[str, Any]) -> bool:
+    """Rug-Risiko "hoch" wie die Ampel im Bot: ⛔-Punkt, verdächtige Verteilung oder ≥ 3 Rug-Warnzeichen."""
+    return bool(f.get("danger") or f.get("fatal") or is_flat(f) or rug_warning_count(f) >= 3)
+
+
 def is_flat(f: Dict[str, Any], max_top1: float = 2.0, max_top10: float = 15.0, max_mcap: float = 1_000_000) -> bool:
     """Verdächtig gleichmäßige Verteilung (größter Wallet < 2 %, Top-10 < 15 %) bei kleinen Coins – Rug-Muster."""
     t1, t10 = f.get("top1"), f.get("top10")
@@ -248,6 +268,10 @@ V4_BUY_RULE = {**V3_BUY_RULE, "min_liq": 25_000}
 # gespeicherten Holder-Daten nachgerechnet.
 CURRENT_BUY_RULE = {**V4_BUY_RULE, "no_flat": True, "min_holders": 1000}
 RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", V4_BUY_RULE), ("v5", CURRENT_BUY_RULE))
+# Kandidaten, die erst auf neuen Daten (Lerndaten des Servers) beweisen müssen, dass sie besser sind.
+# v6?: v3 ohne Rug-Risiko "hoch" (kein ⛔, keine verdächtige Verteilung, weniger als 3 Rug-Warnzeichen). Auf den
+# 6 Phasen vom 3./4.12. live-nah 16 Trades, +7,8 % je Trade – aber auf denselben Daten ausgesucht.
+CANDIDATE_RULES = (("v6?", {**V3_BUY_RULE, "no_high_risk": True}),)
 
 
 def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
@@ -268,7 +292,8 @@ def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
             and ge(f["liq"], rule.get("min_liq"))
             and le(f["mcap"], rule.get("max_mcap"))
             and (f.get("market_h1") is None or ge(f["market_h1"], rule.get("min_market")))
-            and not (rule.get("no_flat") and is_flat(f)))
+            and not (rule.get("no_flat") and is_flat(f))
+            and not (rule.get("no_high_risk") and high_risk(f)))
 
 
 def first_hits(rows: Iterable[Dict[str, Any]], predicate) -> List[Dict[str, Any]]:
@@ -543,7 +568,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         periods += [("vor dem Split", [f for f in rows if f["ts"] < train_until]),
                     ("nach dem Split (Test)", [f for f in rows if f["ts"] >= train_until])]
     compare: Dict[str, Any] = {}
-    for rname, rule in RULES:
+    for rname, rule in RULES + CANDIDATE_RULES:
         for pname, prow in periods:
             pred = (lambda f, rule=rule: matches(f, rule))
             once = summarize(run_trades(first_hits(prow, pred), prices, **plan_kw))

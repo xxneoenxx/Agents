@@ -223,6 +223,11 @@ Robustheit der zwei wichtigsten Änderungen von heute (Phasen 1000-mal zufällig
 Coins hatten in 100 % der Ziehungen die höhere Rug-Rate. Die 2-h-Sperre war pro Trade in 85 % (v3) bzw. 68 % (v4)
 der Ziehungen besser als Wiedereinstiege und spart dazu Gebühren.
 
+**Kandidat unter Beobachtung (v6?):** v3 ohne Rug-Risiko „hoch“ kam live-nah auf 16 Trades mit +7,8 % je Trade
+(100 € → 118,69 €, im Plus in 4 von 6 Phasen), v5 auf 9 Trades mit +10,8 % (114,60 €). Weil der Kandidat auf
+denselben Daten ausgesucht wurde, bleibt die Live-Regel v5. Die Auswertung (`auswertung`) rechnet „v6?“ bei jedem
+Papiertest und mit den Lerndaten des Servers automatisch mit.
+
 Für neue Schwellen braucht es künftig deutlich mehr Trades, also Papiertests über mehrere Tage oder Wochen echter
 Signale in der neuen Bilanz nach Handelsplan. Die heute geänderte Holder-Grenze (1.000) ist durch die Rug-Raten über
 alle Coins begründet, steht aber genauso unter Beobachtung.
