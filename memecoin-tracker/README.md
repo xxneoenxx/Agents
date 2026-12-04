@@ -139,11 +139,12 @@ aber Spitzen gesichert, die sonst in den 10 Minuten wieder abbröckelten (v4 üb
 4 % für Kauf und Verkauf. Ein Trade muss also über 4 % steigen, bevor er Gewinn bringt. Größere Einsätze senken
 die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
-> **Stand nach 10 Stunden Papiertest (5 Phasen):** Die aktuelle Regel (v4) verliert von allen getesteten Regeln am
-> wenigsten und deutlich weniger als zufällig gekaufte Coins. Gewinn hat aber keine Regel gemacht: 100 € wurden mit
-> v4 und Kursziel +50 % in der Simulation zu 69,29 €, ohne Fomo-Gebühr wären es 92,20 € gewesen. Im letzten Test
-> waren alle drei Kaufsignale Coins mit grünen Sicherheitsprüfungen, die trotzdem innerhalb einer halben Stunde
-> ausgeräumt wurden. Ein Rug kann den ganzen Einsatz kosten. Details und Zahlen in [`PAPIERTEST.md`](PAPIERTEST.md).
+> **Stand 4. Dezember (10 Stunden Papiertest, neu und realistischer gerechnet):** So simuliert, wie es live läuft
+> (nur das erste Kaufsignal je Coin in 2 Stunden, Verkauf 30 Sekunden nach der Meldung, Fomo-Gebühr), wurden aus
+> 100 € mit der aktuellen Regel v5 rund 117 € (7 Trades), mit v4 97 €, mit v1 68 €. Das ist der erste Plus-Wert,
+> beruht aber auf sehr wenigen Trades: Die Spanne pro Trade reicht von etwa −30 % bis +28 %, und ein einzelner Rug
+> kostet den ganzen Einsatz. Rugs lassen sich teilweise erkennen (siehe ⛔ FLAT und Holder-Grenze), Gewinne kaum.
+> Alles Gemessene steht in [`ERKENNTNISSE.md`](ERKENNTNISSE.md) und [`PAPIERTEST.md`](PAPIERTEST.md).
 
 | Signal | Bedeutung |
 |---|---|
