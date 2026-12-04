@@ -134,6 +134,21 @@ DEFAULTS: Dict[str, Any] = {
         "rug_alert_liq_drop_pct": 40,   # Rug-Alarm, wenn die Liquidität seit dem Signal um so viel % fällt
     },
 
+    # --- News-Radar: Themen mit Meme-Coin-Potenzial (Google News, CoinTelegraph, Decrypt, Wikipedia, CoinGecko) ---
+    # Nur Indikator, ändert keine Kaufsignale. Meldung, wenn ein Thema neu heiß wird (je Thema höchstens alle 12 h).
+    "news": {
+        "enabled": True,
+        "refresh_minutes": 15,
+        "min_topic_score": 35,       # schwächere Themen nicht zeigen
+        "min_match_score": 40,       # ab hier bekommt ein Coin mit passendem Namen den News-Indikator
+        "alert_score": 70,           # ab hier Push/Telegram, wenn das Thema frisch hochkocht oder schon Meme-Coins hat
+        "fresh_ratio": 2.5,          # "hochkochend": Schlagzeilen der letzten 24 h mind. 2,5× über dem Tagesschnitt
+        "meta_min_coins": 3,         # so viele neue Coins mit dem Begriff im Namen = Thema ist am Markt angekommen
+        "alert_repeat_hours": 12,
+        "alerts_per_hour": 3,
+    },
+    "news_state_file": ".memetracker_news.json",
+
     # --- Ausgabe / Alarme ---
     # Papiertest: Einstieg bis 60 s nach dem Signal war gut, ab 90-120 s deutlich schlechter -> alle 30 s scannen
     "watch_interval_seconds": 30,

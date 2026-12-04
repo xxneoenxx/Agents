@@ -97,6 +97,18 @@
     "exit_alerts": true,
     "rug_alert_liq_drop_pct": 40
   },
+  "news": {
+    "_kommentar": "News-Radar: Themen mit Meme-Coin-Potenzial aus Google News, CoinTelegraph, Decrypt, Wikipedia und CoinGecko. Nur Indikator, ändert keine Kaufsignale. Push/Telegram, wenn ein Thema neu heiß wird (alert_score, je Thema höchstens alle alert_repeat_hours).",
+    "enabled": true,
+    "refresh_minutes": 15,
+    "min_topic_score": 35,
+    "min_match_score": 40,
+    "alert_score": 70,
+    "fresh_ratio": 2.5,
+    "meta_min_coins": 3,
+    "alert_repeat_hours": 12,
+    "alerts_per_hour": 3
+  },
   "watch_interval_seconds": 30,
   "html_report": "signale.html",
   "state_file": ".memetracker_state.json",

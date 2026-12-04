@@ -18,6 +18,7 @@ from typing import Any, Dict, List
 
 from . import __version__
 from .alerts import AlertState, TargetWatch, compute_bilanz, dispatch_signals, dispatch_targets, send_telegram
+from .news import NewsTracker, dispatch_news, topic_line, update_news
 from .config import CHAINS, load_config
 from .models import SIGNAL_LABELS, signal_rank
 from .output import make_colors, pct, price, print_details, print_stats, print_table, write_html, write_json
@@ -32,19 +33,29 @@ def _progress(c):
 
 
 def _handle_signals(result: ScanResult, cfg: Dict[str, Any], state: AlertState, scanner: Scanner,
-                    telegram: bool, c, watch: "TargetWatch | None" = None) -> None:
-    """Neue Kaufsignale ins Logbuch schreiben und optional per Telegram melden; erreichte Kursziele melden."""
+                    telegram: bool, c, watch: "TargetWatch | None" = None, news: "NewsTracker | None" = None) -> None:
+    """Neue Kaufsignale ins Logbuch schreiben und optional per Telegram melden; Ausstiege und News-Themen melden."""
     say = lambda msg, err: print(c(msg, "91" if err else "92"))  # noqa: E731
     sent = dispatch_signals(result.evaluations, cfg, state, scanner.http, telegram=telegram, say=say)
     if watch is not None:
         dispatch_targets(watch, scanner.dex, cfg, scanner.http, telegram=telegram, say=say)
         watch.add(sent)
+    if news is not None:
+        dispatch_news(news, cfg, scanner.http, telegram=telegram, say=say)
+
+
+def _news_for(cfg: Dict[str, Any], scanner: Scanner, result: ScanResult, c, quiet: bool = False) -> "NewsTracker":
+    news = NewsTracker(cfg, scanner.http)
+    if news.enabled:
+        update_news(news, result, (lambda msg, err: None) if quiet else (lambda msg, err: print(c(msg, "91" if err else "90"))))
+    return news
 
 
 def cmd_scan(args, cfg) -> int:
     c = make_colors()
     scanner = Scanner(cfg)
     result = scanner.scan(progress=None if args.leise else _progress(c))
+    news = None if args.ohne_news else _news_for(cfg, scanner, result, c, quiet=args.leise)
     print()
     print_stats(result.stats, c)
     print()
@@ -60,7 +71,7 @@ def cmd_scan(args, cfg) -> int:
         write_json(args.json, result.evaluations, result.stats)
         print(c(f"JSON gespeichert: {args.json}", "90"))
     tg_ready = bool(cfg["telegram"]["bot_token"] and cfg["telegram"]["chat_id"])
-    _handle_signals(result, cfg, AlertState(cfg["state_file"]), scanner, args.telegram and tg_ready, c)
+    _handle_signals(result, cfg, AlertState(cfg["state_file"]), scanner, args.telegram and tg_ready, c, news=news)
     print(c("\n" + DISCLAIMER, "90"))
     return 0
 
@@ -70,6 +81,7 @@ def cmd_watch(args, cfg) -> int:
     scanner = Scanner(cfg)
     state = AlertState(cfg["state_file"])
     watch = TargetWatch(cfg.get("trade_plan"))
+    news = NewsTracker(cfg, scanner.http)
     interval = max(30, args.intervall or cfg["watch_interval_seconds"])
     tg = cfg["telegram"]
     telegram = bool(tg["bot_token"] and tg["chat_id"]) and not args.ohne_telegram
@@ -86,12 +98,13 @@ def cmd_watch(args, cfg) -> int:
                 print(c(f"[{time.strftime('%H:%M:%S')}] Scan fehlgeschlagen: {exc}", "91"))
                 time.sleep(interval)
                 continue
+            update_news(news, result, lambda msg, err: print(c(msg, "91" if err else "90")))
             print(c(f"\n━━━ {time.strftime('%d.%m.%Y %H:%M:%S')} ━━━", "1"))
             print_stats(result.stats, c)
             print_table(result.evaluations, c, show_all=False, limit=args.limit)
             if cfg["html_report"]:
                 write_html(cfg["html_report"], result.evaluations, result.stats, refresh_seconds=interval)
-            _handle_signals(result, cfg, state, scanner, telegram, c, watch)
+            _handle_signals(result, cfg, state, scanner, telegram, c, watch, news)
             time.sleep(max(5, interval - (time.time() - started)))
     except KeyboardInterrupt:
         print(c("\nBeendet.", "90"))
@@ -123,6 +136,38 @@ def plan_label(plan) -> str:
     if plan.get("net_pct") is None:
         return "keine Kurse"
     return f"{PLAN_EXIT_LABELS.get(plan['exit'], plan['exit'])} {pct(plan['net_pct'])}"
+
+
+def cmd_news(args, cfg) -> int:
+    """Aktuelle Meme-Themen in den News; mit --coins zusätzlich ein Scan und passende Coins."""
+    c = make_colors()
+    scanner = Scanner(cfg)
+    news = NewsTracker({**cfg, "news": {**cfg.get("news", {}), "enabled": True}}, scanner.http)
+    if args.coins:
+        print(c("Scanne Coins für den Abgleich …", "90"))
+        result = scanner.scan(progress=None)
+        news.observe_coins(list(result.evaluations) + [m for m, _r in result.rejected])
+        news.refresh()
+        news.annotate(result.evaluations)
+    else:
+        news.refresh()
+    if news.errors:
+        print(c("Nicht erreichbar: " + ", ".join(news.errors), "91"))
+    print(c("Quellen: " + ", ".join(f"{k} {v}" for k, v in news.source_counts.items()), "90"))
+    if not news.topics:
+        print(c("Gerade kein Thema mit Meme-Potenzial.", "93"))
+        return 0
+    for tp in news.topics:
+        flag = c(" 🔥 hochkochend", "93") if tp["fresh"] else ""
+        print(c(f"\n{tp['score']:3d}  {tp['label']}", "1") + flag)
+        print(c(f"     {topic_line(tp)}", "90"))
+        for ex in tp["examples"][:2]:
+            print(f"     • {ex['title'][:110]} ({ex['source']})")
+        if tp["coins"]:
+            print(c("     Coins: " + ", ".join(f"${x['symbol']} ({SIGNAL_LABELS.get(x['signal'], x['signal'])})"
+                                         for x in tp["coins"]), "92"))
+    print(c("\nKein Kaufsignal: Zu heißen Themen starten auch viele Nachahmer- und Betrugs-Coins.", "90"))
+    return 0
 
 
 def cmd_bilanz(args, cfg) -> int:
@@ -303,6 +348,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", help="Ergebnis zusätzlich als JSON speichern")
     s.add_argument("--telegram", action="store_true", help="neue Kaufsignale per Telegram senden")
     s.add_argument("--leise", action="store_true", help="keine Fortschrittsmeldungen")
+    s.add_argument("--ohne-news", action="store_true", help="ohne News-Radar (etwas schneller)")
 
     w = sub.add_parser("watch", help="dauerhaft scannen")
     w.add_argument("--intervall", type=int, help="Sekunden zwischen Scans (min. 30)")
@@ -312,6 +358,9 @@ def build_parser() -> argparse.ArgumentParser:
     ch = sub.add_parser("check", help="einen Token prüfen")
     ch.add_argument("adresse")
     ch.add_argument("--chain", choices=sorted(CHAINS))
+
+    nw = sub.add_parser("news", help="Meme-Themen in den News (Google News, Krypto-News, Wikipedia, CoinGecko)")
+    nw.add_argument("--coins", action="store_true", help="zusätzlich scannen und passende Coins zeigen")
 
     b = sub.add_parser("bilanz", help="Entwicklung früherer Signale")
     b.add_argument("--limit", type=int, default=50)
@@ -362,7 +411,7 @@ def main(argv: List[str] | None = None) -> int:
         return 2
     if args.cmd is None:
         args = parser.parse_args(list(argv if argv is not None else sys.argv[1:]) + ["scan"])
-    handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz,
+    handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz, "news": cmd_news,
                 "telegram-test": cmd_telegram_test, "server": cmd_server, "link": cmd_link,
                 "papiertest": cmd_papiertest, "auswertung": cmd_auswertung}
     return handlers[args.cmd](args, cfg)

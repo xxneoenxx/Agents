@@ -73,10 +73,24 @@ class HttpClient:
     def post_json(self, url: str, payload: Dict[str, Any]) -> Any:
         return self._request("POST", url, payload)
 
-    def _request(self, method: str, url: str, payload: Optional[Dict[str, Any]] = None) -> Any:
+    def get_text(self, url: str, ttl: float = 0) -> str:
+        """Rohtext (z. B. RSS-Feeds), mit demselben Rate-Limit und Cache wie get_json."""
+        if ttl > 0:
+            with self._lock:
+                hit = self._cache.get(url)
+            if hit and hit[0] > time.time():
+                return hit[1]
+        data = self._request("GET", url, raw=True) or ""
+        if ttl > 0:
+            with self._lock:
+                self._cache[url] = (time.time() + ttl, data)
+        return data
+
+    def _request(self, method: str, url: str, payload: Optional[Dict[str, Any]] = None, raw: bool = False) -> Any:
         host = urllib.parse.urlparse(url).hostname or ""
         body = json.dumps(payload).encode("utf-8") if payload is not None else None
-        headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+        headers = {"User-Agent": USER_AGENT,
+                   "Accept": "application/rss+xml, application/xml, text/xml, */*" if raw else "application/json"}
         if body is not None:
             headers["Content-Type"] = "application/json"
 
@@ -86,8 +100,10 @@ class HttpClient:
             req = urllib.request.Request(url, data=body, headers=headers, method=method)
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    raw = resp.read()
-                return json.loads(raw.decode("utf-8")) if raw else None
+                    content = resp.read()
+                if raw:
+                    return content.decode("utf-8", errors="replace")
+                return json.loads(content.decode("utf-8")) if content else None
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 # 429 / 5xx: kurz warten und erneut versuchen, sonst aufgeben

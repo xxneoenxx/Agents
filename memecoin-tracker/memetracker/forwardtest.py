@@ -17,6 +17,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from .models import Flag, Market, SafetyReport
+from .news import NewsTracker
 from .scanner import ScanResult, Scanner
 
 TRACK_SECONDS_AFTER_LAST_SEEN = 40 * 60
@@ -53,6 +54,7 @@ class Collector:
                  say: Callable[[str], None] = print) -> None:
         self.cfg = cfg
         self.scanner = Scanner(cfg)
+        self.news = NewsTracker(cfg, self.scanner.http)
         self.outdir = outdir
         self.scan_interval = scan_interval
         self.poll_interval = poll_interval
@@ -106,6 +108,8 @@ class Collector:
                 "safety_score": ev.safety_score, "note": ev.signal_note,
                 "failed": [c["key"] for c in ev.checklist if not c["ok"]],
                 "market": market_to_dict(ev.market), "safety": safety_to_dict(ev.safety),
+                "news": ({k: ev.news[k] for k in ("term", "score", "headlines", "fresh", "meme_coins")}
+                         if ev.news else None),
             })
             self.signal_counts[ev.signal] = self.signal_counts.get(ev.signal, 0) + 1
         for m, reason in result.rejected:
@@ -118,6 +122,19 @@ class Collector:
             for row in rows:
                 m = row["market"]
                 self.tracked[row["key"]] = {"chain": m["chain"], "address": m["address"], "last_seen": ts}
+
+    def _update_news(self, result: ScanResult) -> None:
+        """News-Themen mitloggen, damit spätere Auswertungen prüfen können, ob Coins mit News-Thema besser laufen."""
+        if not self.news.enabled:
+            return
+        self.news.observe_coins(list(result.evaluations) + [m for m, _r in result.rejected])
+        if self.news.due():
+            try:
+                self.news.refresh()
+            except Exception as exc:  # News dürfen den Papiertest nicht aufhalten
+                self.news.updated = time.time()
+                self.say(f"News-Abruf fehlgeschlagen: {exc}")
+        self.news.annotate(result.evaluations)
 
     def poll_prices(self) -> int:
         now = time.time()
@@ -166,6 +183,7 @@ class Collector:
                 started = time.time()
                 try:
                     result = self.scanner.scan()
+                    self._update_news(result)
                     self.record_scan(result)
                     sig = {k: v for k, v in result.stats.get("signals", {}).items() if k in ("STRONG_BUY", "BUY", "WATCH")}
                     self.say(f"[{time.strftime('%H:%M:%S')}] Scan {self.scans}: {result.stats.get('with_market_data')} "

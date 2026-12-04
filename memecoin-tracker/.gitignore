@@ -7,6 +7,7 @@ signal_log.csv
 signal_log_plan.json
 meme-radar.log
 .memetracker_state.json
+.memetracker_news.json
 *.json.tmp
 # Server-Geheimnisse (Zugangsschlüssel, Push-Schlüssel) und angemeldete Geräte
 .memetracker_server.json

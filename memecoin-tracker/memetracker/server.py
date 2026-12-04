@@ -27,6 +27,7 @@ from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
+from .news import NewsTracker, dispatch_news, update_news
 from .scoring import RUG_WARNING_PREFIX
 
 WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
@@ -93,6 +94,8 @@ def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[
         warn = sum(1 for c in ev.cautions if c.startswith(RUG_WARNING_PREFIX))
         if warn >= RUG_WARNINGS_IN_PUSH:
             body += f"\n⚠️ {warn} Rug-Warnzeichen – Details in der App"
+    if ev.news and signal_rank(ev.signal) >= signal_rank("WATCH"):
+        body += f"\n📰 News-Thema: {ev.news['label']}"
     elif first_reason:
         body += f"\n{first_reason}"
     return {
@@ -185,14 +188,20 @@ class PushManager:
 # ---------------------------------------------------------------------------
 # App-Zustand + Scan-Schleife
 # ---------------------------------------------------------------------------
-def build_payload(result: ScanResult) -> Dict[str, Any]:
+def build_payload(result: ScanResult, news: Optional[NewsTracker] = None) -> Dict[str, Any]:
     shown = [e for e in result.evaluations if e.safety is not None or signal_rank(e.signal) >= signal_rank("WATCH")]
-    return {
+    out = {
         "generated_at": time.time(),
         "generated_at_text": time.strftime("%d.%m.%Y %H:%M:%S"),
         "stats": result.stats,
         "tokens": [e.to_dict() for e in shown],
     }
+    if news is not None and news.enabled:
+        out["news"] = {"updated": news.updated, "topics": [
+            {k: tp[k] for k in ("term", "label", "score", "headlines", "sources", "fresh", "spike", "meme_coins",
+                                "wiki", "coingecko", "coins")} | {"example": (tp["examples"] or [None])[0]}
+            for tp in news.topics[:8]]}
+    return out
 
 
 class AppContext:
@@ -212,6 +221,7 @@ class AppContext:
         self._check_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
         self._check_slots = threading.Semaphore(2)
         self._bilanz_cache: Tuple[float, Optional[Dict[str, Any]]] = (0.0, None)
+        self.news = NewsTracker(cfg, scanner.http)
         report = cfg.get("json_report")
         if report and os.path.exists(report):
             try:
@@ -270,10 +280,12 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             ctx.scanning = True
         try:
             result = ctx.scanner.scan()
-            ctx.set_payload(build_payload(result))
+            update_news(ctx.news, result, say)
+            ctx.set_payload(build_payload(result, ctx.news))
             on_result(result)
             sent = dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,
                                     push=ctx.push, say=say)
+            dispatch_news(ctx.news, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push, say=say)
             dispatch_targets(watch, ctx.scanner.dex, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push,
                              say=say)
             watch.add(sent)
@@ -407,6 +419,8 @@ def make_handler(ctx: AppContext):
                     self.send_json(404, {"error": "Kein Handelspaar für diese Adresse gefunden"})
                 else:
                     self.send_json(200, {"token": data})
+            elif path == "/api/news":
+                self.send_json(200, ctx.news.to_dict())
             elif path == "/api/bilanz":
                 self.send_json(200, ctx.bilanz())
             elif path == "/api/push/key":

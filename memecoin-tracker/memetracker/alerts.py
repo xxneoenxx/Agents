@@ -69,6 +69,10 @@ def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> str:
     ]
     for r in ev.reasons[:3]:
         lines.append(f"✅ {e(r)}")
+    if ev.news:
+        n = ev.news
+        lines.append(f"📰 News-Thema: <b>{e(n['label'])}</b> ({n['headlines']} Schlagzeilen"
+                     f"{', hochkochend' if n.get('fresh') else ''}) – Achtung, dazu starten auch Nachahmer-Coins")
     warnings = ev.cautions[:2] + [f.text for f in (s.by_level("danger", "warn") if s else [])][:3]
     for w in warnings[:3]:
         lines.append(f"⚠️ {e(w)}")

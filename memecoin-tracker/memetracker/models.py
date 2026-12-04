@@ -150,6 +150,7 @@ class Evaluation:
     attention: int = 0
     attention_facts: Dict[str, Any] = field(default_factory=dict)
     checklist: List[Dict[str, Any]] = field(default_factory=list)
+    news: Optional[Dict[str, Any]] = None   # passendes News-Thema (siehe news.py), nur Indikator
 
     @property
     def safety_score(self) -> Optional[int]:
@@ -162,6 +163,7 @@ class Evaluation:
             "signal": self.signal,
             "signal_label": SIGNAL_LABELS.get(self.signal, self.signal),
             "signal_note": self.signal_note,
+            "news": self.news,
             "chance": self.chance,
             "momentum": self.momentum,
             "safety": s.score if s else None,

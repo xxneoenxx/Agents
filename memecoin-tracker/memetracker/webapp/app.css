@@ -201,3 +201,21 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--safe-bott
 .market.m-rot { border-left-color: var(--red); }
 .market.m-gelb { border-left-color: var(--yellow); }
 .market.m-gruen { border-left-color: var(--green); }
+
+/* News-Radar */
+.newsbadge { margin: 6px 0 0; font-size: 13px; color: var(--blue); }
+.newsbox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px;
+  margin: 0 0 10px; }
+.newsbox summary { cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; }
+.newsbox summary::-webkit-details-marker { display: none; }
+.newsbox summary small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.topic { border-top: 1px solid var(--line); padding: 9px 0; }
+.topic:first-of-type { margin-top: 8px; }
+.topic-head { display: flex; align-items: center; gap: 8px; }
+.topic-head .hot { font-size: 12px; color: var(--yellow); }
+.topic-head .tscore { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.topic small { display: block; color: var(--muted); font-size: 12.5px; }
+.topic small.ex { font-style: italic; }
+.tcoins { font-size: 13px; margin-top: 4px; }
+.tcoins a { color: var(--blue); text-decoration: none; margin-right: 6px; }

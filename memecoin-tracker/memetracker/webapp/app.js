@@ -25,7 +25,7 @@ const store = {
 
 const S = {
   data: null, error: null, loading: false, filter: store.get('filter', 'buy'),
-  tokenCache: {}, tokenLoading: {}, bilanz: null, bilanzAt: 0, bilanzLoading: false,
+  tokenCache: {}, tokenLoading: {}, newsOpen: false, bilanz: null, bilanzAt: 0, bilanzLoading: false,
   check: { address: '', chain: '', loading: false, result: null, error: null },
   push: { key: null, state: null, busy: false },
 };
@@ -241,8 +241,39 @@ function card(t) {
       <span>1h <b class="${cls((t.price_change || {}).h1)}">${pct((t.price_change || {}).h1)}</b></span>
     </div>
     ${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
+    ${t.news ? `<p class="newsbadge">📰 In den News: <b>${esc(t.news.label)}</b>${t.news.fresh ? ' 🔥' : ''}</p>` : ''}
     ${t.signal_note ? `<p class="note">→ ${esc(t.signal_note)}</p>` : ''}
   </a>`;
+}
+
+function topicFacts(tp) {
+  const bits = [];
+  if (tp.headlines) bits.push(`${tp.headlines} Schlagzeilen`);
+  if ((tp.sources || []).length > 1) bits.push(`${tp.sources.length} Quellen`);
+  if (tp.fresh) bits.push(`Suche ${String(tp.spike).replace('.', ',')}× über Wochenschnitt`);
+  if (tp.wiki) bits.push('Wikipedia-Trend');
+  if (tp.coingecko) bits.push('CoinGecko-Trend');
+  if ((tp.meme_coins || 0) >= 2) bits.push(`${tp.meme_coins} neue Coins mit dem Namen`);
+  return bits.join(' · ');
+}
+
+function newsBox(news) {
+  const topics = ((news || {}).topics || []).slice(0, 4);
+  if (!topics.length) return '';
+  const rows = topics.map((tp) => {
+    const coins = (tp.coins || []).slice(0, 4).map((c) => `<a href="${tokenHref(c)}">$${esc(c.symbol)}</a>`).join(' ');
+    return `<div class="topic">
+      <div class="topic-head"><b>${esc(tp.label)}</b>${tp.fresh ? '<span class="hot">🔥 hochkochend</span>' : ''}<span class="tscore">${esc(tp.score)}</span></div>
+      <small>${esc(topicFacts(tp))}</small>
+      ${tp.example && tp.example.title ? `<small class="ex">„${esc(tp.example.title)}“</small>` : ''}
+      ${coins ? `<div class="tcoins">Coins: ${coins}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<details class="newsbox" ${S.newsOpen ? 'open' : ''} data-news-toggle>
+    <summary>📰 Heiße Themen in den News <small>${topics.map((tp) => esc(tp.label)).join(', ')}</small></summary>
+    ${rows}
+    <p class="note">Kein Kaufsignal: Zu heißen Themen starten auch viele Nachahmer- und Betrugs-Coins.</p>
+  </details>`;
 }
 
 function planText(p) {
@@ -279,6 +310,7 @@ function viewSignals() {
     : '<div class="empty">Der erste Scan läuft gerade (ca. 1 Minute) …</div>';
   return `
     ${marketBanner(stats.market)}
+    ${newsBox(S.data.news)}
     <div class="chips">${chips}</div>
     <div class="list">${shown.map(card).join('') || empty}</div>
     <p class="disclaimer">${esc(stats.candidates || 0)} Kandidaten · ${esc(stats.passed_filter || 0)} nach Vorfilter ·
@@ -362,6 +394,10 @@ function detail(t, { refreshable = true } = {}) {
     ${['m5', 'h1', 'h6', 'h24'].map((tf) => `<div class="tile"><span>${tf}</span><b class="${cls(pc[tf])}">${pct(pc[tf])}</b></div>`).join('')}
   </div>
 
+  ${t.news ? `<h3 class="section-title">📰 In den News</h3>
+    <div class="panel"><p><b>${esc(t.news.label)}</b>${t.news.fresh ? ' 🔥 hochkochend' : ''} · ${esc(t.news.headlines)} Schlagzeilen${(t.news.sources || []).length ? ` (${esc(t.news.sources.join(', '))})` : ''}${(t.news.meme_coins || 0) >= 2 ? ` · ${esc(t.news.meme_coins)} neue Coins mit dem Namen` : ''}</p>
+    ${t.news.example && t.news.example.title ? `<p>${safeUrl(t.news.example.link) ? `<a href="${esc(safeUrl(t.news.example.link))}" target="_blank" rel="noopener noreferrer">„${esc(t.news.example.title)}“</a>` : `„${esc(t.news.example.title)}“`} <small>${esc(t.news.example.source || '')}</small></p>` : ''}
+    <p class="note">Der Name passt zu einem Thema, das gerade viel Aufmerksamkeit bekommt. Das ist kein Kaufsignal: Zu heißen Themen starten auch viele Nachahmer- und Betrugs-Coins.</p></div>` : ''}
   ${(t.reasons || []).length ? `<h3 class="section-title">Was dafür spricht</h3>
     <div class="panel"><ul class="items">${t.reasons.map((r) => `<li class="pos">${esc(r)}</li>`).join('')}</ul></div>` : ''}
   ${(t.cautions || []).length ? `<h3 class="section-title">Markt-Warnungen</h3>
@@ -711,6 +747,11 @@ async function copy(text) {
   }
   toast('Adresse kopiert – jetzt in Fomo einfügen');
 }
+
+// Aufgeklappte News-Box merken (sonst klappt sie bei jeder Aktualisierung wieder zu)
+document.addEventListener('toggle', (e) => {
+  if (e.target.matches && e.target.matches('[data-news-toggle]')) S.newsOpen = e.target.open;
+}, true);
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-filter],[data-copy],[data-recheck],[data-action],[data-min]');

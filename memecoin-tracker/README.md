@@ -35,7 +35,8 @@ python3 -m memetracker scan
 | `python3 -m memetracker scan --alle` | Zeigt auch neutrale und gemiedene Tokens. |
 | `python3 -m memetracker watch` | Scannt dauerhaft (Standard: alle 30 Sekunden), aktualisiert das Dashboard und schickt neue Kaufsignale an Telegram. Beenden mit Strg+C. |
 | `python3 -m memetracker check <ADRESSE>` | Prüft einen bestimmten Token komplett, zum Beispiel einen, den du in Fomo gesehen hast. Bei EVM-Adressen wird die Chain automatisch gesucht, sonst `--chain base`. |
-| `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale seitdem entwickelt haben, mit Trefferquote. |
+| `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale entwickelt haben: seitdem und **nach Handelsplan** (Ziel, Notbremse oder Zeit, mit Fomo-Gebühr). |
+| `python3 -m memetracker news` | Zeigt die aktuellen **Meme-Themen in den News** (Google News, CoinTelegraph, Decrypt, Wikipedia, CoinGecko). Mit `--coins` zusätzlich ein Scan und die Coins, deren Name zu einem Thema passt. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |
 | `python3 -m memetracker server` | Startet die **iPhone-App** samt Push-Benachrichtigungen. Scannt dabei dauerhaft wie `watch` (siehe unten). |
 | `python3 -m memetracker papiertest --minuten 120` | Live-Test ohne Geld: scannt alle 30 Sekunden, zeichnet alle Coins und ihre Kurse auf (Ordner `papiertest/`). Mit `--breit` werden auch sehr junge Coins tief geprüft. |
@@ -165,6 +166,29 @@ GeckoTerminal-Trending und neue Pools, RugCheck meistgesehen) → Marktdaten lad
 (Liquidität, Market Cap, Alter, Volumen, Stablecoins und Aktien-Token raus) → Momentum berechnen → die
 Top 30 tief prüfen (RugCheck bzw. GoPlus + Honeypot.is, Holderzahl) und die verschiedenen Käufer bei
 GeckoTerminal nachladen → Aufmerksamkeit berechnen → Signal per Checkliste.
+
+## News-Radar: Themen mit Meme-Potenzial
+
+Memecoins entstehen oft zu Themen, die gerade in den Nachrichten sind. Am 3. Dezember zum Beispiel warnte die NSA
+vor Quantencomputern, die Verschlüsselung brechen könnten, und innerhalb von Stunden gab es Dutzende Coins mit
+„Quantum“ im Namen. Der News-Radar erkennt solche Themen automatisch:
+
+1. **Sammeln:** alle 15 Minuten die Schlagzeilen von Google News, CoinTelegraph und Decrypt, dazu die
+   meistgelesenen Wikipedia-Artikel des Vortags und die CoinGecko-Trends.
+2. **Bewerten (0–100 Punkte):** In wie vielen Schlagzeilen und Quellen taucht ein Begriff auf? Hat er Meme-Nähe
+   (Tiere, Promis, Hype-Technik wie AI oder Quantum)? Steht er bei Wikipedia oder CoinGecko im Trend? Wie viele neue
+   Coins tragen ihn schon im Namen? Für die besten Kandidaten prüft eine Google-News-Suche, ob das Thema **gerade
+   hochkocht** (Schlagzeilen der letzten 24 h im Vergleich zum Tagesschnitt der Woche davor).
+3. **Abgleichen:** Coins, deren Name zum Thema passt, bekommen in der App „📰 In den News: Quantum“, auch im
+   Telegram-Alarm und in der Push-Nachricht.
+4. **Melden:** Wird ein Thema neu heiß (ab 70 Punkten und hochkochend oder schon mit 3 neuen Coins), kommt
+   „📰 Meme-Thema in den News“ per Push und Telegram, mit den passenden Coins. Je Thema höchstens alle 12 Stunden.
+
+In der App stehen die Themen oben auf der Signal-Seite unter „Heiße Themen in den News“. **Der News-Indikator ist
+kein Kaufsignal und ändert die Signale nicht.** Heiße Themen ziehen auch viele Nachahmer- und Betrugs-Coins an: Von
+den Quantum-Coins am 3. Dezember wurde fast jeder zweite ausgeräumt. Der Papiertest schreibt das News-Thema jedes
+Coins mit, damit sich später messen lässt, ob Coins mit News-Thema besser laufen. Einstellungen unter `news`
+(`enabled: false` schaltet den Radar ab).
 
 ## iPhone-App mit Push-Benachrichtigungen
 
@@ -328,6 +352,8 @@ Häufige Anpassungen:
 | `signale.html` | Dashboard mit allen geprüften Tokens (Filter: Kaufsignale / Beobachten / Alle) |
 | `signal_log.csv` | Logbuch aller Kaufsignale (Zeit, Preis, Scores). Grundlage für `bilanz`, lässt sich in Excel öffnen. |
 | `.memetracker_state.json` | Merkt sich, welche Signale schon gemeldet wurden |
+| `signal_log_plan.json` | Gespeicherte Ergebnisse der Bilanz nach Handelsplan (je Signal einmal berechnet) |
+| `.memetracker_news.json` | Merkt sich, welche News-Themen schon gemeldet wurden |
 | `signale.json` | Letzter Scan für die App, damit nach einem Neustart sofort Daten da sind |
 | `.memetracker_server.json` | **Geheim:** Zugangsschlüssel und Push-Schlüssel des Servers. Nicht weitergeben. |
 | `push_subscriptions.json` | Für Push angemeldete Geräte |
