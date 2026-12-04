@@ -164,6 +164,22 @@ class JournalServerTest(TempDirTest):
         s = self.ctx.journal_summary()
         self.assertAlmostEqual(s["open"][0]["gain_now"], 0.25)
 
+    def test_undo_keeps_exit_watch_in_sync(self):
+        now = time.time()
+        trade = self.ctx.journal_buy("solana", ADDR, now=now)
+        self.ctx.apply_watch_ops()
+        key = self.market.key.lower()
+        self.assertIn(key, self.ctx.watch.open)
+        self.ctx.journal_sell("solana", ADDR, now=now + 60)
+        self.ctx.apply_watch_ops()
+        self.assertNotIn(key, self.ctx.watch.open)
+        self.assertEqual(self.ctx.journal_undo(trade["id"]), "sell")    # Verkauf war ein Vertipper
+        self.ctx.apply_watch_ops()
+        self.assertEqual(self.ctx.watch.open[key]["ts"], trade["buy_ts"])  # Meldungen wieder ab dem Kauf
+        self.assertEqual(self.ctx.journal_undo(trade["id"]), "buy")     # Kauf war auch einer
+        self.ctx.apply_watch_ops()
+        self.assertNotIn(key, self.ctx.watch.open)
+
     def test_buy_without_price_is_still_recorded(self):
         self.ctx.scanner.dex = None  # DexScreener nicht erreichbar
         trade = self.ctx.journal_buy("solana", ADDR, symbol="PEPE")

@@ -581,10 +581,11 @@ async function loadJournal() {
   S.journalBusy = true;
   try {
     S.journal = await api('/api/journal');
-    S.journalAt = Date.now();
   } catch (e) {
-    if (!handleError(e)) toast(e.message);
+    // Älterer Server ohne Tagebuch: still bleiben statt alle 30 s eine Meldung zu zeigen
+    if (!handleError(e) && !/Unbekannter Endpunkt/.test(e.message)) toast(e.message);
   } finally {
+    S.journalAt = Date.now();
     S.journalBusy = false;
     const r = route().name;
     if (r === 'bilanz' || r === 'token') render();
@@ -596,11 +597,11 @@ async function journalAction(kind, el) {
   if (kind === 'buy') {
     const stake = prompt('Einsatz in € (wie in Fomo gekauft)', '15');
     if (stake === null) return;
-    body.eur = stake.trim();
+    body.eur = stake.replace(/[^0-9.,]/g, '');
   } else if (kind === 'sell') {
     const got = prompt('Erlös in € laut Fomo (leer lassen = aus dem Kurs schätzen)', '');
     if (got === null) return;
-    body.eur = got.trim();
+    body.eur = got.replace(/[^0-9.,]/g, '');
   }
   S.journalBusy = true;
   render();

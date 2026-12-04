@@ -315,6 +315,19 @@ class AppContext:
         self._watch_ops.put(("sell", trade["key"]))
         return self.journal.result(trade)
 
+    def journal_undo(self, trade_id: str) -> Optional[str]:
+        """Vertipper zurücknehmen – und die Ausstiegsmeldungen passend dazu: zurückgenommener Kauf -> keine Meldungen
+        mehr, zurückgenommener Verkauf -> wieder Meldungen ab dem Kauf (solange die Haltedauer läuft)."""
+        trade = next((dict(t) for t in self.journal.trades if t["id"] == trade_id), None)
+        undone = self.journal.undo(trade_id)
+        if undone == "buy" and trade:
+            self._watch_ops.put(("sell", trade["key"]))
+        elif undone == "sell" and trade and trade.get("buy_price"):
+            self._watch_ops.put(("buy", {"key": trade["key"], "ts": trade["buy_ts"], "price": trade["buy_price"],
+                                         "liq": trade.get("buy_liq"), "symbol": trade["symbol"],
+                                         "chain": trade["chain"], "address": trade["address"]}))
+        return undone
+
     def journal_summary(self) -> Dict[str, Any]:
         """Tagebuch für die App, offene Käufe mit aktuellem Stand aus dem letzten Scan."""
         prices: Dict[str, float] = {}
@@ -657,7 +670,7 @@ def make_handler(ctx: AppContext):
         def journal_post(self, path: str, body: Dict[str, Any]) -> None:
             """Trade-Tagebuch: /api/journal/buy, /sell (chain, address, eur optional) und /undo (id)."""
             if path == "/api/journal/undo":
-                undone = ctx.journal.undo(str(body.get("id") or ""))
+                undone = ctx.journal_undo(str(body.get("id") or ""))
                 if undone is None:
                     self.send_json(404, {"error": "Eintrag nicht gefunden"})
                 else:
