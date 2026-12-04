@@ -28,6 +28,19 @@ Push-Benachrichtigungen bei neuen Kaufsignalen. Die Einrichtung steht im Abschni
 
 Was gemessen wurde und was nicht funktioniert hat, steht in [`ERKENNTNISSE.md`](ERKENNTNISSE.md).
 
+**So geht es weiter (die nächsten 2–3 Wochen):**
+
+1. Server dauerhaft laufen lassen. Er misst jedes Kaufsignal nach Plan, sammelt Lerndaten und prüft jeden Abend
+   die Kaufregel gegen Kandidaten.
+2. Jeden Abend die Tagesbilanz lesen (Push um 21 Uhr): Wichtig ist die Zeile „📈 Nachweis: N von 370 … → Urteil“.
+   Solange dort „zu wenig Daten“ oder „noch offen“ steht, ist nichts bewiesen – weder Gewinn noch Verlust.
+3. Wenn du handelst: höchstens 15 € pro Trade, nach der Push innerhalb der Frist kaufen, nach den
+   Ausstiegsmeldungen verkaufen und beides im Tagebuch eintragen (am besten mit dem Erlös aus Fomo).
+4. Die Kaufregel nur ändern, wenn der Lern-Check „Umstellung prüfen“ meldet (Kandidat auf mindestens 200 neuen
+   Trades sicher besser). Nicht nach ein paar guten oder schlechten Tagen nachschärfen – das hat in den Tests auf neuen
+   Daten nie zuverlässig geholfen.
+5. Steht nach rund 370 Signalen „im Minus“, ist das auch ein Ergebnis: Dann bringt diese Strategie nach Kosten nichts.
+
 > **Keine Anlageberatung.** Die Signale messen, was *jetzt gerade* passiert. Sie sagen keine Kurse voraus.
 > Meme-Coins können jederzeit 90 % und mehr verlieren. Lies vorher [SICHERHEIT.md](SICHERHEIT.md).
 
