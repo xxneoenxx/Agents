@@ -2,8 +2,8 @@
 
 Stand: 4. Dezember 2026. Grundlage: fünf Live-Papiertests vom 3. Dezember (10 Stunden, rund 9.800 verfolgte Coins,
 17.456 tief geprüfte Entscheidungspunkte), eine Untersuchung der drei Rugs vom 3. Dezember auf Wallet-Ebene und
-aktuelle Forschung zu Solana-Rugs. Der sechste Papiertest (4. Dezember, 06:30–13:00 Uhr) dient als Test auf neuen
-Daten, sein Ergebnis steht am Ende.
+aktuelle Forschung zu Solana-Rugs. Der sechste Papiertest (4. Dezember, 06:30–16:55 Uhr, Datenlücke 08:17–11:41 Uhr
+durch einen Neustart der Testumgebung) dient als Test auf neuen Daten.
 
 Dieses Dokument ist das Gedächtnis des Bots: Was hier steht, wurde gemessen, nicht vermutet. Wo die Datenbasis
 dünn ist, steht das dabei.
@@ -18,7 +18,8 @@ dünn ist, steht das dabei.
    sonst in 1,6 %. 9 von 16 solcher Coins wurden ausgeräumt. Das widerspricht gängigen Checklisten
    („Top-10 unter 25 % ist gut“).
 3. **Die Gebühr entscheidet.** Die Trades der besten Regel liegen vor Gebühren leicht im Plus. Fomo-Gebühr plus
-   Slippage kosten bei 15 € Einsatz rund 4,2 % pro Trade, mehr als die Regel im Schnitt verdient.
+   Slippage kosten bei 15 € Einsatz rund 4,2 % pro Trade, mehr als die Regel im Schnitt verdient. Dazu kommen bei
+   vielen BNB- und Base-Coins Token-Steuern (z. B. 4 % + 4,1 %), die der Bot jetzt ausschließt.
 4. **Schnelligkeit zählt beim Kaufen und beim Verkaufen.** Kauf später als 60 s nach dem Signal und Verkauf erst
    60 s nach dem Kursziel kosten jeweils deutlich.
 
@@ -138,6 +139,27 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   (v4: 47,65 € statt 67,78 € aus 100 €), weil Spitzen in Sekunden wieder abbröckeln. Deshalb schickt der Bot jetzt
   zu jedem Ausstieg eine Push-Nachricht.
 
+### Token-Steuern: versteckte Kosten auf BNB und Base
+
+Manche Tokens ziehen bei jedem Kauf und Verkauf selbst eine Steuer ab, zusätzlich zur Fomo-Gebühr. In allen
+Papiertests hatten **40 % der tief geprüften BNB-Coins** (480 von 1.208) und **17 % der Base-Coins** (214 von 1.241)
+zusammen mehr als 1 % Steuer, Solana-Coins praktisch nie. Unter den Kaufsignalen war es bisher ein Coin: NaiWa
+(4. Dezember, BNB) mit 4 % beim Kauf und 4,1 % beim Verkauf. Mit Fomo zusammen sind das rund 12 % Kosten pro Trade.
+Der Papiertest rechnete +10,8 % netto, nach Steuer wären es etwa +2,7 % gewesen. Weil ein Trade im Schnitt weniger
+bringt, als so eine Steuer kostet, gibt es seit heute **über 2 % Steuer (Kauf + Verkauf) kein Kaufsignal**, und die
+Auswertung zieht Steuern überall als Kosten ab.
+
+Nebenbei: Die Verkaufs-Simulation von Honeypot.is kennt die Pools neuer BNB-Memecoins nicht (1.222 von 1.222
+Prüfungen mit „pair not found“), für etablierte Paare wie CAKE funktioniert sie. Bisher bekam deshalb jeder BNB-Coin
+10 Punkte Abzug, obwohl GoPlus den Verkauf schon simuliert. Das ist korrigiert.
+
+### Wie schnell kaufen?
+
+Kauf 30 s nach dem Signal war nicht besser als 60 s (v5: 116,28 € gegen 117,00 € aus 100 €), ab 90 s deutlich
+schlechter (109,05 €, nach 120 s 102,74 €). Die Kauf-Push nennt deshalb jetzt die Uhrzeit, bis zu der gekauft wird
+(„Kaufen nur bis 14:03:20“), und die App zählt das Kauf-Fenster sichtbar herunter. Push-Nachrichten kommen manchmal
+verspätet an, mit der Uhrzeit sieht man sofort, wie viel Zeit noch bleibt.
+
 ## 5. Was getestet wurde und nicht funktioniert
 
 | Idee | Ergebnis |
@@ -153,6 +175,9 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
 | Holder-Wachstum als Indikator (wie schnell kommen neue Holder dazu?) | bei schnellem Wachstum (über +2,4 % in 30 min) öfter große Gewinner, aber auch die meisten Rugs (10,9 % statt rund 2 %), im Schnitt nicht besser |
 | Rug-Warnzeichen als zusätzlicher Filter für Kaufsignale | bringt nichts: Fast jedes Kaufsignal hat 1–2 Warnzeichen (hoher Käuferanteil gehört zum Momentum). Deshalb nur als Hinweis, in der Push erst ab 3. |
 | Coins mit „Q“ im Namen meiden (die drei Rugs vom 3.12.) | kein Betreiber-Muster, sondern ein Thema (Quantum): 9 von 20 solcher Coins wurden ausgeräumt, bei allen anderen tief geprüften Coins 83 von 170 |
+| Koordinierte Verkäufe als Rug-Frühwarnung (≥ 3 Wallets verkaufen im selben Block, gleich große Verkäufe, Kauf→größerer Verkauf) | Phase 6, 216 Abruf-Fenster, 22 Coins: Die Muster kamen bei 9 von 21 Coins ohne Rug vor, beim einzigen Rug (SQI) nicht. Viele Fehlalarme, kein Treffer. SQI hatte der Bot schon vorher als Gefahr markiert (Insider-Netzwerke 49 %). |
+| Gleich große Top-Wallets (Top-10 fast 10× der größte Wallet) als eigene Regel | Rechnet man die schon gefilterten FLAT-Coins heraus, bleiben 2,2 % Rugs (sonst 0–1,1 %), fast nur aus Phase 5. Keine eigene Regel, FLAT deckt es ab. |
+| Kurze Haltedauer (5–7 min) oder anderes Ziel/Stop, neu geprüft mit Phase 6 | Plan bleibt: v5 mit 10 min, +50 %, −25 % 117,00 €; 5 min 112,34 €; Ziel +30 % 110,89 €; ohne Ziel 112,72 €; Stop −35 % 116,76 € (11 Trades) |
 
 ## 6. Was der Bot seit heute anders macht
 
@@ -176,6 +201,14 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   Alltag selbst, ohne extra Papiertest.
 - **Realistischere Auswertung:** Der Papiertest-Bericht rechnet zusätzlich mit Verkauf 30 s nach der Nachricht und
   zeigt Tabellen zur Holder-Verteilung.
+- **Token-Steuer höchstens 2 %** (Kauf + Verkauf) für ein Kaufsignal; Steuern zählen in der Auswertung als Kosten.
+- **Trade-Tagebuch:** In der App „Gekauft“ und „Verkauft“ tippen. Der Bot misst die echte Verzögerung nach der Push,
+  das echte Ergebnis nach Fomo-Gebühr (exakt, wenn der Erlös eingetragen wird) und schickt die Ausstiegsmeldungen ab
+  dem echten Kaufkurs. Die Tagesbilanz zeigt die eigenen Trades.
+- **Kauf-Frist in der Push und Countdown in der App** (siehe Abschnitt 4).
+- **Dauerbetrieb über Wochen:** Der Server lief vorher mit jedem Tag voller, weil er jede API-Antwort behielt (im
+  Papiertest rund +42 MB pro Stunde, in einer Simulation 98 MB nach 2 Stunden). Jetzt bleibt der Speicher konstant
+  (Simulation: 1 MB), abgeschlossene Lerntage werden komprimiert, alte gelöscht.
 
 ## 7. News-Themen: Was sie bedeuten
 
@@ -250,18 +283,30 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
    paar Tagen aussagekräftig. Die bisherigen Merkmale sagen nur die Stärke einer Bewegung voraus, nicht die
    Richtung. Ein Vorteil muss also aus neuen Daten kommen, am ehesten aus dem Verhalten der Käufer.
 3. **Kosten im Blick behalten:** Bei 15 € frisst Fomo rund 4 % pro Trade. Jeder Prozentpunkt weniger Kosten zählt
-   so viel wie ein Prozentpunkt mehr Vorteil.
-4. **Risiko klein halten:** 15 € pro Trade, bis die Bilanz über viele Signale im Plus ist. Rug-Filter (FLAT,
+   so viel wie ein Prozentpunkt mehr Vorteil. Coins mit Token-Steuer sind deshalb raus.
+4. **Die eigene Ausführung messen:** Das Trade-Tagebuch zeigt, ob du wirklich in 60 s kaufst und was nach allen
+   Kosten bei dir ankommt. Liegt dein Ergebnis klar unter der Bilanz nach Plan, liegt es an der Ausführung, nicht an
+   den Signalen.
+5. **Risiko klein halten:** 15 € pro Trade, bis die Bilanz über viele Signale im Plus ist. Rug-Filter (FLAT,
    Holder ≥ 1.000) und schnelle Ausstiegsmeldungen begrenzen die großen Verluste.
-5. **Nicht mehr nachschärfen auf wenigen Trades:** Neue Schwellen erst, wenn sie sich auf neuen Daten mit
+6. **Nicht mehr nachschärfen auf wenigen Trades:** Neue Schwellen erst, wenn sie sich auf neuen Daten mit
    genügend Trades bestätigen.
 
 ## 10. Offene Fragen
 
-- **Wallet-Daten:** Gleichblock-Verkäufe und gleich große Verkäufe waren bei den Rugs vom 3.12. deutlich zu sehen.
-  Ob das vorher verlässlich warnt, wird gerade mit Trade-Daten aus dem sechsten Papiertest geprüft.
-- **Gleich große Top-Wallets** (Top-10 fast 10× der größte Wallet): In den Phasen 4 und 5 ein starkes
-  Rug-Zeichen, in den Phasen 1–3 nicht. Noch nicht stabil genug für eine Regel.
+- **Wallet-Daten:** Gleichblock-Verkäufe und gleich große Verkäufe waren bei den Rugs vom 3.12. deutlich zu sehen,
+  kamen in Phase 6 aber genauso bei Coins ohne Rug vor (siehe Abschnitt 5). Als Frühwarnung taugen sie bisher nicht.
+  Mit mehr Rugs in den Lerndaten lohnt ein zweiter Blick.
+- **Smart Money:** Der Wallet-Radar braucht Tage, bis er genug Wallets bewertet hat. In Phase 6 gab es im Testteil
+  erst 2 Beobachtungen mit Smart-Money-Käufen (1 Coin), keine Aussage möglich.
+- **Börsen-Listings** (Binance, Upbit) sind die greifbarsten Aufmerksamkeits-Ereignisse für Memecoins: MOODENG stieg
+  nach der Binance-Futures-Meldung binnen Minuten um über 100 %
+  ([Crypto Briefing](https://cryptobriefing.com/moo-deng-jumps-binance-futures-listing)), PONKE gab +12 % aber gleich
+  wieder ab ([BeInCrypto](https://beincrypto.com/ponke-binance-listing-price-impact)), und eine Auswertung von 127
+  Listings fand für Käufe am ersten Handelstag im Schnitt −70 % (Four Pillars, nur über
+  [MEXC News](https://www.mexc.com/news/908357) gefunden). Eine Studie im Minutentakt gibt es nicht, die
+  Börsen-Schnittstellen waren von der Testumgebung aus gesperrt. Nicht gebaut; ein Kandidat für später, mit eigenen
+  Messungen.
 - **Tageszeit:** Der Abend (17:30–20:00 UTC) war mit Abstand am schlechtesten (9 % Rugs gegenüber 0–4 %). Das ist
   eine einzige Messung und reicht nicht für eine Regel.
 - **Datenmenge:** 10 Stunden an einem Tag sind wenig. Jede Regel hier kann sich mit mehr Daten noch ändern.
