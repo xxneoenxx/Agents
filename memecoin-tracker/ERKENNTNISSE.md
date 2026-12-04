@@ -238,7 +238,7 @@ kommen.
 | Sniping ganz neuer Coins (7.232 Coins, Kauf 60 s nach dem ersten Sehen) | Ø −5 % vor, rund −12 % nach Gebühren. 2–25 % erreichen zwischendurch +50 %, die vielen Rohrkrepierer und Rugs fressen das auf. |
 | Einbrüche kaufen (−20 % in 10 min, nur Coins ohne Warnzeichen) | 41 Trades, nach Gebühren −0,3 % pro Trade, in Phase 4 −13,7 %. Knapp, aber kein Vorteil. |
 | Enge Kursziele (+20 %, +30 %) | auf den Regel-Trades schlechter als +50 % (schneiden die wenigen großen Gewinner ab); über 211 Einstiege nur −0,1 bis −0,2 %, nicht messbar |
-| Länger halten (15–60 min) | auf den Regel-Trades schlechter als 10 min; über 211 Einstiege 15 min gleichauf (+0,06 %) |
+| Länger halten (15–60 min) | auf den Regel-Trades schlechter als 10 min; über 211 Einstiege 15 min gleichauf (+0,06 %). 30 statt 10 min hängt am Markt: am fallenden 3.12. viel schlechter (Momentum-Profil −8,4 % statt −1,5 % vor Kosten), an den neuen Tagen im Schnitt besser (+6,9 % statt +3,7 %), aber mit Median −5,3 % (wenige Ausreißer) – kein stabiler Vorteil |
 | Später einsteigen (90–120 s nach dem Signal) | auf den Regel-Trades deutlich schlechter, über 211 Einstiege bis 2 min kein messbarer Unterschied (siehe Abschnitt 4) |
 | „Rug-Welle“ als Marktampel | Unter neuen Coins gibt es ständig 25–75 Rugs pro Stunde, das unterscheidet nichts |
 | Nachziehender Stop (z. B. ab +20 % mit 15 % Abstand) oder Stop auf Einstand ab +10 % | auf den Regel-Trades schlechter als der Plan (v4: 60–66 € statt 68 €); über 211 Einstiege gleichauf (+0,06 %) |
