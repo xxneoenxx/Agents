@@ -2,8 +2,8 @@
 
 Stand: 4. Dezember 2026. Grundlage: fünf Live-Papiertests vom 3. Dezember (10 Stunden, rund 9.800 verfolgte Coins,
 17.456 tief geprüfte Entscheidungspunkte), eine Untersuchung der drei Rugs vom 3. Dezember auf Wallet-Ebene und
-aktuelle Forschung zu Solana-Rugs. Der sechste Papiertest (4. Dezember, 06:30–16:55 Uhr, Datenlücke 08:17–11:41 Uhr
-durch einen Neustart der Testumgebung) dient als Test auf neuen Daten.
+aktuelle Forschung zu Solana-Rugs. Der sechste Papiertest (4. Dezember, 06:29–08:17 und 11:41–14:05 Uhr, dazwischen
+und danach fiel die Testumgebung aus) und der siebte (16:46–21:00 Uhr) dienen als Tests auf neuen Daten.
 
 Dieses Dokument ist das Gedächtnis des Bots: Was hier steht, wurde gemessen, nicht vermutet. Wo die Datenbasis
 dünn ist, steht das dabei.
@@ -17,8 +17,9 @@ dünn ist, steht das dabei.
    Größter Wallet unter 2 % und Top-10 unter 15 %: Dann folgte in 20,7 % der Fälle binnen 30 Minuten ein Rug,
    sonst in 1,6 %. 9 von 16 solcher Coins wurden ausgeräumt. Das widerspricht gängigen Checklisten
    („Top-10 unter 25 % ist gut“).
-3. **Die Gebühr entscheidet.** Die Trades der besten Regel liegen vor Gebühren leicht im Plus. Fomo-Gebühr plus
-   Slippage kosten bei 15 € Einsatz rund 4,2 % pro Trade, mehr als die Regel im Schnitt verdient. Dazu kommen bei
+3. **Die Gebühr entscheidet.** Die Trades der besten Regel liegen vor Gebühren leicht im Plus. Fomo-Gebühr,
+   Pool-Gebühr der Börse und Slippage kosten bei 15 € Einsatz rund 5,2 % pro Trade, mehr als die Regel im Schnitt
+   verdient. Dazu kommen bei
    vielen BNB- und Base-Coins Token-Steuern (z. B. 4 % + 4,1 %), die der Bot jetzt ausschließt.
 4. **Der Ausstieg ist nicht der Hebel.** Über 211 passende Einstiege aus allen Phasen endeten 93 % durch die
    10-Minuten-Grenze; keine Ausstiegsregel (engeres Ziel, Nachziehen, in Sprünge verkaufen, 5 oder 15 min) war
@@ -99,7 +100,7 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
 ## 3. Was die Rendite bestimmt
 
 - **Kein einzelnes Merkmal hebt den durchschnittlichen 10-Minuten-Ertrag über etwa +0,5 % vor Gebühren.** Bei
-  4,2 % Kosten pro Trade reicht das nicht.
+  rund 5 % Kosten pro Trade reicht das nicht.
 - **Zerlegung der Verluste** (alle 5 Phasen, 15 € Einsatz, Fomo-Gebühr):
 
 | Regel | Trades | Gebühr + Slippage | Rugs | übrige Trades | netto je Trade | 100 € werden zu |
@@ -126,7 +127,7 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
 ## 4. Gebühren und Ausführung
 
 - **Fomo-Staffel:** unter 47,50 USDC 2 % pro Seite, bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %. Bei 15 € sind
-  das rund 4 % für Kauf und Verkauf, plus Slippage.
+  das rund 4 % für Kauf und Verkauf, plus rund 1 % Pool-Gebühr der Börse (Nachtrag unten) und Slippage.
 - **Andere Solana-Apps** verlangen laut Vergleichsseiten 0,5–1 % pro Seite (z. B.
   [Moby-Vergleich, Nov. 2026](https://moby.win/best/memecoin-trading-apps-2026/),
   [SolanaTools](https://solanatools-io.pages.dev/blog/solana-trading-bot-fees-compared)). Mit denselben Trades
@@ -241,7 +242,8 @@ kommen.
   Schnitt 5–7 %. So, wie die Pushs kommen, war 1–2 h Sperre am besten (v5: 101,76 € statt 93,06 € mit 6 h und
   85,13 € mit Wiedereinstieg alle 10 min).
 - **Bilanz nach Handelsplan:** Die App zeigt für jedes echte Kaufsignal, was der Plan gebracht hätte (Ziel,
-  Notbremse, Rug oder Zeit, mit Fomo-Gebühr), aus Minutenkursen von GeckoTerminal. So misst sich der Bot im
+  Notbremse, Rug oder Zeit, mit Fomo- und Pool-Gebühr), aus Minutenkursen von GeckoTerminal, dazu eine 95-%-Spanne
+  und ein Urteil („Vorteil nachgewiesen“ erst, wenn die ganze Spanne über null liegt). So misst sich der Bot im
   Alltag selbst, ohne extra Papiertest.
 - **Realistischere Auswertung:** Der Papiertest-Bericht rechnet zusätzlich mit Verkauf 30 s nach der Nachricht und
   zeigt Tabellen zur Holder-Verteilung.
@@ -258,8 +260,9 @@ kommen.
 - **Neustart-fest:** Nach einem Neustart laufen die Ausstiegsmeldungen für laufende Kaufsignale und offene
   Tagebuch-Käufe weiter.
 - **Dauerbetrieb über Wochen:** Der Server lief vorher mit jedem Tag voller, weil er jede API-Antwort behielt (im
-  Papiertest rund +42 MB pro Stunde, in einer Simulation 98 MB nach 2 Stunden). Jetzt bleibt der Speicher konstant
-  (Simulation: 1 MB), abgeschlossene Lerntage werden komprimiert, alte gelöscht.
+  Papiertest mit altem Code 63 → 134 MB in einer Stunde, in einer Simulation 98 MB nach 2 Stunden). Jetzt bleibt der
+  Speicher konstant (Papiertest 7 mit neuem Code: nach dem Start stabil um 70 MB), abgeschlossene Lerntage werden
+  komprimiert, alte gelöscht.
 
 ## 7. News-Themen: Was sie bedeuten
 
@@ -297,25 +300,28 @@ Signal je Coin in 2 h, Verkauf 30 s nach der Meldung, Fomo-Gebühr):
 **Phase 6 als Test auf neuen Daten (06:29–08:17 und 11:41–14:05 Uhr):** v5 kam wie die Pushs auf 5 Trades mit
 im Schnitt −5,0 % nach Kosten (100 € → 96,36 €; mit Pool-Gebühr −5,9 %), alle durch die 10-Minuten-Grenze beendet.
 Über alle sechs Phasen steht v5 bei 12 Trades und +7,4 % je Trade (113,33 €; mit Pool-Gebühr +6,4 %, 111,53 €),
-aber dieser Gewinn stammt aus den Phasen, auf denen die Regel eingestellt wurde. Ein Vorteil auf neuen Daten ist damit **nicht** gezeigt. Bestätigt hat sich dagegen die
-Rug-Erkennung: Ampel „hoch“ 54 Coins mit 16 Rugs, „mittel“ 24 mit 3, „niedrig“ 11 ohne Rug.
+aber dieser Gewinn stammt aus den Phasen, auf denen die Regel eingestellt wurde. Ein Vorteil auf neuen Daten ist
+damit **nicht** gezeigt. Bestätigt hat sich dagegen die Rug-Erkennung: Ampel „hoch“ 54 Coins mit 16 Rugs, „mittel“
+24 mit 3, „niedrig“ 11 ohne Rug.
 
 **Folgerung:** Schwellen auf wenigen Trades nachzuschärfen hat auf neuen Daten nicht zuverlässig geholfen. Belastbar
 sind die grundsätzlichen Erkenntnisse, die sich über alle Phasen und Regeln gezeigt haben:
 
-- Gebühren und Slippage kosten bei 15 € rund 4 % pro Trade.
+- Fomo-Gebühr, Pool-Gebühr und Slippage kosten bei 15 € rund 5 % pro Trade.
 - Rugs folgen erkennbaren Mustern (zu gleichmäßige Verteilung, wenige Holder, Bot-Aktivität).
 - Schnelle Wiedereinstiege in denselben Coin verlieren.
-- Spitzen bröckeln in Sekunden ab: schnell verkaufen, Kursziel +50 %, nach 10 Minuten raus.
+- Der Ausstieg verschiebt wenig: Die meisten Trades enden durch die 10-Minuten-Grenze, keine Ausstiegsregel war auf
+  breiter Basis besser als der Plan (Abschnitt 4).
 - Aufmerksamkeit (News, Holder-Wachstum, Volumen) sagt die Stärke der Bewegung voraus, nicht die Richtung.
 
 Robustheit der zwei wichtigsten Änderungen von heute (Phasen 1000-mal zufällig neu gezogen): Die FLAT-markierten
 Coins hatten in 100 % der Ziehungen die höhere Rug-Rate. Die 2-h-Sperre war pro Trade in 85 % (v3) bzw. 68 % (v4)
 der Ziehungen besser als Wiedereinstiege und spart dazu Gebühren.
 
-**Kandidat unter Beobachtung (v6?):** v3 ohne Rug-Risiko „hoch“ kam live-nah auf 16 Trades mit +7,8 % je Trade
-(100 € → 118,69 €, im Plus in 4 von 6 Phasen), v5 auf 9 Trades mit +10,8 % (114,60 €). Weil der Kandidat auf
-denselben Daten ausgesucht wurde, bleibt die Live-Regel v5. Die Auswertung (`auswertung`) rechnet „v6?“ bei jedem
+**Kandidat unter Beobachtung (v6?):** v3 ohne Rug-Risiko „hoch“ (und ohne Token-Steuer über 2 %) kam am Mittag
+live-nah auf 16 Trades mit +7,8 % je Trade (100 € → 118,69 €, im Plus in 4 von 6 Phasen), v5 auf 9 Trades mit
++10,8 % (114,60 €); in Phase 6 lagen beide gleichauf (dieselben Trades). Weil der Kandidat auf denselben Daten
+ausgesucht wurde, bleibt die Live-Regel v5. Die Auswertung (`auswertung`) rechnet „v6?“ bei jedem
 Papiertest und mit den Lerndaten des Servers automatisch mit.
 
 Für neue Schwellen braucht es künftig deutlich mehr Trades, also Papiertests über mehrere Tage oder Wochen echter
