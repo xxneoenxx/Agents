@@ -241,6 +241,22 @@ class JournalServerTest(TempDirTest):
         self.assertTrue(pos["manual"])
         self.assertAlmostEqual(pos["ts"], now - 120, delta=1)
 
+    def test_running_signals_survive_a_restart(self):
+        import csv
+        from memetracker.alerts import LOG_FIELDS
+        now = time.time()
+        with open(self.cfg["signal_log"], "w", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=LOG_FIELDS, delimiter=";")
+            w.writeheader()
+            for minutes, addr, signal in ((3, ADDR, "BUY"), (30, "Alt" + "1" * 32, "BUY"), (2, "Wat" + "1" * 32, "WATCH")):
+                w.writerow({"zeit": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now - minutes * 60)),
+                            "chain": "solana", "adresse": addr, "symbol": "X", "signal": signal, "preis_usd": "0.002",
+                            "liquiditaet_usd": "60000", "dexscreener": ""})
+        again = AppContext(self.cfg, StubScanner(self.cfg), PushManager(self.cfg, self.secret),
+                           self.secret["access_key"], 90)
+        self.assertEqual(list(again.watch.open), [f"solana:{ADDR}".lower()])   # nur das laufende Kaufsignal
+        self.assertFalse(again.watch.open[f"solana:{ADDR}".lower()].get("manual"))
+
     def test_buy_without_price_is_still_recorded(self):
         self.ctx.scanner.dex = None  # DexScreener nicht erreichbar
         trade = self.ctx.journal_buy("solana", ADDR, symbol="PEPE")

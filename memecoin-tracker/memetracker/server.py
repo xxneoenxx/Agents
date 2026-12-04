@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, webpush
 from .alerts import (AlertState, TargetWatch, _plan_cache_path, compute_bilanz, daily_summary, dispatch_signals,
-                     dispatch_targets, send_telegram)
+                     dispatch_targets, read_log, send_telegram)
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import buy_deadline, count, pct, plan_text, usd
@@ -244,6 +244,10 @@ class AppContext:
         # Tagebuch-Tipps kommen aus dem HTTP-Thread, die Ausstiegs-Prüfung läuft im Scan-Thread: Änderungen an den
         # beobachteten Positionen werden deshalb hier gesammelt und vom Scan-Thread übernommen.
         self._watch_ops: "queue.Queue[Tuple[str, Any]]" = queue.Queue()
+        try:  # Neustart: laufende Kaufsignale (Logbuch) und eigene offene Käufe (Tagebuch) weiter begleiten
+            self.watch.resume_from_log(read_log(cfg.get("signal_log") or ""))
+        except Exception:
+            pass
         self._resume_open_trades()
         report = cfg.get("json_report")
         if report and os.path.exists(report):

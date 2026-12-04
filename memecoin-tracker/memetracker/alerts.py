@@ -227,6 +227,31 @@ class TargetWatch:
                                  "address": pos["address"], "signal": "STRONG_BUY",  # an alle Geräte melden
                                  "url": pos.get("url") or prev.get("url"), "manual": True}
 
+    def resume_from_log(self, log_rows: Iterable[Dict[str, str]], now: Optional[float] = None) -> int:
+        """Nach einem Neustart: Kaufsignale aus dem Logbuch, deren Haltedauer noch läuft, wieder begleiten (sonst
+        fehlen nach einem Neustart in den ersten 10 Minuten die Ausstiegsmeldungen). Eigene Käufe haben Vorrang."""
+        if not self.active:
+            return 0
+        now = time.time() if now is None else now
+        n = 0
+        for row in log_rows:
+            if row.get("signal") not in ("BUY", "STRONG_BUY"):
+                continue
+            try:
+                ts = time.mktime(time.strptime(row["zeit"][:19], "%Y-%m-%d %H:%M:%S"))
+                price = float(row.get("preis_usd") or 0)
+            except (KeyError, ValueError):
+                continue
+            key = f"{row.get('chain')}:{row.get('adresse')}".lower()
+            if not price or now - ts > self.window or now < ts or key in self.open:
+                continue
+            liq = row.get("liquiditaet_usd")
+            self.open[key] = {"ts": ts, "price": price, "liq": float(liq) if liq else None,
+                              "symbol": row.get("symbol") or "?", "chain": row.get("chain"),
+                              "address": row.get("adresse"), "signal": row["signal"], "url": row.get("dexscreener")}
+            n += 1
+        return n
+
     def remove(self, key: str) -> bool:
         """Verkauft: für diesen Coin nichts mehr melden."""
         return self.open.pop(key, None) is not None
