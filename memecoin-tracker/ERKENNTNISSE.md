@@ -217,6 +217,10 @@ sind die grundsätzlichen Erkenntnisse, die sich über alle Phasen und Regeln ge
 - Spitzen bröckeln in Sekunden ab: schnell verkaufen, Kursziel +50 %, nach 10 Minuten raus.
 - Aufmerksamkeit (News, Holder-Wachstum, Volumen) sagt die Stärke der Bewegung voraus, nicht die Richtung.
 
+Robustheit der zwei wichtigsten Änderungen von heute (Phasen 1000-mal zufällig neu gezogen): Die FLAT-markierten
+Coins hatten in 100 % der Ziehungen die höhere Rug-Rate. Die 2-h-Sperre war pro Trade in 85 % (v3) bzw. 68 % (v4)
+der Ziehungen besser als Wiedereinstiege und spart dazu Gebühren.
+
 Für neue Schwellen braucht es künftig deutlich mehr Trades, also Papiertests über mehrere Tage oder Wochen echter
 Signale in der neuen Bilanz nach Handelsplan. Die heute geänderte Holder-Grenze (1.000) ist durch die Rug-Raten über
 alle Coins begründet, steht aber genauso unter Beobachtung.
