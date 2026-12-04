@@ -82,8 +82,10 @@ class WalletBook:
     def save(self) -> None:
         if not self.path:
             return
-        if len(self.stats) > self.max_wallets:  # die am längsten inaktiven Wallets vergessen
-            keep = sorted(self.stats.items(), key=lambda kv: -kv[1].get("last", 0))[: self.max_wallets]
+        if len(self.stats) > self.max_wallets:
+            # Zuerst unbewertete, am längsten inaktive Wallets vergessen. Bewertete Wallets sind das Gedächtnis des
+            # Radars und dürfen nicht verdrängt werden, nur weil in ein paar Stunden viele neue Wallets handeln.
+            keep = sorted(self.stats.items(), key=self._keep_rank, reverse=True)[: self.max_wallets]
             self.stats = dict(keep)
         tmp = self.path + ".tmp"
         try:
@@ -139,11 +141,18 @@ class WalletBook:
         self._recent[key] = [t for t in recent if now - t[0] <= max(self.window, 900)]
         return added
 
+    def _keep_rank(self, item: Tuple[str, Dict[str, Any]]) -> Tuple[bool, bool, float]:
+        """Wichtigkeit einer Wallet beim Aufräumen: bewertet > mit bewerteten Käufen > zuletzt aktiv."""
+        st = item[1]
+        return st.get("n", 0) >= self.min_buys, st.get("n", 0) > 0, st.get("last", 0) or 0.0
+
     def prune(self, now: Optional[float] = None, idle_seconds: float = 6 * 3600) -> int:
         """Arbeitsspeicher von Coins freigeben, die seit ``idle_seconds`` nicht mehr abgefragt wurden.
 
-        Das Gedächtnis über Wallets (``stats``) bleibt; vergessen werden nur die Trade-Kennungen zum Entdoppeln und
-        die letzten Trades je Coin. Ohne das wächst der Speicher im Dauerbetrieb mit jedem Coin, den der Radar je sah."""
+        Vergessen werden die Trade-Kennungen zum Entdoppeln, die letzten Trades und die Erstkäufe je Coin sowie
+        Wallets ohne einen einzigen bewerteten Kauf, die seit ``idle_seconds`` nicht gehandelt haben (im Abendtest
+        waren das neun von zehn gespeicherten Wallets). Wallets mit bewerteten Käufen bleiben – das ist das Gedächtnis.
+        Ohne das wächst der Speicher im Dauerbetrieb mit jedem Coin und jeder Wallet, die der Radar je sah."""
         now = time.time() if now is None else now
         old = [k for k, t in self._touched.items() if now - t > idle_seconds]
         for k in old:
@@ -153,6 +162,13 @@ class WalletBook:
         for k in [k for k in self._seen if k not in self._touched]:  # Reste ohne Zeitstempel
             self._seen.pop(k, None)
             self._recent.pop(k, None)
+        if old:
+            gone = set(old)
+            self._first_buy = {wk: ts for wk, ts in self._first_buy.items() if wk[1] not in gone}
+            self._sold = {wk for wk in self._sold if wk[1] not in gone}
+        waiting = {item[1] for item in self.pending}
+        self.stats = {w: st for w, st in self.stats.items()
+                      if st.get("n", 0) > 0 or w in waiting or now - (st.get("last", 0) or 0) <= idle_seconds}
         return len(old)
 
     def settle(self, price_at: Callable[[str, float], Optional[float]], now: Optional[float] = None,

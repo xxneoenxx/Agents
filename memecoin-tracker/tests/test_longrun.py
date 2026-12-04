@@ -88,6 +88,32 @@ class WalletMemoryTest(unittest.TestCase):
         self.assertIn("solana:NEU", book._seen)
         self.assertIn("W1", book.stats)          # Wallet-Gedächtnis bleibt
         self.assertEqual(len(book.pending), 2)   # vorgemerkte Käufe bleiben
+        self.assertNotIn(("W1", "solana:ALT"), book._first_buy)   # Erstkäufe des vergessenen Coins sind weg
+        self.assertIn(("W2", "solana:NEU"), book._first_buy)
+
+    def test_prune_forgets_idle_unrated_wallets(self):
+        """Wallets ohne einen bewerteten Kauf, die lange nicht gehandelt haben, werden vergessen; bewertete bleiben."""
+        book = WalletBook()
+        later = T0 + 7 * 3600
+        base = {"wins": 0, "sum": 0.0, "coins": [], "trades": 3, "fast": 0, "holds": 0}
+        book.stats = {"BEWERTET": {**base, "n": 5, "last": T0}, "EIN_KAUF": {**base, "n": 1, "last": T0},
+                      "ALT": {**base, "n": 0, "last": T0}, "AKTIV": {**base, "n": 0, "last": later - 60},
+                      "WARTET": {**base, "n": 0, "last": T0}}
+        book.pending = [[later + 600, "WARTET", "solana:X", later - 1200, 0.001]]
+        book.prune(now=later)
+        self.assertEqual(set(book.stats), {"BEWERTET", "EIN_KAUF", "AKTIV", "WARTET"})
+
+    def test_wallet_cap_keeps_rated_wallets(self):
+        """Beim Kappen auf max_wallets verdrängen viele neue Wallets nicht die bewerteten."""
+        with tempfile.TemporaryDirectory() as tmp:
+            book = WalletBook({"wallets": {"max_wallets": 2}}, path=os.path.join(tmp, "wallets.json"))
+            base = {"wins": 0, "sum": 0.0, "coins": [], "trades": 3, "fast": 0, "holds": 0}
+            book.stats = {"BEWERTET": {**base, "n": 4, "last": T0}, "NEU1": {**base, "n": 0, "last": T0 + 100},
+                          "NEU2": {**base, "n": 0, "last": T0 + 200}}
+            book.save()
+            self.assertEqual(set(book.stats), {"BEWERTET", "NEU2"})
+            self.assertEqual(set(WalletBook({"wallets": {"max_wallets": 2}}, path=book.path).stats),
+                             {"BEWERTET", "NEU2"})
 
     def test_old_buys_are_not_scored_with_todays_price(self):
         """Ein Kauf von vor 3 h (erster Abruf eines ruhigen Coins) darf nicht mit dem Kurs von jetzt bewertet werden."""
