@@ -292,6 +292,11 @@ mit 95-%-Spanne in der Tagesbilanz. Ein Kandidat gilt erst als besser, wenn er a
 vorne liegt. Dann meldet der Bot „Umstellung prüfen“, entscheiden tust du. Von Hand: `python3 -m memetracker
 lerncheck`. In der App zeigt die Bilanz unter „🧠 Was der Bot lernt“, wie weit der Bot auf dem Weg zum Nachweis ist.
 
+**Lernprotokoll:** Jeden Abend schreibt der Server eine Momentaufnahme nach `lerndaten/lernprotokoll.csv` (öffnet in
+Excel): je Regel Trades, Ø netto und 95-%-Spanne aus dem Lern-Check, den Stand des Nachweises (Bilanz nach Plan
+über alle Signale) und deine Tagebuch-Trades. So siehst du über Wochen, ob sich ein Vorteil herausbildet oder
+wieder verschwindet. Die App zeigt die letzten 7 Abende unter „Verlauf des Lern-Checks“, `lerncheck` die letzten 14.
+
 ## Trade-Tagebuch: Was bei dir wirklich ankommt
 
 Der Backtest nimmt an, dass du 60 Sekunden nach der Push kaufst und 30 Sekunden nach der Ausstiegsmeldung verkaufst.

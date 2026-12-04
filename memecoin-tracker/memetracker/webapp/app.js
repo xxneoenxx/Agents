@@ -541,8 +541,19 @@ function learningBox(l) {
     ${l.wallets ? `<p><b>Wallet-Radar:</b> ${num(w.wallets)} Wallets gesehen · ${num(w.rated)} bewertet · ${num(w.smart)} Smart Money · ${num(w.pending)} warten auf Bewertung</p>` : ''}
     <p><b>Lerndaten:</b> ${esc(l.learning_days)} Tag${l.learning_days === 1 ? '' : 'e'} gesammelt${l.learning_rows ? ` (ca. ${num(l.learning_rows)} Messpunkte)` : ''}</p>
     ${l.news_topics != null ? `<p><b>News-Radar:</b> ${esc(l.news_topics)} Themen im Blick</p>` : ''}
+    ${historyLines(l.history)}
     <p class="note">Ein Vorteil von +3 % je Trade lässt sich erst nach rund ${esc(l.proof_trades)} bewerteten Signalen sicher erkennen – vorher sagt die Bilanz wenig.</p>
   </div>`;
+}
+
+// Verlauf des abendlichen Lern-Checks (Lernprotokoll): je Tag Trades und Ø netto der Regeln der letzten 14 Tage
+function historyLines(history) {
+  const h = (history || []).slice(-7);
+  if (!h.length) return '';
+  const day = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+  const rule = (r) => `${esc(r.name)} ${num(r.n)} Trades${r.avg_pct == null ? '' : `, <span class="${cls(r.avg_pct)}">${pct(r.avg_pct)}</span>`}`;
+  const rows = h.map((e) => `<li><b>${esc(day(e.date))}</b> ${(e.rules || []).map(rule).join(' · ') || 'noch kein Regel-Check'}${e.proof ? ` · Nachweis ${num(e.proof.n)}` : ''}</li>`).join('');
+  return `<p><b>Verlauf des Lern-Checks</b> (je Abend, letzte 14 Tage, wie die Pushs):</p><ul class="hist">${rows}</ul>`;
 }
 
 // ---------------------------------------------------------------------------

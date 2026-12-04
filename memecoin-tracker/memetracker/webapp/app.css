@@ -249,3 +249,7 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--safe-bott
 .buywin.over { color: var(--red); }
 .hero .buywin { margin-top: 10px; font-size: 15px; }
 
+/* Verlauf des Lern-Checks */
+.hist { margin: 4px 0 10px; padding-left: 18px; font-size: 13.5px; }
+.hist li { margin: 2px 0; }
+

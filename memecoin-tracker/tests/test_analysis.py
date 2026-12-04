@@ -272,5 +272,31 @@ class RoundtripTest(unittest.TestCase):
         self.assertIn("v5:", rule_check_text(check))
 
 
+class LearningLogTest(unittest.TestCase):
+    def test_rows_and_append(self):
+        from memetracker.analysis import append_learning_log, learning_log_rows, read_learning_log
+        check = {"rules": [{"rule": "v5", "n": 12, "avg": 0.074, "ci": (-0.058, 0.222)},
+                           {"rule": "v6?", "n": 0, "avg": None}],
+                 "verdict": "3 Tag(e) Lerndaten: noch kein Kandidat sicher besser als v5.", "days": 3}
+        rows = learning_log_rows("2026-12-04", check, {"count": 42, "avg_net": -1.25, "win_rate": 40.0},
+                                 {"closed": 3, "avg_net": 0.012, "median_delay_s": 48})
+        self.assertEqual([r["art"] for r in rows], ["regel", "regel", "urteil", "nachweis", "tagebuch"])
+        self.assertEqual(rows[0]["wert_pct"], "7.40")
+        self.assertEqual((rows[0]["spanne_von_pct"], rows[0]["spanne_bis_pct"]), ("-5.80", "22.20"))
+        self.assertEqual(rows[1]["wert_pct"], "")
+        self.assertEqual(rows[3]["wert_pct"], "-1.25")   # Bilanz liefert schon Prozent
+        self.assertEqual(rows[4]["hinweis"], "Kauf im Median 48 s nach der Push")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "lerndaten", "lernprotokoll.csv")
+            append_learning_log(path, rows)
+            append_learning_log(path, rows)                      # derselbe Tag nicht doppelt
+            append_learning_log(path, learning_log_rows("2026-12-05", check, None, None))
+            log = read_learning_log(path)
+            self.assertEqual(len(log), 5 + 3)
+            with open(path, encoding="utf-8") as fh:
+                self.assertEqual(fh.read().count("datum;art;name"), 1)  # Kopfzeile nur einmal
+        self.assertEqual(learning_log_rows("2026-12-04", None, None, None), [])
+
+
 if __name__ == "__main__":
     unittest.main()

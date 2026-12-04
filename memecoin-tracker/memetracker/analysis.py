@@ -915,3 +915,65 @@ def rule_check_text(check: Dict[str, Any]) -> str:
         parts.append(f"{r['rule']}: {r['n']} Trades, Ø {r['avg'] * 100:+.1f} %{spread}".replace(".", ","))
     return " · ".join(parts) + ("\n" if parts else "") + check.get("verdict", "")
 
+
+# ---------------------------------------------------------------------------
+# Lernprotokoll: jeden Abend eine Momentaufnahme, damit der Verlauf über Wochen sichtbar wird
+# ---------------------------------------------------------------------------
+LEARNING_LOG_FIELDS = ["datum", "art", "name", "anzahl", "wert_pct", "spanne_von_pct", "spanne_bis_pct", "hinweis"]
+
+
+def learning_log_rows(day: str, check: Optional[Dict[str, Any]], plan_all: Optional[Dict[str, Any]],
+                      journal: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Zeilen für das Lernprotokoll: Regel-Check (je Regel Trades, Ø netto, 95-%-Spanne), Stand des Nachweises
+    (Bilanz nach Plan über alle Signale) und eigene Trades aus dem Tagebuch. Prozentwerte mit Punkt (für Tabellen)."""
+    def pct(x: Optional[float], scale: float = 100.0) -> str:
+        return "" if x is None else f"{x * scale:.2f}"
+
+    rows: List[Dict[str, Any]] = []
+    for r in (check or {}).get("rules") or []:
+        ci = r.get("ci") or (None, None)
+        rows.append({"datum": day, "art": "regel", "name": r["rule"], "anzahl": r["n"], "wert_pct": pct(r.get("avg")),
+                     "spanne_von_pct": pct(ci[0]), "spanne_bis_pct": pct(ci[1]), "hinweis": ""})
+    if check and check.get("verdict"):
+        rows.append({"datum": day, "art": "urteil", "name": "lern-check", "anzahl": check.get("days", ""),
+                     "wert_pct": "", "spanne_von_pct": "", "spanne_bis_pct": "", "hinweis": check["verdict"]})
+    if plan_all and plan_all.get("count"):
+        rows.append({"datum": day, "art": "nachweis", "name": "bilanz_nach_plan", "anzahl": plan_all["count"],
+                     "wert_pct": pct(plan_all.get("avg_net"), 1.0), "spanne_von_pct": "", "spanne_bis_pct": "",
+                     "hinweis": f"{plan_all['win_rate']} % im Plus" if plan_all.get("win_rate") is not None else ""})
+    if journal and journal.get("closed"):
+        delay = journal.get("median_delay_s")
+        rows.append({"datum": day, "art": "tagebuch", "name": "eigene_trades", "anzahl": journal["closed"],
+                     "wert_pct": pct(journal.get("avg_net")), "spanne_von_pct": "", "spanne_bis_pct": "",
+                     "hinweis": f"Kauf im Median {delay:.0f} s nach der Push" if delay is not None else ""})
+    return rows
+
+
+def append_learning_log(path: str, rows: List[Dict[str, Any]]) -> None:
+    """An das Lernprotokoll (CSV mit Semikolon, öffnet in Excel) anhängen; einen Tag nicht doppelt schreiben."""
+    import csv
+    if not rows or not path:
+        return
+    day = rows[0]["datum"]
+    existing = read_learning_log(path)
+    if any(r.get("datum") == day for r in existing):
+        return
+    new_file = not os.path.exists(path)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "a", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=LEARNING_LOG_FIELDS, delimiter=";")
+        if new_file:
+            w.writeheader()
+        w.writerows(rows)
+
+
+def read_learning_log(path: str) -> List[Dict[str, str]]:
+    import csv
+    if not path or not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            return list(csv.DictReader(fh, delimiter=";"))
+    except (OSError, csv.Error):
+        return []
+

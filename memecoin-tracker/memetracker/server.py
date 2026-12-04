@@ -397,6 +397,29 @@ class AppContext:
     # Für einen sicheren Nachweis von +3 % je Trade braucht es rund 370 bewertete Kaufsignale (Papiertest 4.12.)
     PROOF_TRADES = 370
 
+    def learning_log_path(self) -> str:
+        return os.path.join(self.recorder.root, "lernprotokoll.csv")
+
+    def learning_history(self, days: int = 7) -> List[Dict[str, Any]]:
+        """Verlauf des abendlichen Lern-Checks für die App (aktuelle Regel und Kandidaten, letzte Tage)."""
+        from .analysis import read_learning_log
+        rows = [r for r in read_learning_log(self.learning_log_path()) if r.get("art") in ("regel", "nachweis")]
+        dates = sorted({r["datum"] for r in rows})[-days:]
+        out = []
+        for d in dates:
+            entry: Dict[str, Any] = {"date": d, "rules": []}
+            for r in rows:
+                if r["datum"] != d:
+                    continue
+                item = {"name": r["name"], "n": int(r["anzahl"] or 0),
+                        "avg_pct": float(r["wert_pct"]) if r["wert_pct"] else None}
+                if r["art"] == "nachweis":
+                    entry["proof"] = item
+                else:
+                    entry["rules"].append(item)
+            out.append(entry)
+        return out
+
     def learning_summary(self, bilanz: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Was der Bot bisher gelernt hat: Wallet-Gedächtnis, Lerndaten, News, Fortschritt zum Nachweis."""
         days, rows = 0, 0
@@ -415,7 +438,7 @@ class AppContext:
                 "learning_days": days, "learning_rows": rows,
                 "news_topics": len(self.news.topics) if self.news.enabled else None,
                 "plan_trades": plan.get("count", 0), "plan_avg_net": plan.get("avg_net"),
-                "proof_trades": self.PROOF_TRADES}
+                "proof_trades": self.PROOF_TRADES, "history": self.learning_history()}
 
 
 def daily_report_due(state: AlertState, cfg: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
@@ -436,13 +459,20 @@ def daily_report_due(state: AlertState, cfg: Dict[str, Any], now: Optional[float
 def send_daily_report(ctx: "AppContext", day: str, telegram: bool, say: Callable[[str, bool], None]) -> None:
     data = compute_bilanz(ctx.cfg, ctx.scanner.dex, limit=100, gecko=ctx.scanner.gecko, max_new=20)
     msg = daily_summary(data, ctx.cfg.get("trade_plan") or {}, day)
-    check = None
+    check, check_data = None, None
     if ctx.recorder.enabled and os.path.isdir(ctx.recorder.root):
         try:
             from .analysis import rule_check, rule_check_text
-            check = rule_check_text(rule_check(ctx.recorder.root, days=14))
+            check_data = rule_check(ctx.recorder.root, days=14)
+            check = rule_check_text(check_data)
         except Exception as exc:  # der Lern-Check darf die Tagesbilanz nicht verhindern
             say(f"Lern-Check fehlgeschlagen: {exc}", True)
+    try:  # Lernprotokoll: jeden Abend eine Momentaufnahme, damit der Verlauf über Wochen sichtbar wird
+        from .analysis import append_learning_log, learning_log_rows
+        append_learning_log(ctx.learning_log_path(), learning_log_rows(
+            day, check_data, data.get("plan_all"), ctx.journal.summary()))
+    except Exception as exc:
+        say(f"Lernprotokoll nicht geschrieben: {exc}", True)
     mine = ctx.journal.day_text(day)
     if msg is None and not check and not mine:
         return

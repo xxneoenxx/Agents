@@ -216,6 +216,17 @@ class JournalServerTest(TempDirTest):
             send_daily_report(self.ctx, day, telegram=False, say=lambda m, e: None)
         body = sent[0]["body"]
         self.assertIn("📓 Dein Tagebuch: 1 Trade · Ø netto +10,0 % · +1,50 € · Kauf im Median 50 s nach der Push", body)
+        # Lernprotokoll: Momentaufnahme des Abends, ein Tag nur einmal
+        from memetracker.analysis import read_learning_log
+        log = read_learning_log(self.ctx.learning_log_path())
+        self.assertEqual([(r["art"], r["name"], r["anzahl"]) for r in log],
+                         [("nachweis", "bilanz_nach_plan", "42"), ("tagebuch", "eigene_trades", "1")])
+        self.assertTrue(self.ctx.learning_log_path().startswith(self.tmp.name))
+        with mock.patch("memetracker.server.compute_bilanz", return_value=bilanz):
+            send_daily_report(self.ctx, day, telegram=False, say=lambda m, e: None)
+        self.assertEqual(len(read_learning_log(self.ctx.learning_log_path())), 2)
+        hist = self.ctx.learning_history()
+        self.assertEqual(hist[0]["proof"]["n"], 42)
         self.assertIn("📈 Nachweis: 42 von 370 Kaufsignalen nach Plan bewertet, bisher Ø netto −1,2 %".replace("−", "-"),
                       body.replace("−", "-"))
 

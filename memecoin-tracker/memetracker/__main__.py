@@ -197,6 +197,15 @@ def cmd_lerncheck(args, cfg) -> int:
         print(c(f"Keine Lerndaten in {root}. Der Server sammelt sie, solange er läuft.", "93"))
         return 0
     print(rule_check_text(rule_check(root, days=args.tage)))
+    from .analysis import read_learning_log
+    log = [r for r in read_learning_log(os.path.join(root, "lernprotokoll.csv")) if r.get("art") in ("regel", "nachweis")]
+    if log:
+        print()
+        print(c("Verlauf (Lernprotokoll, je Abend):", "1"))
+        for d in sorted({r["datum"] for r in log})[-14:]:
+            bits = [f"{r['name']} {r['anzahl']} Trades" + (f", Ø {float(r['wert_pct']):+.1f} %" if r["wert_pct"] else "")
+                    for r in log if r["datum"] == d]
+            print(f"  {d}: " + " · ".join(bits).replace(".", ","))
     return 0
 
 
