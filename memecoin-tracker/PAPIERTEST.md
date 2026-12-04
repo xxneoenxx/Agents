@@ -552,3 +552,34 @@ Trade (Jesus −16,3 %); zwei Kaufsignale fielen in die Ausfälle, zwei in die l
 → Die Kaufregel hat auf neuen Daten keinen Vorteil gezeigt, nicht einmal gegenüber dem Zufall zur selben Zeit.
 Belastbar bleiben die Rug-Filter und die Marktampel. Bis die Bilanz nach vielen echten Signalen etwas anderes zeigt,
 sind die Kaufsignale Hinweise, kein Grund zu kaufen.
+
+### 7. Phase 8 am späten Abend (nachgeholt)
+
+Weil die Testumgebung von 19:00 bis 21:40 Uhr stillstand, lief ein achter Papiertest mit dem Code vom Abend
+(Wallet-Gedächtnis aufgeräumt): 21:49–21:57 und 22:52–23:53 Uhr (dazwischen stand die Umgebung erneut still),
+138 Scans, 1.247 Coins beobachtet. Der Wallet-Radar startete mit dem Gedächtnis aus Phase 6 und 7.
+
+- **v5 wie die Pushs:** 2 Trades, STC +5,4 % und Jesus −2,6 % nach Kosten (100 € → 100,41 €); ein drittes
+  Kaufsignal (OPCAT) fiel in den Stillstand und zählt nicht. v3 kaufte zusätzlich CHAD (+5,1 %): Der Coin wurde
+  später ausgeräumt, aber erst nach den 10 Minuten.
+- **Alle 8 Phasen live-nah:** v5 13 Trades, −1,7 % je Trade, 100 € → 96,60 €. Auf den neuen Daten (Phase 6–8)
+  bleibt jede Version im Minus, die ganze 95-%-Spanne unter null: v1 −14,2 % (25 Trades), v2 −11,3 % (14), v3 −9,1 %
+  (12), v4 −7,9 % (11), v5 −5,4 % (8, Spanne −9,9 bis −0,6 %), v6? −8,5 % (9).
+- **Zufall zur selben Zeit (Phase 6–8):** v5 lag mit Phase 8 leicht vorn (+2,7 Prozentpunkte, Spanne −3,5 bis
+  +8,8), alle anderen hinten (v1 −9,3, v2 −6,6, v3 −2,9, v4 −1,6, v6? −2,2). Kein Beleg in irgendeine Richtung.
+- **Querschnitt:** Mit Phase 8 ist auch die Schwankung der letzten 10 Minuten auf den neuen Daten nicht mehr sicher
+  (−0,08, Spanne bis +0,01). Damit gibt es keine Kennzahl mehr, die an beiden Tagen sicher gleich gerichtet ist.
+  Momentum, Aufmerksamkeit und Sicherheit sortierten weiter nicht.
+- **Rugs in Phase 8:** 3 Coins (MQIM, Qvault, CHAD), keiner davon FLAT. Die Ampel stand bei zweien auf „hoch“,
+  bei einem auf „mittel“: hoch 5 Rugs in 47 Messpunkten, mittel 1 in 22, niedrig 0 in 22. Über alle 8 Phasen:
+  hoch 11,6 %, mittel 3,8 %, niedrig 0 % (2.939 Messpunkte, 258 Coins). FLAT bleibt ein starkes Warnzeichen
+  (24,6 % gegenüber 1,4 %), ist aber nicht die einzige Rug-Art.
+- **Smart Money live:** +1,5 % gegenüber −2,8 % in 10 Minuten, aber nur 5 Messpunkte bei 3 Coins. Kein Beleg.
+- **Später Abend:** breite sichere Basis −3,3 % je Trade nach Kosten (12 Einstiege), 10 % Rugs binnen 30 min unter
+  den tief geprüften Coins – ähnlich wie Phase 7. Kein Tageszeit-Muster.
+- **Speicher mit dem neuen Wallet-Code:** nach dem Start 72 → 82 MB in 50 Minuten, also rund 12 MB pro Stunde und
+  am Ende fast flach (+0,2 MB in den letzten 5 Minuten). Mit dem alten Wallet-Code wuchs der Speicher im Abendtest um
+  rund 36 MB pro Stunde.
+
+→ An der Folgerung ändert Phase 8 nichts: Ein Vorteil der Kaufregel ist nicht belegt, die Rug-Ampel hält, und die
+10-Minuten-Regel schützt vor Rugs, die erst später kommen.

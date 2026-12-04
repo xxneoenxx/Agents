@@ -3,8 +3,8 @@
 Stand: 4. Dezember 2026. Grundlage: fünf Live-Papiertests vom 3. Dezember (10 Stunden, rund 9.800 verfolgte Coins,
 17.456 tief geprüfte Entscheidungspunkte), eine Untersuchung der drei Rugs vom 3. Dezember auf Wallet-Ebene und
 aktuelle Forschung zu Solana-Rugs. Der sechste Papiertest (4. Dezember, 06:29–08:17 und 11:41–14:05 Uhr, dazwischen
-und danach fiel die Testumgebung aus) und der siebte (16:46–18:59 Uhr mit zwei Ausfällen, danach stand die
-Testumgebung still) dienen als Tests auf neuen Daten.
+und danach fiel die Testumgebung aus), der siebte (16:46–18:59 Uhr mit zwei Ausfällen, danach stand die
+Testumgebung still) und der nachgeholte achte (21:49–23:53 Uhr, mit einer Pause) dienen als Tests auf neuen Daten.
 
 Dieses Dokument ist das Gedächtnis des Bots: Was hier steht, wurde gemessen, nicht vermutet. Wo die Datenbasis
 dünn ist, steht das dabei.
@@ -26,12 +26,13 @@ dünn ist, steht das dabei.
    10-Minuten-Grenze; keine Ausstiegsregel (engeres Ziel, Nachziehen, in Sprünge verkaufen, 5 oder 15 min) war
    messbar besser als der Plan. Auch die Verzögerung beim Kauf (bis 2 min) und beim Verkauf (30 oder 60 s) machte auf
    breiter Basis keinen messbaren Unterschied. Die früheren Befunde dazu hingen an wenigen Trades mit Kursspitzen.
-5. **Auf neuen Daten hat keine Regel einen Vorteil gezeigt.** Der 4. Dezember (Phase 6 und 7) war der Test: Jede
-   Version der Kaufregel lag dort nach Kosten im Minus (v5 −7,6 % je Trade, die anderen −10 bis −13 %), und
-   verglichen mit den anderen handelbaren Coins zur selben Zeit wählten alle Regeln schlechter als der Zufall.
-   Momentum, Aufmerksamkeit und Sicherheit sortierten die Coins nicht. Die Gewinne vom 3.12. waren auf diesen Tag
-   zugeschnitten; zwei davon lagen zudem über einer Datenlücke (Abschnitt 8). Über alle sieben Phasen: v5 11 Trades,
-   −2,3 % je Trade, aus 100 € werden 96,19 €.
+5. **Auf neuen Daten hat keine Regel einen Vorteil gezeigt.** Der 4. Dezember (Phase 6 bis 8) war der Test: Jede
+   Version der Kaufregel lag dort nach Kosten im Minus, die ganze 95-%-Spanne unter null (v5 −5,4 % je Trade, die
+   anderen −8 bis −14 %). Verglichen mit den anderen handelbaren Coins zur selben Zeit wählten fast alle Regeln
+   schlechter als der Zufall, v5 nach Phase 8 knapp besser – beides nicht sicher. Momentum, Aufmerksamkeit und
+   Sicherheit sortierten die Coins nicht. Die Gewinne vom 3.12. waren auf diesen Tag zugeschnitten; zwei davon
+   lagen zudem über einer Datenlücke (Abschnitt 8). Über alle acht Phasen: v5 13 Trades, −1,7 % je Trade, aus
+   100 € werden 96,60 €.
 
 ## 1. Wie Rugs heute ablaufen
 
@@ -140,16 +141,18 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
 - **Im selben Zeitfenster verglichen (Querschnitt, Backtest 4.12. spät):** Die Aufgabe des Bots ist, jetzt den
   besseren Coin zu wählen. Deshalb wurden Kennzahl und 10-Minuten-Ertrag je 10-Minuten-Fenster in Ränge umgerechnet
   (das nimmt die Marktlage heraus; 919 Messpunkte am 3.12., 458 neu). Momentum, Aufmerksamkeit und Sicherheit
-  sortierten an keinem der beiden Tage (Rangkorrelation −0,01/−0,06, −0,01/−0,05, 0,00/−0,03). Einzige an beiden Tagen
-  sicher gleich gerichtete Kennzahl: die Schwankung der letzten 10 Minuten (−0,12/−0,11) – stark schwankende Coins
-  liefen danach schlechter, vor allem weil sie öfter ausgeräumt werden. Unter den Coins, die die Rug-Filter schon
+  sortierten an keinem der beiden Tage (Rangkorrelation −0,01/−0,06, −0,01/−0,05, 0,00/−0,03). Bis Phase 7 war
+  die Schwankung der letzten 10 Minuten an beiden Tagen sicher gleich gerichtet (−0,12/−0,11) – stark schwankende
+  Coins liefen danach schlechter, vor allem weil sie öfter ausgeräumt werden. Mit Phase 8 ist sie auf den neuen
+  Daten nicht mehr sicher (−0,08, Spanne bis +0,01); eine an beiden Tagen sichere Kennzahl gibt es damit nicht. Unter den Coins, die die Rug-Filter schon
   bestehen, brachte sie keinen Gewinn (alle Drittel netto im Minus, mal das ruhige, mal das mittlere Drittel vorn).
   Sie ist ein Risikozeichen, kein Kaufsignal.
 - **Regel gegen Zufall zur selben Zeit:** Je Push-Trade der Bruttoertrag gegen den Schnitt der anderen handelbaren
   Coins im selben 10-Minuten-Fenster (gleicher Ausstieg). Am 3.12., auf dem die Regeln eingestellt wurden, lagen v5
-  und v6? vorn (+8,8 und +11,7 Prozentpunkte), auf den neuen Daten lagen alle Regeln hinten (v1 −8,4, v2 −7,9,
-  v3 −7,9, v4 −4,6, v5 −0,9, v6? −7,2). Die Spannen schließen null noch ein, aber die Richtung ist bei allen Regeln
-  gleich. Diese Prüfung steht jetzt in der Auswertung des Bots.
+  und v6? vorn (+8,8 und +11,7 Prozentpunkte), auf den neuen Daten bis Phase 7 lagen alle Regeln hinten (v1 −8,4,
+  v2 −7,9, v3 −7,9, v4 −4,6, v5 −0,9, v6? −7,2). Mit Phase 8 liegt v5 knapp vorn (+2,7, Spanne −3,5 bis +8,8), die
+  anderen weiter hinten (−1,6 bis −9,3). Alle Spannen schließen null ein. Diese Prüfung steht jetzt in der
+  Auswertung des Bots.
 - **Länger halten?** 30 oder 60 statt 10 Minuten (breite sichere Basis, gepaart): am 3.12. sicher schlechter
   (−4,3 und −6,0 Prozentpunkte), auf den neuen Daten etwas besser (+4,3 und +2,5, nicht sicher). Die Richtung
   kippt; die 10 Minuten bleiben.
@@ -295,7 +298,8 @@ kommen.
   Rug binnen 30 min: 11,9 % / 3,9 % / 0 % (6 Phasen bis zum Abend des 4.12., 2.666 Messpunkte, 232 Coins,
   „niedrig“ in allen Phasen ohne Rug; mit dem Zwischenstand am Mittag waren es 14,5 % / 2,7 % / 0 %). Mit Phase 7
   bestätigt: 11,8 % / 3,8 % / 0 % (7 Phasen, 2.832 Messpunkte, 246 Coins); in Phase 7 selbst 9 Rugs bei „hoch“,
-  keiner bei „mittel“ und „niedrig“.
+  keiner bei „mittel“ und „niedrig“. Nach Phase 8: 11,6 % / 3,8 % / 0 % (8 Phasen, 2.939 Messpunkte, 258 Coins);
+  die drei Rug-Coins der Phase 8 standen auf „hoch“ (zwei) und „mittel“ (einer), keiner war FLAT.
 - **Rug-Warnzeichen als Hinweis:** viele Käufe pro Käufer, sehr hoher Käuferanteil, hoher Umschlag, jünger als
   2 Stunden. In der App unter „Markt-Warnungen“, in der Push-Nachricht ab 3 Warnzeichen.
 - **News-Radar:** erkennt Themen mit Meme-Potenzial in Google News, Krypto-News, Wikipedia- und CoinGecko-Trends,
@@ -327,7 +331,9 @@ kommen.
   Papiertest mit altem Code 63 → 134 MB in einer Stunde, in einer Simulation 98 MB nach 2 Stunden). Abgeschlossene
   Lerntage werden jetzt komprimiert, alte gelöscht. Mit dem neuen Code wuchs der Speicher im Abendtest noch um rund
   25–35 MB pro Stunde statt 100 MB (68 → 83 MB in 25 Minuten). Ein großer Teil davon war das Wallet-Gedächtnis:
-  34.201 Wallets nach wenigen Stunden, davon nur 78 bewertet und neun von zehn ganz ohne bewerteten Kauf.
+  34.201 Wallets nach wenigen Stunden, davon nur 78 bewertet und neun von zehn ganz ohne bewerteten Kauf. Mit dem
+  aufgeräumten Wallet-Gedächtnis (siehe nächster Punkt) wuchs der Speicher in Phase 8 nach dem Start nur noch um
+  rund 12 MB pro Stunde (72 → 82 MB in 50 Minuten) und war am Ende fast flach.
 - **Wallet-Gedächtnis bleibt erhalten (abends):** Bisher wurden beim Kappen auf 50.000 Wallets die am längsten
   inaktiven vergessen, auch bewertete. Bei rund 10.000 neuen Wallets pro Stunde wäre eine Smart-Money-Wallet nach
   ein paar Stunden Pause verdrängt worden, der Radar hätte nie über Tage gelernt. Jetzt fliegen zuerst unbewertete
@@ -477,7 +483,8 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
   aus Phase 6) liefen Coins nach Smart-Money-Käufen in den nächsten 10 Minuten im Schnitt −0,2 % statt −3,2 %
   (12 Messpunkte, 5 Coins; Spanne des Unterschieds −8,0 bis +11,6 Prozentpunkte). Zwischendurch sah es nach
   +8 Punkten aus, mit jedem neuen Messpunkt schrumpfte der Vorsprung; ganz Phase 6 zeigte sogar in die andere
-  Richtung (−4,8 % gegen −0,6 %). Kein Beleg in irgendeine Richtung. Damit das Gedächtnis über Tage wachsen kann,
+  Richtung (−4,8 % gegen −0,6 %), Phase 8 wieder in die erwartete (+1,5 % gegen −2,8 %, nur 5 Messpunkte bei
+  3 Coins). Kein Beleg in irgendeine Richtung. Damit das Gedächtnis über Tage wachsen kann,
   verdrängen neue Wallets seit dem Abend keine bewerteten mehr (Abschnitt 6).
 - **Börsen-Listings** (Binance, Upbit) sind die greifbarsten Aufmerksamkeits-Ereignisse für Memecoins: MOODENG stieg
   nach der Binance-Futures-Meldung binnen Minuten um über 100 %
@@ -509,6 +516,6 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
 - **Tageszeit:** Der Abend des 3.12. (17:30–20:00 UTC) war mit Abstand am schlechtesten (9 % Rugs gegenüber
   0–4 %). Der Abend des 4.12. (Phase 7) bestätigte das nicht: Die breite sichere Basis lag bei −3,6 % je Trade nach
   Kosten (am Abend des 3.12. −6,5 %, am Morgen des 4.12. −7,9 %), unter den tief geprüften Coins wurden 12,5 % binnen
-  30 min ausgeräumt (3.12. abends 23,9 %, 4.12. morgens 26,9 %). Kein Abendmuster; die Marktlage zählt mehr als die
-  Uhrzeit.
+  30 min ausgeräumt (3.12. abends 23,9 %, 4.12. morgens 26,9 %). Der späte Abend (Phase 8, 21:49–23:53 Uhr) sah
+  ähnlich aus wie Phase 7 (−3,3 % je Trade, 10 % Rugs). Kein Abendmuster; die Marktlage zählt mehr als die Uhrzeit.
 - **Datenmenge:** 10 Stunden an einem Tag sind wenig. Jede Regel hier kann sich mit mehr Daten noch ändern.
