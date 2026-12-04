@@ -304,6 +304,12 @@ aber dieser Gewinn stammt aus den Phasen, auf denen die Regel eingestellt wurde.
 damit **nicht** gezeigt. Bestätigt hat sich dagegen die Rug-Erkennung: Ampel „hoch“ 54 Coins mit 16 Rugs, „mittel“
 24 mit 3, „niedrig“ 11 ohne Rug.
 
+**Obergrenze im Nachhinein:** Die Regelsuche der Auswertung über alle sechs Phasen zusammen (mit Wiedereinstiegen,
+Plan-Ausstieg, 5,2 % Kosten und Token-Steuer) startet bei v5 mit 30 Trades und −3,3 % je Trade. Schärft sie Schwellen
+nach, kommt sie bei 20 Trades auf +0,1 %, bei 15 auf +0,7 % und erst bei 10 Trades mit sieben zugeschnittenen
+Schwellen auf +7,2 %. Selbst wer die Regel im Nachhinein auf die Daten zuschneidet, findet mit einer sinnvollen
+Zahl an Trades also nur etwa ±0 % nach Kosten – höhere Werte sind Rauschen auf wenigen Trades.
+
 **Folgerung:** Schwellen auf wenigen Trades nachzuschärfen hat auf neuen Daten nicht zuverlässig geholfen. Belastbar
 sind die grundsätzlichen Erkenntnisse, die sich über alle Phasen und Regeln gezeigt haben:
 
