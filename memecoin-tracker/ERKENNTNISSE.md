@@ -142,6 +142,13 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   Über alle 211 Einstiege (fast nur Zeit-Ausstiege) war kein Unterschied messbar. Die Push-Nachricht zu jedem Ausstieg
   hilft also vor allem bei den seltenen Spitzen.
 
+**Auch außerhalb unserer Tests fressen die Gebühren viele Gewinne:** Eine Bitquery-Auswertung von 829.539
+Solana-Wallets, die über Fomo gekauft haben, fand vor Gebühren 15 % der Wallets im Plus, nach den Fomo-Gebühren nur
+noch 10 % – rund ein Drittel der Gewinner wurde zu Verlierern
+([CryptoSlate](https://cryptoslate.com/fomo-fees-erased-gains-for-32-of-its-pre-fee-winning-solana-wallets/)).
+Vergleichsseiten nennen als Grundgebühr rund 0,5 % mit einem Mindestbetrag, der kleine Orders in Prozent teuer
+macht ([Datawallet](https://www.datawallet.com/crypto/fomo-app-explained)); das passt zur Staffel oben.
+
 ### Token-Steuern: versteckte Kosten auf BNB und Base
 
 Manche Tokens ziehen bei jedem Kauf und Verkauf selbst eine Steuer ab, zusätzlich zur Fomo-Gebühr. In allen
