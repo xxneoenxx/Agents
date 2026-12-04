@@ -321,11 +321,38 @@ def _age(minutes: Optional[float]) -> str:
     return f"{minutes / 1440:.0f} Tage"
 
 
+RUG_WARNING_PREFIX = "Rug-Warnzeichen: "
+
+
+def rug_warnings(m: Market, cfg: Dict[str, Any]) -> List[str]:
+    """Merkmale, bei denen im Papiertest (5 Phasen) deutlich häufiger ein Rug folgte. Nur ein Hinweis, kein Verbot.
+
+    Viele Käufe pro Käufer, ein sehr hoher Käuferanteil und hoher Umschlag deuten auf Bots, die Aktivität vortäuschen;
+    junge Coins werden öfter ausgeräumt (Rug-Rate jeweils etwa 9-11 % statt 2 %).
+    """
+    s = cfg.get("safety") or {}
+    out: List[str] = []
+    buys, buyers, sellers = m.buys.get("h1"), m.buyers.get("h1"), m.sellers.get("h1")
+    vol, liq = m.volume.get("h1"), m.liquidity_usd
+    max_tpb, max_share = s.get("warn_buys_per_buyer", 2.8), s.get("warn_buyer_share", 0.6)
+    max_turn, min_age = s.get("warn_turnover_liq", 4.0), s.get("warn_age_minutes", 120)
+    if max_tpb and buys and buyers and buys / buyers > max_tpb:
+        out.append(f"{RUG_WARNING_PREFIX}{buys / buyers:.1f} Käufe pro Käufer in 1 h – Bots täuschen Aktivität vor")
+    if max_share and buyers and sellers is not None and buyers + sellers > 0 and buyers / (buyers + sellers) > max_share:
+        out.append(f"{RUG_WARNING_PREFIX}ungewöhnlich hoher Käuferanteil ({buyers / (buyers + sellers) * 100:.0f} % in 1 h)")
+    if max_turn and vol and liq and vol / liq > max_turn:
+        out.append(f"{RUG_WARNING_PREFIX}Umschlag {vol / liq:.0f}× der Liquidität pro Stunde")
+    age = m.age_minutes
+    if min_age and age is not None and age < min_age:
+        out.append(f"{RUG_WARNING_PREFIX}jünger als {min_age / 60:g} Stunden")
+    return out
+
+
 def evaluate(m: Market, safety: Optional[SafetyReport], cfg: Dict[str, Any],
              regime: Optional[Dict[str, Any]] = None) -> Evaluation:
     mom, parts, reasons, cautions = momentum(m)
     att, facts, att_reasons, att_cautions = attention(m, safety, cfg)
     signal, chance, note, extra, checklist = decide(m, mom, parts, att, facts, safety, cfg, regime)
     return Evaluation(market=m, momentum=mom, momentum_parts=parts, reasons=att_reasons + reasons,
-                      cautions=att_cautions + cautions + extra, safety=safety, chance=chance, signal=signal,
-                      signal_note=note, attention=att, attention_facts=facts, checklist=checklist)
+                      cautions=rug_warnings(m, cfg) + att_cautions + cautions + extra, safety=safety, chance=chance,
+                      signal=signal, signal_note=note, attention=att, attention_facts=facts, checklist=checklist)

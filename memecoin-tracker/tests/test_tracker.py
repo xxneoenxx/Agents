@@ -15,7 +15,7 @@ from memetracker.models import Market, SafetyReport
 from memetracker.output import plan_text, write_html
 from memetracker.safety import evaluate_goplus_evm, evaluate_honeypot, evaluate_market, evaluate_rugcheck
 from memetracker.scanner import prefilter
-from memetracker.scoring import evaluate, market_regime, momentum, regime_from_values
+from memetracker.scoring import evaluate, market_regime, momentum, regime_from_values, rug_warnings
 from memetracker.sources import clean_text, is_excluded, market_from_dexscreener, parse_gecko_pool
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
@@ -600,6 +600,31 @@ def candles(t0, closes, highs=None, lows=None):
         out.append([t0 + 60 * i, prev, hi, lo, c, 100.0])
         prev = c
     return out
+
+
+class RugWarningTest(unittest.TestCase):
+    def test_healthy_market_has_no_warnings(self):
+        self.assertEqual(rug_warnings(make_market(), CFG), [])
+
+    def test_bot_activity_and_youth_are_flagged(self):
+        m = make_market(buys={"m5": 60, "h1": 1500, "h6": 2500, "h24": 3000}, buyers={"m5": 40, "h1": 450},
+                        sellers={"m5": 10, "h1": 150}, volume={"m5": 12_000, "h1": 300_000, "h6": 1, "h24": 1},
+                        created_at_ms=int(time.time() * 1000) - 70 * 60 * 1000)
+        warns = rug_warnings(m, CFG)
+        self.assertEqual(len(warns), 4)
+        self.assertTrue(all(w.startswith("Rug-Warnzeichen: ") for w in warns))
+        self.assertIn("3.3 Käufe pro Käufer", warns[0])
+        ev = evaluate(m, clean_report(holders=5000), CFG, GREEN)
+        self.assertEqual(ev.cautions[:4], warns)
+
+    def test_push_mentions_rug_warnings_for_buy_signals(self):
+        from memetracker.server import push_payload
+        m = make_market(buys={"m5": 60, "h1": 1500, "h6": 2500, "h24": 3000})
+        ev = evaluate(m, clean_report(holders=5000), CFG, GREEN)
+        ev.signal = "BUY"
+        self.assertIn("⚠️ 1 Rug-Warnzeichen", push_payload(ev, CFG["trade_plan"])["body"])
+        ev.signal = "WATCH"
+        self.assertNotIn("Rug-Warnzeichen", push_payload(ev, CFG["trade_plan"])["body"])
 
 
 class PlanOutcomeTest(unittest.TestCase):

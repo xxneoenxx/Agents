@@ -65,6 +65,11 @@ DEFAULTS: Dict[str, Any] = {
         "flat_max_top1_pct": 2.0,
         "flat_max_top10_pct": 15.0,
         "flat_max_mcap_usd": 1_000_000,
+        # Rug-Warnzeichen (nur Hinweis in App, Push und Telegram, blockieren nicht). Papiertest: Rug-Rate 9-11 % statt 2 %.
+        "warn_buys_per_buyer": 2.8,   # mehr Käufe pro Käufer in 1 h -> Bots
+        "warn_buyer_share": 0.6,      # Käufer-Anteil an Käufern+Verkäufern in 1 h
+        "warn_turnover_liq": 4.0,     # 1h-Volumen / Liquidität
+        "warn_age_minutes": 120,
         "min_holders": 150,
         "young_minutes": 60,          # jünger: Warnung
         "thin_liquidity_usd": 15_000,

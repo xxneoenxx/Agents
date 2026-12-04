@@ -100,6 +100,11 @@ seinen Bestand auf viele Wallets verteilt, damit alle Prüfungen grün sind. Im 
 Fälle binnen 30 Minuten ein Rug, sonst in 1,6 %. Die drei Rugs vom 3. Dezember sahen so aus: Liquidität verbrannt,
 Sicherheit 100 und trotzdem binnen einer halben Stunde ausgeräumt. Mehr dazu in [`ERKENNTNISSE.md`](ERKENNTNISSE.md).
 
+**Rug-Warnzeichen (Hinweis, kein Verbot):** Mehr als 2,8 Käufe pro Käufer in der letzten Stunde, über 60 % Käufer,
+ein Stundenvolumen über dem Vierfachen der Liquidität oder ein Alter unter 2 Stunden. Bei diesen Merkmalen folgte im
+Papiertest 4- bis 5-mal so oft ein Rug (9–11 % statt rund 2 %). Sie stehen in der App unter „Markt-Warnungen“, und
+die Push-Nachricht eines Kaufsignals sagt z. B. „⚠️ 2 Rug-Warnzeichen“. Ob du trotzdem kaufst, entscheidest du.
+
 **Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
 15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nur innerhalb von 60 Sekunden nach dem Signal kaufen**,
 **Ziel +50 %**, **spätestens nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als Notbremse. Wer erst nach

@@ -27,6 +27,7 @@ from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
+from .scoring import RUG_WARNING_PREFIX
 
 WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
 KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # ohne 0/O/1/I – leicht abzutippen
@@ -84,6 +85,9 @@ def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[
             f"MCap {usd(m.market_cap)} · 1h {pct(m.change('h1'))}")
     if plan and ev.signal in ("BUY", "STRONG_BUY"):
         body += f"\n{plan_text(plan, short=True)}"
+        warn = sum(1 for c in ev.cautions if c.startswith(RUG_WARNING_PREFIX))
+        if warn:
+            body += f"\n⚠️ {warn} Rug-Warnzeichen – Details in der App"
     elif first_reason:
         body += f"\n{first_reason}"
     return {
