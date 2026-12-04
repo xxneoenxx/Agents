@@ -116,6 +116,19 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   unterscheiden. Der Euro-Vorsprung von v5 vor v4 (85 € statt 68 €) stammt vor allem von einem einzigen Coin
   (KAZUNON, 13 Wiedereinstiege mit kleinen Verlusten) und den beiden Q-Rugs. Die Verteilungs-Warnung ist deshalb
   mit den Rug-Raten über alle beobachteten Coins begründet, nicht mit dem Euro-Ergebnis.
+- **Die Kostenhürde in Zahlen (Backtest 4.12. abends):** Für einen Gewinn müsste ein 10-Minuten-Trade vor Kosten
+  im Schnitt mehr als +5,2 % bringen. Auf breiter Basis (alle tief geprüften Coins ab 15 min Alter und 10.000 $
+  Liquidität, je Coin höchstens alle 10 min ein Messpunkt) lag der Bruttoertrag am 3.12. bei −1,3 % (937 Messpunkte),
+  an den neuen Tagen bei +0,6 % (396). Auch kein Profil kam in die Nähe: ruhige, ältere Coins −0,2 % / −0,7 %,
+  Rücksetzer kaufen −1,7 % / +1,0 %, das Momentum-Profil des Bots −1,5 % / +3,9 % (nur 45 Messpunkte). Kein
+  einzelnes Merkmal hing an beiden Tagen sicher gleich gerichtet mit dem Ertrag zusammen; am ehesten liefen ruhigere,
+  ältere Coins und solche ohne starken Anstieg in der letzten Stunde etwas besser – kurzfristig drehen Kurse eher
+  zurück –, aber jeweils nur um Bruchteile eines Prozents.
+- **Neue Filter auf neuen Daten (Backtest 4.12. abends):** Bestätigung im nächsten Scan, Marktampel grün, nur Coins
+  über 500.000 $ bzw. 1 Mio. $ Market Cap, Volumen-Beschleunigung, wachsende Liquidität, gleichmäßiger Trend und
+  „ohne Abendstunden“ – entwickelt auf dem 3.12., geprüft auf Phase 6: Alle Varianten lagen auf den neuen Daten im
+  Minus (−2 % bis −12 % je Trade bei 3–6 Trades), auch die, die am 3.12. stark aussahen (z. B. Market Cap ≥ 500.000 $:
+  +13,7 % auf 3 Trades, dann −3,5 %). Nichts davon wurde eingebaut.
 - **Die Stärke einer Bewegung lässt sich vorhersagen, die Richtung nicht.** Ob ein Coin in den nächsten 10 Minuten
   um mindestens 20 % steigt, sagt ein Modell mit AUC 0,69–0,83 voraus. Ob er um mindestens 20 % fällt, ebenso gut
   (AUC 0,76–0,83). Es sind dieselben Merkmale: Schwankung der letzten 10 Minuten, Umschlag im Verhältnis zur
