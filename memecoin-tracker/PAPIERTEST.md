@@ -498,3 +498,57 @@ FLAT-Verteilung, je Coin höchstens ein Einstieg pro 30 min), gepaart je Einstie
 → Der Plan bleibt, aber nicht weil er nachweislich der beste ist, sondern weil keine Alternative besser war. Ein
 Vorteil muss aus der Auswahl der Coins oder aus niedrigeren Kosten kommen.
 
+
+### 6. Phase 7 am Abend und eine Korrektur
+
+Laufzeit 16:46–17:29, 18:07–18:20 und 18:29–18:59 Uhr (dazwischen zwei Ausfälle, danach stand die Testumgebung bis
+21:40 Uhr still), 173 Scans, 1.480 Coins beobachtet. Der Wallet-Radar startete mit dem Gedächtnis aus Phase 6. Alle
+Zahlen mit Fomo-Gebühr, Pool-Gebühr der Börse, Slippage und Token-Steuer.
+
+**Korrektur: Datenlücken.** Pausiert die Aufzeichnung (Ende einer Phase, Ausfall), nahm die Simulation den ersten
+Kurs nach der Pause als Verkaufskurs. In Phase 7 wurden so zwei Trades über die Ausfälle zu scheinbaren Gewinnern
+(QEPE +47 %, QI +19 %). Seit dem Abend zählt ein Trade nicht, wenn sein 10-Minuten-Fenster eine Lücke von mehr als
+3 Minuten enthält; der Bericht nennt, wie viele Kaufsignale deshalb nicht gewertet wurden. Das trifft auch zwei
+Gewinner vom 3.12. (PQC +56 %, q/acc +29,9 %), deren Fenster über die Pause zwischen zwei Phasen ging. Alle bisher
+so verworfenen Signale wären ohne Prüfung im Plus gewesen (Coins, die in einer Pause abstürzen, fallen eher aus
+der Beobachtung). Die Tabellen in den Abschnitten 2 und 4 sind damit überholt; es gilt die folgende.
+
+**Alle Versionen live-nah, 7 Phasen** (erstes Signal je Coin in 2 h, Verkauf 30 s nach der Meldung):
+
+| Regel | 3.12. (Phasen 1–5) | neue Daten (Phasen 6–7) | 95-%-Spanne neu | 100 € werden zu (alle 7) |
+|---|---|---|---|---|
+| v1 | 39 Trades, Ø −6,4 % | 22 Trades, Ø −13,4 % | −26,3 bis −1,8 % | 17,55 € |
+| v2 | 28 Trades, Ø −7,0 % | 12 Trades, Ø −12,7 % | −20,5 bis −5,6 % | 47,89 € |
+| v3 | 19 Trades, Ø −5,6 % | 9 Trades, Ø −13,1 % | −22,7 bis −4,4 % | 66,30 € |
+| v4 | 11 Trades, Ø −10,9 % | 8 Trades, Ø −9,7 % | −17,5 bis −3,0 % | 71,00 € |
+| **v5 (im Bot)** | 5 Trades, Ø +4,0 % | 6 Trades, Ø −7,6 % | −12,1 bis −2,2 % | **96,19 €** |
+| v6? (Kandidat) | 13 Trades, Ø +5,4 % | 7 Trades, Ø −11,3 % | −19,9 bis −4,0 % | 98,72 € |
+
+Auf den neuen Daten liegt jede Version im Minus, die ganze 95-%-Spanne unter null. Die Spannen sind eher zu eng,
+weil die Trades einer Phase vom selben Marktumfeld abhängen. In Phase 7 selbst gab es für v5 nur einen wertbaren
+Trade (Jesus −16,3 %); zwei Kaufsignale fielen in die Ausfälle, zwei in die letzten Minuten vor dem Stillstand.
+
+- **Zufall zur selben Zeit:** Je Push-Trade der Bruttoertrag gegen den Schnitt der anderen handelbaren Coins im
+  selben 10-Minuten-Fenster (gleicher Ausstieg). Auf den neuen Daten wählten alle Regeln schlechter: v1 −8,4, v2 −7,9,
+  v3 −7,9, v4 −4,6, v5 −0,9, v6? −7,2 Prozentpunkte (Spannen schließen null noch ein). Die Vergleichs-Coins lagen
+  brutto bei rund +1 %, nach Kosten also auch bei etwa −4 %.
+- **Querschnitt:** Momentum, Aufmerksamkeit und Sicherheit sortierten die Coins im selben Zeitfenster an keinem Tag.
+  Einzige an beiden Tagen stabile Kennzahl: die Schwankung der letzten 10 Minuten (stark schwankende Coins liefen
+  danach schlechter, Rangkorrelation −0,12 und −0,11). Unter den Coins, die die Rug-Filter bestehen, brachte sie
+  keinen Gewinn (alle Drittel netto im Minus).
+- **Länger halten:** 30 oder 60 statt 10 Minuten war am 3.12. sicher schlechter (−4,3 und −6,0 Prozentpunkte),
+  auf den neuen Daten etwas besser (+4,3 und +2,5, nicht sicher). Die 10 Minuten bleiben.
+- **Ausstieg und Einstieg (breite Basis, jetzt 243 Einstiege aus 7 Phasen):** weiterhin keine Variante messbar
+  besser als der Plan.
+- **Rug-Filter halten auch in Phase 7:** FLAT-Coins 9 Rugs in 28 Messpunkten, alle anderen 0 in 127. Rug-Ampel über
+  alle 7 Phasen: hoch 11,8 %, mittel 3,8 %, niedrig 0 % (2.832 Messpunkte, 246 Coins).
+- **Smart Money live:** Mit dem Gedächtnis aus Phase 6 liefen Coins nach Smart-Money-Käufen in den nächsten
+  10 Minuten im Schnitt −0,2 % statt −3,2 % (12 Messpunkte, 5 Coins, Spanne −8,0 bis +11,6 Prozentpunkte).
+  Zwischendurch sah es nach +8 Punkten aus, mit jedem neuen Messpunkt schrumpfte der Vorsprung; in Phase 6 zeigte
+  er sogar in die andere Richtung. Kein Beleg.
+- **Abend:** Breite sichere Basis in Phase 7 −3,6 % je Trade nach Kosten (24 Einstiege), 12,5 % Rugs binnen 30 min
+  unter den tief geprüften Coins. Am Abend des 3.12. waren es −6,5 % und 23,9 %. Kein einheitliches Abendmuster.
+
+→ Die Kaufregel hat auf neuen Daten keinen Vorteil gezeigt, nicht einmal gegenüber dem Zufall zur selben Zeit.
+Belastbar bleiben die Rug-Filter und die Marktampel. Bis die Bilanz nach vielen echten Signalen etwas anderes zeigt,
+sind die Kaufsignale Hinweise, kein Grund zu kaufen.

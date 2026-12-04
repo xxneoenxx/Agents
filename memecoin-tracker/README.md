@@ -200,15 +200,16 @@ bis 0,30 % je Kauf bzw. Verkauf; gemessen lag der Kaufpreis im selben Block im M
 Zusammen mit der Slippage kostet ein Trade bei 15 € also rund 5 %. So viel muss er steigen, bevor er Gewinn bringt. Größere Einsätze senken
 die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
-> **Stand 4. Dezember abends (sechs Papiertests, gut 14 Stunden):** So simuliert, wie es live läuft (erstes
+> **Stand 4. Dezember abends (sieben Papiertests, gut 16 Stunden):** So simuliert, wie es live läuft (erstes
 > Kaufsignal je Coin in 2 Stunden, Verkauf 30 Sekunden nach der Meldung, Fomo-Gebühr, Pool-Gebühr der Börse,
-> Token-Steuer), wurden aus 100 € mit der aktuellen Regel v5 über alle sechs Phasen 98,63 € (10 Trades, −0,9 % je
-> Trade). Früher stand hier +6,4 % (111,53 €): Darin steckten zwei Trades, deren 10-Minuten-Fenster über eine Pause
-> zwischen zwei Testphasen ging (Korrektur in [`ERKENNTNISSE.md`](ERKENNTNISSE.md), Abschnitt 8). Auf den wirklich
-> neuen Daten waren es 5 Trades mit im Schnitt −5,9 %. **Ein Vorteil ist damit nicht bewiesen**,
-> dafür braucht es rund 370 bewertete Kaufsignale (2–3 Wochen Dauerbetrieb). Gut belegt ist die Rug-Erkennung
-> (Ampel, FLAT, Holder-Grenze) und dass die Kosten (Fomo rund 4 %, Börse rund 1 %, Token-Steuern) die größte
-> Hürde sind.
+> Token-Steuer, ohne Trades mit Datenlücke), wurden aus 100 € mit der aktuellen Regel v5 über alle sieben Phasen
+> 96,19 € (11 Trades, −2,3 % je Trade). Früher stand hier +6,4 % (111,53 €): Darin steckten zwei Trades, deren
+> 10-Minuten-Fenster über eine Pause zwischen zwei Testphasen ging (Korrektur in [`ERKENNTNISSE.md`](ERKENNTNISSE.md),
+> Abschnitt 8). Auf den wirklich neuen Daten (Phase 6 und 7) lag jede Regelversion im Minus, v5 mit 6 Trades bei
+> −7,6 % je Trade, die anderen bei −10 bis −13 %, und keine wählte besser als der Zufall zur selben Zeit.
+> **Ein Vorteil ist damit nicht bewiesen**, dafür braucht es rund 370 bewertete Kaufsignale (2–3 Wochen
+> Dauerbetrieb). Gut belegt ist die Rug-Erkennung (Ampel, FLAT, Holder-Grenze) und dass die Kosten (Fomo rund 4 %,
+> Börse rund 1 %, Token-Steuern) die größte Hürde sind.
 > Alles Gemessene steht in [`ERKENNTNISSE.md`](ERKENNTNISSE.md) und [`PAPIERTEST.md`](PAPIERTEST.md).
 
 | Signal | Bedeutung |
