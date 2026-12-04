@@ -135,6 +135,16 @@ def _colpct(x: float, c: Colors, width: int = 6) -> str:
     return c(text, "92" if x > 0 else "91" if x < 0 else "37")
 
 
+def buy_deadline(plan: Optional[Dict[str, Any]], now: Optional[float] = None) -> Optional[str]:
+    """Uhrzeit (Ortszeit), bis zu der laut Plan gekauft wird, z. B. "14:03:20". Push-Nachrichten kommen manchmal
+    verspätet an; mit der Uhrzeit sieht man sofort, wie viel vom Kauf-Fenster noch übrig ist."""
+    delay = (plan or {}).get("max_entry_delay_seconds")
+    if not delay:
+        return None
+    now = time.time() if now is None else now
+    return time.strftime("%H:%M:%S", time.localtime(now + float(delay)))
+
+
 def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
     """Handelsplan für ein Kaufsignal, z. B. „15 € Einsatz · Ziel +50 % · spätestens nach 10 min verkaufen · …“."""
     if not plan:

@@ -28,7 +28,7 @@ from .alerts import (AlertState, TargetWatch, compute_bilanz, daily_summary, dis
                      send_telegram)
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
-from .output import count, pct, plan_text, usd
+from .output import buy_deadline, count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
 from .news import NewsTracker, dispatch_news, update_news
 from .forwardtest import LiveRecorder
@@ -91,7 +91,7 @@ RUG_WARNINGS_IN_PUSH = 3
 RISK_EMOJI = {"niedrig": "🟢", "mittel": "🟡", "hoch": "🔴"}
 
 
-def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None, now: Optional[float] = None) -> Dict[str, Any]:
     m = ev.market
     first_reason = ev.reasons[0] if ev.reasons else ""
     body = (f"{CHAINS[m.chain]['label']} · Chance {ev.chance} · {count(ev.attention_facts.get('holders'))} Holder · "
@@ -99,6 +99,9 @@ def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[
     if ev.risk and ev.risk.get("level") in RISK_EMOJI:
         body += f"\n{RISK_EMOJI[ev.risk['level']]} Rug-Risiko {ev.risk['level']}"
     if plan and ev.signal in ("BUY", "STRONG_BUY"):
+        deadline = buy_deadline(plan, now)
+        if deadline:
+            body += f"\n⏱️ Kaufen nur bis {deadline} ({plan['max_entry_delay_seconds']:g} s)"
         body += f"\n{plan_text(plan, short=True)}"
         warn = sum(1 for c in ev.cautions if c.startswith(RUG_WARNING_PREFIX))
         if warn >= RUG_WARNINGS_IN_PUSH:
@@ -414,10 +417,13 @@ def send_daily_report(ctx: "AppContext", day: str, telegram: bool, say: Callable
             check = rule_check_text(rule_check(ctx.recorder.root, days=14))
         except Exception as exc:  # der Lern-Check darf die Tagesbilanz nicht verhindern
             say(f"Lern-Check fehlgeschlagen: {exc}", True)
-    if msg is None and not check:
+    mine = ctx.journal.day_text(day)
+    if msg is None and not check and not mine:
         return
     if msg is None:
         msg = {"title": "📊 Tagesbilanz: keine Kaufsignale heute", "body": ""}
+    if mine:
+        msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + "📓 Dein Tagebuch: " + mine
     if check:
         msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + "🧠 Lern-Check (letzte 14 Tage, wie die Pushs): " + check
     say(f"{msg['title']} – {msg['body']}", False)

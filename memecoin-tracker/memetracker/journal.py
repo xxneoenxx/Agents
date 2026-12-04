@@ -153,3 +153,22 @@ class Journal:
             "median_hold_s": statistics.median(holds) if holds else None,
             "plan": {"max_entry_delay_s": max_delay, "max_hold_s": float(self.plan.get("max_hold_minutes") or 10) * 60},
         }
+
+    def day_text(self, day: str) -> Optional[str]:
+        """Kurzfassung der an einem Tag (JJJJ-MM-TT, Ortszeit) verkauften Trades für die Tagesbilanz."""
+        with self.lock:
+            rows = [self.result(t) for t in self.trades
+                    if t.get("sell_ts") and time.strftime("%Y-%m-%d", time.localtime(t["sell_ts"])) == day]
+        closed = [r for r in rows if r.get("net") is not None]
+        if not rows:
+            return None
+        parts = [f"{len(rows)} Trade{'' if len(rows) == 1 else 's'}"]
+        if closed:
+            total = sum(r["eur"] for r in closed)
+            parts.append(f"Ø netto {statistics.mean(r['net'] for r in closed) * 100:+.1f} %".replace(".", ","))
+            parts.append(f"{'+' if total >= 0 else '−'}{abs(total):.2f} €".replace(".", ","))
+        delays = [r["delay_s"] for r in rows if r.get("delay_s") is not None]
+        if delays:
+            parts.append(f"Kauf im Median {statistics.median(delays):.0f} s nach der Push")
+        return " · ".join(parts)
+

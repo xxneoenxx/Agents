@@ -438,6 +438,7 @@ class OutputTest(unittest.TestCase):
         text = telegram_text(ev, CFG["trade_plan"])
         self.assertIn("Stop-Loss −25 %", text)
         self.assertIn("15 € Einsatz", text)
+        self.assertRegex(text, r"Kaufen nur bis \d\d:\d\d:\d\d</b> \(60 s nach dem Signal\)")
         watch = evaluate(make_market(price_change={"m5": 1, "h1": -3, "h6": 1, "h24": 1}), clean_report(), CFG)
         self.assertNotIn("🎯", telegram_text(watch, CFG["trade_plan"]))
 

@@ -93,6 +93,18 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(s["trades"][0]["symbol"], "OPEN")  # neueste zuerst
 
 
+class DayTextTest(unittest.TestCase):
+    def test_day_text_for_daily_report(self):
+        j = Journal("", PLAN)
+        t0 = time.mktime((2026, 12, 4, 14, 0, 0, 0, 0, -1))
+        j.buy("solana", ADDR, "PEPE", 0.001, 50_000, now=t0, signal_ts=t0 - 50)
+        j.sell("solana", ADDR, 0.0012, 50_000, now=t0 + 500, proceeds_eur=16.5)
+        j.buy("solana", "Other" + "1" * 30, "B", 0.001, 50_000, now=t0 + 1000, signal_ts=t0 + 1000 - 70)
+        j.sell("solana", "Other" + "1" * 30, 0.001, 50_000, now=t0 + 1400, proceeds_eur=13.5)
+        self.assertEqual(j.day_text("2026-12-04"), "2 Trades · Ø netto +0,0 % · +0,00 € · Kauf im Median 60 s nach der Push")
+        self.assertIsNone(j.day_text("2026-12-05"))
+
+
 class ManualWatchTest(unittest.TestCase):
     def test_manual_position_replaces_signal_and_is_removed_after_sell(self):
         w = TargetWatch(PLAN)
