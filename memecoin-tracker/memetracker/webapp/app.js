@@ -272,7 +272,7 @@ function newsBox(news) {
   return `<details class="newsbox" ${S.newsOpen ? 'open' : ''} data-news-toggle>
     <summary>📰 Heiße Themen in den News <small>${topics.map((tp) => esc(tp.label)).join(', ')}</small></summary>
     ${rows}
-    <p class="note">Kein Kaufsignal: Zu heißen Themen starten auch viele Nachahmer- und Betrugs-Coins.</p>
+    <p class="note">Kein Kaufsignal: Coins zu heißen Themen schwanken stärker, im Papiertest gab es dreimal so viele Rugs.</p>
   </details>`;
 }
 
@@ -397,7 +397,7 @@ function detail(t, { refreshable = true } = {}) {
   ${t.news ? `<h3 class="section-title">📰 In den News</h3>
     <div class="panel"><p><b>${esc(t.news.label)}</b>${t.news.fresh ? ' 🔥 hochkochend' : ''} · ${esc(t.news.headlines)} Schlagzeilen${(t.news.sources || []).length ? ` (${esc(t.news.sources.join(', '))})` : ''}${(t.news.meme_coins || 0) >= 2 ? ` · ${esc(t.news.meme_coins)} neue Coins mit dem Namen` : ''}</p>
     ${t.news.example && t.news.example.title ? `<p>${safeUrl(t.news.example.link) ? `<a href="${esc(safeUrl(t.news.example.link))}" target="_blank" rel="noopener noreferrer">„${esc(t.news.example.title)}“</a>` : `„${esc(t.news.example.title)}“`} <small>${esc(t.news.example.source || '')}</small></p>` : ''}
-    <p class="note">Der Name passt zu einem Thema, das gerade viel Aufmerksamkeit bekommt. Das ist kein Kaufsignal: Zu heißen Themen starten auch viele Nachahmer- und Betrugs-Coins.</p></div>` : ''}
+    <p class="note">Der Name passt zu einem Thema, das gerade viel Aufmerksamkeit bekommt. Kein Kaufsignal: Im Papiertest schwankten solche Coins stärker (Ø Hoch in 10 min +11,8 % statt +7,9 %), wurden aber dreimal so oft ausgeräumt (7,1 % statt 2,3 %) und lagen im Schnitt nicht besser.</p></div>` : ''}
   ${(t.reasons || []).length ? `<h3 class="section-title">Was dafür spricht</h3>
     <div class="panel"><ul class="items">${t.reasons.map((r) => `<li class="pos">${esc(r)}</li>`).join('')}</ul></div>` : ''}
   ${(t.cautions || []).length ? `<h3 class="section-title">Markt-Warnungen</h3>

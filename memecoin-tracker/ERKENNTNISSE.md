@@ -162,13 +162,38 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`.
 - **Rug-Warnzeichen als Hinweis:** viele Käufe pro Käufer, sehr hoher Käuferanteil, hoher Umschlag, jünger als
   2 Stunden. In der App unter „Markt-Warnungen“, in der Push-Nachricht ab 3 Warnzeichen.
+- **News-Radar:** erkennt Themen mit Meme-Potenzial in Google News, Krypto-News, Wikipedia- und CoinGecko-Trends,
+  markiert passende Coins und meldet neu heiße Themen per Push und Telegram.
+- **Push-Sperre 2 h statt 6 h, keine Extra-Push bei Hochstufung:** Wiedereinstiege kurz nach einem Trade verloren im
+  Schnitt 5–7 %. So, wie die Pushs kommen, war 1–2 h Sperre am besten (v5: 101,76 € statt 93,06 € mit 6 h und
+  85,13 € mit Wiedereinstieg alle 10 min).
 - **Bilanz nach Handelsplan:** Die App zeigt für jedes echte Kaufsignal, was der Plan gebracht hätte (Ziel,
   Notbremse, Rug oder Zeit, mit Fomo-Gebühr), aus Minutenkursen von GeckoTerminal. So misst sich der Bot im
   Alltag selbst, ohne extra Papiertest.
 - **Realistischere Auswertung:** Der Papiertest-Bericht rechnet zusätzlich mit Verkauf 30 s nach der Nachricht und
   zeigt Tabellen zur Holder-Verteilung.
 
-## 7. Offene Fragen
+## 7. News-Themen: Was sie bedeuten
+
+Memecoins entstehen oft zu Nachrichten-Themen. Am 3. Dezember warnte die NSA vor Quantencomputern, Coinbase rief
+„Code Red“ aus, die Schlagzeilen zu „quantum“ verdoppelten sich binnen eines Tages, und Dutzende Coins mit
+„Quantum“ im Namen entstanden. Der Bot erkennt solche Themen jetzt automatisch (News-Radar, siehe README).
+
+Rückwirkend über die 5 Phasen (27 Coins mit News-Thema, fast alle „Quantum“, gegen 44 ohne):
+
+| | Mit News-Thema | Ohne |
+|---|---|---|
+| Ø höchster Stand in 10 min | +11,8 % | +7,9 % |
+| Anteil Trades über +4 % | 33 % | 26 % |
+| Rug binnen 30 min | 7,1 % | 2,3 % |
+| Ø nach 10 min | −2,8 % | −1,2 % |
+
+Heißt: Coins zu News-Themen bewegen sich stärker, nach oben wie nach unten, und werden öfter ausgeräumt. Im Schnitt
+waren sie nicht besser. Das passt zum Befund aus Abschnitt 3: Aufmerksamkeit sagt die Stärke einer Bewegung
+voraus, nicht die Richtung. Deshalb ist der News-Indikator ein Hinweis, kein Kaufsignal. Mit nur einem großen Thema
+ist das eine dünne Grundlage; der Papiertest schreibt das News-Thema ab jetzt mit.
+
+## 8. Offene Fragen
 
 - **Wallet-Daten:** Gleichblock-Verkäufe und gleich große Verkäufe waren bei den Rugs vom 3.12. deutlich zu sehen.
   Ob das vorher verlässlich warnt, wird gerade mit Trade-Daten aus dem sechsten Papiertest geprüft.

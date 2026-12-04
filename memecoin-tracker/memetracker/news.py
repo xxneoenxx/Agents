@@ -11,9 +11,10 @@ Ablauf:
    letzten 24 h im Vergleich zum Tagesschnitt der Woche davor.
 4. Coins mit passendem Namen bekommen einen News-Indikator. Wird ein Thema neu heiß, kommt eine Meldung.
 
-Der Indikator ändert das Kaufsignal nicht: Heiße Themen ziehen auch viele Nachahmer- und Betrugs-Coins an
-(Papiertest 3.12.: Quantum-Thema, fast jeder zweite passende Coin wurde ausgeräumt). Er wird mitgeloggt, damit
-spätere Papiertests zeigen können, ob Coins mit News-Thema besser laufen.
+Der Indikator ändert das Kaufsignal nicht. Rückwirkend über 5 Papiertest-Phasen (3.12., fast nur das Thema
+"Quantum") schwankten Coins mit News-Thema stärker (Ø Hoch in 10 min +11,8 % statt +7,9 %), wurden aber dreimal so
+oft ausgeräumt (7,1 % statt 2,3 %) und lagen im Schnitt nicht besser. Er wird mitgeloggt, damit spätere
+Papiertests mit mehr Themen zeigen können, ob Coins mit News-Thema anders laufen.
 """
 from __future__ import annotations
 

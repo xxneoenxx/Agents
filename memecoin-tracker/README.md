@@ -185,8 +185,10 @@ vor Quantencomputern, die Verschlüsselung brechen könnten, und innerhalb von S
    „📰 Meme-Thema in den News“ per Push und Telegram, mit den passenden Coins. Je Thema höchstens alle 12 Stunden.
 
 In der App stehen die Themen oben auf der Signal-Seite unter „Heiße Themen in den News“. **Der News-Indikator ist
-kein Kaufsignal und ändert die Signale nicht.** Heiße Themen ziehen auch viele Nachahmer- und Betrugs-Coins an: Von
-den Quantum-Coins am 3. Dezember wurde fast jeder zweite ausgeräumt. Der Papiertest schreibt das News-Thema jedes
+kein Kaufsignal und ändert die Signale nicht.** Rückwirkend über die 5 Papiertest-Phasen vom 3. Dezember
+(27 Coins mit News-Thema, fast alle „Quantum“, gegen 44 ohne): Coins mit News-Thema schwankten stärker (Ø Hoch in
+10 Minuten +11,8 % statt +7,9 %, öfter über +4 %), wurden aber dreimal so oft binnen 30 Minuten ausgeräumt
+(7,1 % statt 2,3 %) und lagen nach 10 Minuten im Schnitt nicht besser (−2,8 % statt −1,2 %). Der Papiertest schreibt das News-Thema jedes
 Coins mit, damit sich später messen lässt, ob Coins mit News-Thema besser laufen. Einstellungen unter `news`
 (`enabled: false` schaltet den Radar ab).
 
