@@ -36,6 +36,7 @@ python3 -m memetracker scan
 | `python3 -m memetracker watch` | Scannt dauerhaft (Standard: alle 30 Sekunden), aktualisiert das Dashboard und schickt neue Kaufsignale an Telegram. Beenden mit Strg+C. |
 | `python3 -m memetracker check <ADRESSE>` | Prüft einen bestimmten Token komplett, zum Beispiel einen, den du in Fomo gesehen hast. Bei EVM-Adressen wird die Chain automatisch gesucht, sonst `--chain base`. |
 | `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale entwickelt haben: seitdem und **nach Handelsplan** (Ziel, Notbremse oder Zeit, mit Fomo-Gebühr). |
+| `python3 -m memetracker lerncheck` | Vergleicht die aktuelle Kaufregel mit Kandidaten auf den Lerndaten der letzten 14 Tage (wie die Pushs, mit Gebühr und 95-%-Spanne). |
 | `python3 -m memetracker wallets` | Zeigt, was der Wallet-Radar gelernt hat: wie viele Wallets bewertet sind und welche als Smart Money gelten. |
 | `python3 -m memetracker news` | Zeigt die aktuellen **Meme-Themen in den News** (Google News, CoinTelegraph, Decrypt, Wikipedia, CoinGecko). Mit `--coins` zusätzlich ein Scan und die Coins, deren Name zu einem Thema passt. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |
@@ -245,6 +246,12 @@ python3 -m memetracker auswertung --ordner lerndaten/2026-12-05
 Der Bericht zeigt dann zum Beispiel, wie die Kaufregeln „wie die Pushs“ abgeschnitten haben, ob Coins mit
 News-Thema besser liefen und wie Holder-Verteilung und Rugs zusammenhängen. Etwa 30 MB pro Tag, Tagesordner älter
 als 60 Tage werden gelöscht. Einstellungen unter `learning` (`enabled: false` schaltet es ab).
+
+**Lernkreislauf:** Jeden Abend vergleicht der Bot mit den Lerndaten der letzten 14 Tage die aktuelle Kaufregel (v5)
+mit Kandidaten (zurzeit „v6?“: v3 ohne Rug-Risiko „hoch“), so gerechnet, wie die Pushs kommen. Das Ergebnis steht
+mit 95-%-Spanne in der Tagesbilanz. Ein Kandidat gilt erst als besser, wenn er auf mindestens 200 neuen Trades sicher
+vorne liegt. Dann meldet der Bot „Umstellung prüfen“, entscheiden tust du. Von Hand: `python3 -m memetracker
+lerncheck`. In der App zeigt die Bilanz unter „🧠 Was der Bot lernt“, wie weit der Bot auf dem Weg zum Nachweis ist.
 
 ## iPhone-App mit Push-Benachrichtigungen
 

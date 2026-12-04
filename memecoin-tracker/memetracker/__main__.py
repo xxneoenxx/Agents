@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 import threading
+import os
 import time
 from typing import Any, Dict, List
 
@@ -184,6 +185,18 @@ def cmd_wallets(args, cfg) -> int:
     print(c(f"\n{'WALLET':<14} {'KÄUFE':>6} {'TREFFER':>8} {'Ø 30 MIN':>9}", "1"))
     for s_ in smart[: args.limit]:
         print(f"{s_['wallet'][:6]}…{s_['wallet'][-4:]:<7} {s_['n']:>6} {s_['win_rate'] * 100:>7.0f}% {s_['avg'] * 100:>+8.1f}%")
+    return 0
+
+
+def cmd_lerncheck(args, cfg) -> int:
+    """Aktuelle Regel gegen Kandidaten auf den Lerndaten (oder einem Papiertest-Ordner) vergleichen."""
+    from .analysis import rule_check, rule_check_text
+    c = make_colors()
+    root = args.ordner or (cfg.get("learning") or {}).get("dir") or "lerndaten"
+    if not os.path.isdir(root):
+        print(c(f"Keine Lerndaten in {root}. Der Server sammelt sie, solange er läuft.", "93"))
+        return 0
+    print(rule_check_text(rule_check(root, days=args.tage)))
     return 0
 
 
@@ -382,6 +395,10 @@ def build_parser() -> argparse.ArgumentParser:
     wl = sub.add_parser("wallets", help="Was der Wallet-Radar gelernt hat (Smart-Money-Wallets)")
     wl.add_argument("--limit", type=int, default=20)
 
+    lc = sub.add_parser("lerncheck", help="Aktuelle Regel gegen Kandidaten auf den Lerndaten prüfen")
+    lc.add_argument("--ordner", help="Lerndaten- oder Papiertest-Ordner (Standard: lerndaten)")
+    lc.add_argument("--tage", type=int, default=14)
+
     b = sub.add_parser("bilanz", help="Entwicklung früherer Signale")
     b.add_argument("--limit", type=int, default=50)
 
@@ -431,7 +448,7 @@ def main(argv: List[str] | None = None) -> int:
         return 2
     if args.cmd is None:
         args = parser.parse_args(list(argv if argv is not None else sys.argv[1:]) + ["scan"])
-    handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz, "news": cmd_news, "wallets": cmd_wallets,
+    handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz, "news": cmd_news, "wallets": cmd_wallets, "lerncheck": cmd_lerncheck,
                 "telegram-test": cmd_telegram_test, "server": cmd_server, "link": cmd_link,
                 "papiertest": cmd_papiertest, "auswertung": cmd_auswertung}
     return handlers[args.cmd](args, cfg)

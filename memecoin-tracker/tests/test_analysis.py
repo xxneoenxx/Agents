@@ -230,6 +230,32 @@ class RoundtripTest(unittest.TestCase):
         self.assertIn("rule", result)
         self.assertIn("Kaufregeln im Vergleich", text)
         self.assertIn("| v3 |", text)
+        self.assertIn("| v6? |", text)
+
+    def test_rule_check_on_learning_days(self):
+        from memetracker.analysis import rule_check, rule_check_text
+        with tempfile.TemporaryDirectory() as tmp:
+            day = os.path.join(tmp, "2026-12-04")
+            os.makedirs(day)
+            now = time.time() - 3600
+            m = market_to_dict(make_market(price_change={"m5": 3, "h1": 45, "h6": 120, "h24": 120}))
+            rep = SafetyReport(checked=True)
+            rep.details.update({"holders": 2500, "top1_pct": 3.0, "top10_pct": 22.0})
+            key = m["chain"] + ":" + m["address"]
+            with open(os.path.join(day, "beobachtungen.jsonl"), "w") as fh:
+                for i in range(3):
+                    fh.write(json.dumps({"ts": now + i * 3 * 3600 / 3, "scan": i, "key": key, "stage": "deep",
+                                         "signal": "BUY", "momentum": 80, "attention": 70, "safety_score": 95,
+                                         "failed": [], "market": m, "safety": safety_to_dict(rep)}) + "\n")
+            with open(os.path.join(day, "kurse.jsonl"), "w") as fh:
+                for i in range(400):
+                    fh.write(json.dumps({"ts": now + i * 30, "key": key, "price": 1 + i * 0.002, "liq": 80_000}) + "\n")
+            check = rule_check(tmp, days=14)
+        names = [r["rule"] for r in check["rules"]]
+        self.assertEqual(names, ["v5", "v6?"])
+        self.assertGreaterEqual(check["rules"][0]["n"], 1)
+        self.assertIn("noch kein Kandidat sicher besser", check["verdict"])
+        self.assertIn("v5:", rule_check_text(check))
 
 
 if __name__ == "__main__":

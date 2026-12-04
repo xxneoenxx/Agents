@@ -723,3 +723,100 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     result["rockets"] = {"count": len(rockets), "first_seen_as": dict(reasons)}
     add("")
     return "\n".join(lines), result
+
+
+# ---------------------------------------------------------------------------
+# Lernkreislauf: Regeln auf neuen Daten vergleichen
+# ---------------------------------------------------------------------------
+def load_recent(root: str, days: int = 14):
+    """Die letzten ``days`` Tagesordner der Lerndaten laden (oder einen einzelnen Papiertest-Ordner)."""
+    if os.path.exists(os.path.join(root, "beobachtungen.jsonl")):
+        return load(root)
+    names = sorted(d for d in (os.listdir(root) if os.path.isdir(root) else [])
+                   if os.path.exists(os.path.join(root, d, "beobachtungen.jsonl")))[-days:]
+    obs: List[Dict[str, Any]] = []
+    prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
+    for d in names:
+        o, p = load(os.path.join(root, d))
+        obs += o
+        for k, v in p.items():
+            prices[k] += v
+    for series in prices.values():
+        series.sort(key=lambda x: x[0])
+    obs.sort(key=lambda r: r["ts"])
+    return obs, prices
+
+
+def _boot_ci(values: List[float], n: int = 2000, seed: int = 7) -> Tuple[float, float]:
+    import random
+    rnd = random.Random(seed)
+    means = sorted(statistics.mean(rnd.choices(values, k=len(values))) for _ in range(n))
+    return means[int(0.025 * n)], means[int(0.975 * n) - 1]
+
+
+def rule_check(root: str, days: int = 14, cooldown_min: float = 120, exit_delay: float = 30,
+               stake_eur: float = 15.0, min_trades: int = 200) -> Dict[str, Any]:
+    """Aktuelle Regel und Kandidaten so rechnen, wie die Pushs kommen (1× je Coin und Sperrzeit, Verkauf 30 s nach
+    der Meldung, Fomo-Kosten). Ein Kandidat gilt erst als besser, wenn er auf mindestens ``min_trades`` Trades liegt
+    und die 95-%-Spanne seines Vorsprungs über null liegt."""
+    from .config import DEFAULTS
+    obs, prices = load_recent(root, days)
+    rows = [features(r) for r in obs]
+    if not rows:
+        return {"rules": [], "verdict": "Noch keine Lerndaten."}
+    add_market_regime(rows)
+    plan = DEFAULTS["trade_plan"]
+    kw = {"delay": 60, "cost": 0.0, "horizon_min": plan["max_hold_minutes"], "exit_delay": exit_delay,
+          "tp": (plan.get("take_profit_pct") or 0) / 100 or None, "sl": (plan.get("stop_loss_pct") or 0) / 100 or None}
+    out = []
+    nets: Dict[str, List[float]] = {}
+    for name, rule in (("v5", CURRENT_BUY_RULE),) + tuple(CANDIDATE_RULES):
+        trades = run_trades(cooldown_hits(rows, lambda f, r=rule: matches(f, r), cooldown_min), prices, **kw)
+        net = [t["gross"] - trade_cost(stake_eur * EUR_USD, t.get("entry_liq")) for t in trades]
+        nets[name] = net
+        entry = {"rule": name, "n": len(net), "avg": statistics.mean(net) if net else None}
+        if len(net) >= 5:
+            entry["ci"] = _boot_ci(net)
+        out.append(entry)
+    days_n = len({time_day(r["ts"]) for r in rows})
+    base = nets.get("v5") or []
+    verdict = f"{days_n} Tag(e) Lerndaten: "
+    better = []
+    for name, net in nets.items():
+        if name == "v5" or len(net) < min_trades or len(base) < 30:
+            continue
+        lo, _hi = _diff_ci(net, base)
+        if lo > 0:
+            better.append(name)
+    if better:
+        verdict += f"Kandidat {', '.join(better)} ist auf neuen Daten sicher besser als v5 – Umstellung prüfen."
+    else:
+        verdict += "noch kein Kandidat sicher besser als v5."
+    return {"rules": out, "verdict": verdict, "days": days_n}
+
+
+def _diff_ci(a: List[float], b: List[float], n: int = 2000, seed: int = 11) -> Tuple[float, float]:
+    """95-%-Spanne für den Unterschied der Mittelwerte zweier unabhängiger Trade-Mengen (Bootstrap)."""
+    import random
+    rnd = random.Random(seed)
+    diffs = sorted(statistics.mean(rnd.choices(a, k=len(a))) - statistics.mean(rnd.choices(b, k=len(b)))
+                   for _ in range(n))
+    return diffs[int(0.025 * n)], diffs[int(0.975 * n) - 1]
+
+
+def time_day(ts: float) -> str:
+    import time as _t
+    return _t.strftime("%Y-%m-%d", _t.localtime(ts))
+
+
+def rule_check_text(check: Dict[str, Any]) -> str:
+    parts = []
+    for r in check.get("rules") or []:
+        if not r["n"]:
+            parts.append(f"{r['rule']}: keine Trades")
+            continue
+        ci = r.get("ci")
+        spread = f" (95 %: {ci[0] * 100:+.1f} bis {ci[1] * 100:+.1f} %)" if ci else ""
+        parts.append(f"{r['rule']}: {r['n']} Trades, Ø {r['avg'] * 100:+.1f} %{spread}".replace(".", ","))
+    return " · ".join(parts) + ("\n" if parts else "") + check.get("verdict", "")
+

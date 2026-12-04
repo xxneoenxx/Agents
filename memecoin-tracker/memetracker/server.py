@@ -324,8 +324,19 @@ def daily_report_due(state: AlertState, cfg: Dict[str, Any], now: Optional[float
 def send_daily_report(ctx: "AppContext", day: str, telegram: bool, say: Callable[[str, bool], None]) -> None:
     data = compute_bilanz(ctx.cfg, ctx.scanner.dex, limit=100, gecko=ctx.scanner.gecko, max_new=20)
     msg = daily_summary(data, ctx.cfg.get("trade_plan") or {}, day)
-    if msg is None:
+    check = None
+    if ctx.recorder.enabled and os.path.isdir(ctx.recorder.root):
+        try:
+            from .analysis import rule_check, rule_check_text
+            check = rule_check_text(rule_check(ctx.recorder.root, days=14))
+        except Exception as exc:  # der Lern-Check darf die Tagesbilanz nicht verhindern
+            say(f"Lern-Check fehlgeschlagen: {exc}", True)
+    if msg is None and not check:
         return
+    if msg is None:
+        msg = {"title": "📊 Tagesbilanz: keine Kaufsignale heute", "body": ""}
+    if check:
+        msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + "🧠 Lern-Check (letzte 14 Tage, wie die Pushs): " + check
     say(f"{msg['title']} – {msg['body']}", False)
     if telegram:
         tg = ctx.cfg["telegram"]
