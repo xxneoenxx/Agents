@@ -8,8 +8,8 @@ import tempfile
 import time
 import unittest
 
-from memetracker.alerts import (AlertState, TargetWatch, dispatch_targets, log_signal, read_log,
-                                telegram_text)
+from memetracker.alerts import (AlertState, TargetWatch, dispatch_targets, exit_push_payload, exit_telegram_text,
+                                log_signal, read_log, telegram_text)
 from memetracker.config import DEFAULTS, load_config
 from memetracker.models import Market, SafetyReport
 from memetracker.output import plan_text, write_html
@@ -141,6 +141,30 @@ class RugCheckTest(unittest.TestCase):
         r["markets"][0]["lp"]["lpLockedPct"] = 10
         flag = next(f for f in self.run_eval(r).flags if f.code == "LP")
         self.assertEqual(flag.level, "danger")
+
+    def test_suspiciously_flat_distribution_is_danger(self):
+        # Fixture: 9 der Top-10-Wallets halten fast exakt gleich viel (1,22-1,24 %) – Bundle-Fingerabdruck
+        rep = self.run_eval(self.report)
+        flag = next(f for f in rep.flags if f.code == "FLAT")
+        self.assertEqual(flag.level, "danger")
+        self.assertNotIn("TOP10", {f.code for f in rep.flags})
+
+    def test_flat_check_respects_mcap_and_switch(self):
+        self.market = make_market(address=self.report["mint"], pair_address=self.report["markets"][0]["pubkey"],
+                                  mcap=5_000_000)
+        self.assertNotIn("FLAT", {f.code for f in self.run_eval(self.report).flags})
+        self.market = make_market(address=self.report["mint"], pair_address=self.report["markets"][0]["pubkey"])
+        rep = SafetyReport(checked=True)
+        evaluate_rugcheck(self.report, self.market, rep, {**CFG["safety"], "flat_max_top10_pct": None})
+        codes = {f.code: f.level for f in rep.flags}
+        self.assertNotIn("FLAT", codes)
+        self.assertEqual(codes["TOP10"], "ok")
+
+    def test_concentrated_holders_are_not_flat(self):
+        r = copy.deepcopy(self.report)
+        r["topHolders"][1]["pct"] = 6.0
+        rep = self.run_eval(r)
+        self.assertNotIn("FLAT", {f.code for f in rep.flags})
 
     def test_creator_rug_history(self):
         r = copy.deepcopy(self.report)
@@ -467,14 +491,69 @@ class TargetWatchTest(unittest.TestCase):
         self.assertAlmostEqual(hits[0]["gain"], 0.55)
         self.assertEqual(watch.check({key: make_market(price_usd=0.002)}, now=1230), [])  # nur einmal melden
 
-    def test_no_target_after_plan_ended_or_on_rug_or_fake_jump(self):
+    def test_no_target_on_fake_jump_and_nothing_after_plan_window(self):
+        key = make_market().key.lower()
+        watch = TargetWatch({**CFG["trade_plan"], "exit_alerts": False})
+        watch.add([self.signal(price_usd=0.001)], now=0)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.002, liquidity_usd=500)}, now=60), [])  # Pool leer
+        self.assertEqual(watch.check({key: make_market(price_usd=1.0)}, now=90), [])  # Anzeigekurs manipuliert
+        self.assertEqual(watch.check({key: make_market(price_usd=0.002)}, now=11 * 60 + 61), [])
+        self.assertEqual(watch.open, {})
+
+    def test_stop_loss_alert(self):
         key = make_market().key.lower()
         watch = TargetWatch(CFG["trade_plan"])
         watch.add([self.signal(price_usd=0.001)], now=0)
-        self.assertEqual(watch.check({key: make_market(price_usd=0.002, liquidity_usd=500)}, now=60), [])
-        self.assertEqual(watch.check({key: make_market(price_usd=1.0)}, now=90), [])
-        self.assertEqual(watch.check({key: make_market(price_usd=0.002)}, now=11 * 60 + 61), [])
+        self.assertEqual(watch.check({key: make_market(price_usd=0.0008)}, now=60), [])  # -20 %: noch nicht
+        hits = watch.check({key: make_market(price_usd=0.00074)}, now=120)
+        self.assertEqual([h["kind"] for h in hits], ["notbremse"])
+        self.assertAlmostEqual(hits[0]["gain"], -0.26)
         self.assertEqual(watch.open, {})
+
+    def test_time_alert_once_after_hold(self):
+        key = make_market().key.lower()
+        watch = TargetWatch(CFG["trade_plan"])
+        watch.add([self.signal(price_usd=0.001)], now=0)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.00103)}, now=9 * 60), [])
+        hits = watch.check({key: make_market(price_usd=0.00103)}, now=10 * 60 + 5)
+        self.assertEqual([h["kind"] for h in hits], ["zeit"])
+        self.assertAlmostEqual(hits[0]["gain"], 0.03)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.00103)}, now=10 * 60 + 35), [])
+
+    def test_time_alert_without_price(self):
+        watch = TargetWatch(CFG["trade_plan"])
+        watch.add([self.signal(price_usd=0.001)], now=0)
+        hits = watch.check({}, now=10 * 60 + 5)
+        self.assertEqual([h["kind"] for h in hits], ["zeit"])
+        self.assertIsNone(hits[0]["gain"])
+
+    def test_rug_alert_on_liquidity_drop_or_empty_pool(self):
+        key = make_market().key.lower()
+        watch = TargetWatch(CFG["trade_plan"])
+        watch.add([self.signal(price_usd=0.001, liquidity_usd=60_000)], now=0)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.00098, liquidity_usd=40_000)}, now=60), [])
+        hits = watch.check({key: make_market(price_usd=0.00095, liquidity_usd=30_000)}, now=90)
+        self.assertEqual([h["kind"] for h in hits], ["rug"])
+        self.assertAlmostEqual(hits[0]["liq_change"], -0.5)
+        watch.add([self.signal(price_usd=0.001)], now=200)
+        hits = watch.check({key: make_market(price_usd=0.002, liquidity_usd=500)}, now=230)
+        self.assertEqual([h["kind"] for h in hits], ["rug"])  # Pool leer: Rug-Alarm statt Kursziel
+
+    def test_exit_push_texts(self):
+        watch = TargetWatch(CFG["trade_plan"])
+        base = {"symbol": "TEST", "chain": "solana", "address": "Tok1", "signal": "BUY", "minutes": 4.0,
+                "price": 0.001, "url": ""}
+        stop = exit_push_payload({**base, "kind": "notbremse", "gain": -0.27}, watch)
+        self.assertEqual(stop["title"], "🛑 Notbremse −25 %: $TEST")
+        self.assertIn("-27%", stop["body"])
+        self.assertIn("jetzt verkaufen", stop["body"])
+        self.assertTrue(stop["tag"].endswith(":notbremse"))
+        zeit = exit_push_payload({**base, "kind": "zeit", "gain": 0.03}, watch)
+        self.assertEqual(zeit["title"], "⏱️ 10 Minuten um: $TEST")
+        rug = exit_push_payload({**base, "kind": "rug", "gain": -0.5, "liq_change": -0.6}, watch)
+        self.assertEqual(rug["title"], "🚨 Rug-Alarm: $TEST")
+        self.assertIn("Liquidität -60%", rug["body"])
+        self.assertIn("<b>", exit_telegram_text({**base, "kind": "zeit", "gain": None}, watch))
 
     def test_upgrade_keeps_first_signal_price_and_watch_signals_are_ignored(self):
         key = make_market().key.lower()
@@ -484,11 +563,18 @@ class TargetWatchTest(unittest.TestCase):
         self.assertEqual(list(watch.open), [key])
         self.assertEqual(watch.open[key]["price"], 0.001)
 
-    def test_inactive_without_target(self):
-        watch = TargetWatch({**CFG["trade_plan"], "take_profit_pct": None})
+    def test_inactive_without_target_and_exit_alerts(self):
+        watch = TargetWatch({**CFG["trade_plan"], "take_profit_pct": None, "exit_alerts": False})
         watch.add([self.signal(price_usd=0.001)], now=0)
         self.assertFalse(watch.active)
         self.assertEqual(watch.open, {})
+
+    def test_exit_alerts_without_target(self):
+        key = make_market().key.lower()
+        watch = TargetWatch({**CFG["trade_plan"], "take_profit_pct": None})
+        watch.add([self.signal(price_usd=0.001)], now=0)
+        self.assertTrue(watch.active)
+        self.assertEqual(watch.check({key: make_market(price_usd=0.003)}, now=60), [])  # kein Ziel gesetzt
 
     def test_dispatch_sends_push(self):
         watch = TargetWatch(CFG["trade_plan"])

@@ -59,6 +59,12 @@ DEFAULTS: Dict[str, Any] = {
         "max_top10_pct": 30,
         "danger_top10_pct": 45,
         "danger_insider_pct": 20,     # Insider-/Bundle-Netzwerke halten mehr als x %
+        # Verdächtig gleichmäßige Verteilung (größter Wallet < 2 % UND Top-10 < 15 %) bei kleinen Coins: typisch für
+        # Betreiber, die ihren Bestand auf viele Wallets verteilen, damit die Prüfungen grün sind. Papiertest
+        # (5 Phasen): 21 % dieser Fälle wurden binnen 30 min ausgeräumt, sonst 1,6 %. None schaltet die Prüfung ab.
+        "flat_max_top1_pct": 2.0,
+        "flat_max_top10_pct": 15.0,
+        "flat_max_mcap_usd": 1_000_000,
         "min_holders": 150,
         "young_minutes": 60,          # jünger: Warnung
         "thin_liquidity_usd": 15_000,
@@ -116,6 +122,11 @@ DEFAULTS: Dict[str, Any] = {
         "stop_loss_pct": 25,          # Notbremse
         "max_hold_minutes": 10,       # dann verkaufen
         "max_entry_delay_seconds": 60,  # später als 60 s nach dem Signal nicht mehr einsteigen (Papiertest)
+        # Fomo kennt für Memecoins nur Marktorders (kein automatisches Ziel, kein Stop-Loss). Deshalb meldet der Bot
+        # jeden Ausstieg per Push/Telegram: Ziel, Notbremse, Rug-Alarm und "Zeit um". Papiertest: Wer 60 s statt
+        # 30 s nach dem Auslöser verkauft, verliert deutlich mehr (v4: 47,65 € statt 67,78 € aus 100 €).
+        "exit_alerts": True,
+        "rug_alert_liq_drop_pct": 40,   # Rug-Alarm, wenn die Liquidität seit dem Signal um so viel % fällt
     },
 
     # --- Ausgabe / Alarme ---

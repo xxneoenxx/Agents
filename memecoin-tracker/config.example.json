@@ -30,6 +30,10 @@
     "max_top10_pct": 30,
     "danger_top10_pct": 45,
     "danger_insider_pct": 20,
+    "_flach": "Verdächtig gleichmäßige Verteilung (größter Wallet < flat_max_top1_pct UND Top-10 < flat_max_top10_pct, Market Cap < flat_max_mcap_usd) gilt als Gefahr: typisch für Betreiber, die ihren Bestand auf viele Wallets verteilen. null schaltet die Prüfung ab.",
+    "flat_max_top1_pct": 2.0,
+    "flat_max_top10_pct": 15.0,
+    "flat_max_mcap_usd": 1000000,
     "min_holders": 150,
     "young_minutes": 60,
     "thin_liquidity_usd": 15000,
@@ -77,14 +81,16 @@
     }
   },
   "trade_plan": {
-    "_kommentar": "Handelsplan für Kaufsignale: Startbudget, Einsatz pro Trade, höchstens so viele Trades gleichzeitig, Kursziel take_profit_pct (bei +50 % verkaufen und Push „Ziel erreicht“, null = kein Ziel), Stop-Loss als Notbremse, spätestens nach max_hold_minutes verkaufen. max_entry_delay_seconds: später nicht mehr einsteigen.",
+    "_kommentar": "Handelsplan für Kaufsignale: Startbudget, Einsatz pro Trade, höchstens so viele Trades gleichzeitig, Kursziel take_profit_pct (bei +50 % verkaufen und Push „Ziel erreicht“, null = kein Ziel), Stop-Loss als Notbremse, spätestens nach max_hold_minutes verkaufen. max_entry_delay_seconds: später nicht mehr einsteigen. exit_alerts: Push/Telegram auch bei Notbremse, Rug-Alarm (Liquidität fällt seit dem Signal um rug_alert_liq_drop_pct %) und „Zeit um“ – Fomo hat für Memecoins keine automatischen Verkaufsorders.",
     "budget_eur": 100,
     "stake_eur": 15,
     "max_positions": 4,
     "take_profit_pct": 50,
     "stop_loss_pct": 25,
     "max_hold_minutes": 10,
-    "max_entry_delay_seconds": 60
+    "max_entry_delay_seconds": 60,
+    "exit_alerts": true,
+    "rug_alert_liq_drop_pct": 40
   },
   "watch_interval_seconds": 30,
   "html_report": "signale.html",

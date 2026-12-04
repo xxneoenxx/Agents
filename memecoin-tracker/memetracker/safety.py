@@ -150,7 +150,7 @@ def evaluate_rugcheck(r: Dict[str, Any], m: Market, rep: SafetyReport, cfg: Dict
     holders = [h for h in r.get("topHolders") or []
                if h.get("address") not in pool_accounts and h.get("owner") not in pool_accounts]
     pcts = sorted((_num(h.get("pct")) or 0.0 for h in holders), reverse=True)
-    _holder_flags(rep, pcts[0] if pcts else None, sum(pcts[:10]) if pcts else None, cfg)
+    _holder_flags(rep, pcts[0] if pcts else None, sum(pcts[:10]) if pcts else None, cfg, m.mcap or m.fdv)
 
     # Insider / Bundles
     insider_top = sum(_num(h.get("pct")) or 0.0 for h in r.get("topHolders") or [] if h.get("insider"))
@@ -239,11 +239,16 @@ def _lp_flags(rep: SafetyReport, pct: Optional[float], cfg: Dict[str, Any], conc
         rep.add("warn", "LP", f"Nur {pct:.0f} % der Liquidität gesperrt", 10)
 
 
-def _holder_flags(rep: SafetyReport, top1: Optional[float], top10: Optional[float], cfg: Dict[str, Any]) -> None:
+def _holder_flags(rep: SafetyReport, top1: Optional[float], top10: Optional[float], cfg: Dict[str, Any],
+                  mcap: Optional[float] = None) -> None:
     rep.details["top1_pct"] = None if top1 is None else round(top1, 2)
     rep.details["top10_pct"] = None if top10 is None else round(top10, 2)
     if top1 is None or top10 is None:
         rep.add("warn", "HOLDERS", "Holder-Verteilung unbekannt", 10)
+        return
+    if _suspiciously_flat(top1, top10, mcap, cfg):
+        rep.add("danger", "FLAT", f"Verdächtig gleichmäßig verteilt: Top-10 halten nur {top10:.1f} %, größter Wallet "
+                f"{top1:.1f} % – typisch, wenn ein Betreiber seinen Bestand auf viele Wallets verteilt (Rug-Gefahr)", 20)
         return
     if top1 >= cfg["danger_single_holder_pct"]:
         rep.add("danger", "TOP1", f"Ein einzelner Wallet hält {top1:.1f} % – kann den Kurs allein crashen", 30)
@@ -255,6 +260,16 @@ def _holder_flags(rep: SafetyReport, top1: Optional[float], top10: Optional[floa
         rep.add("warn", "TOP10", f"Top-10-Wallets halten {top10:.1f} %", 10)
     else:
         rep.add("ok", "TOP10", f"Gute Verteilung: Top-10 halten {top10:.1f} %, größter Wallet {top1:.1f} %")
+
+
+def _suspiciously_flat(top1: float, top10: float, mcap: Optional[float], cfg: Dict[str, Any]) -> bool:
+    """Größter Wallet und Top-10 auffällig klein bei einem kleinen Coin (Papiertest: Rug-Muster mit Sybil-Wallets)."""
+    max1, max10 = cfg.get("flat_max_top1_pct"), cfg.get("flat_max_top10_pct")
+    if max1 is None or max10 is None:
+        return False
+    max_mcap = cfg.get("flat_max_mcap_usd")
+    small = max_mcap is None or mcap is None or mcap < max_mcap
+    return top1 < max1 and top10 < max10 and small
 
 
 def _tax_flags(rep: SafetyReport, buy: Optional[float], sell: Optional[float], cfg: Dict[str, Any]) -> None:
@@ -405,7 +420,7 @@ def evaluate_goplus_evm(g: Dict[str, Any], m: Market, rep: SafetyReport, cfg: Di
             continue  # bekannte Contracts (Locker, Bridges, Börsen)
         pcts.append((_num(h.get("percent")) or 0.0) * 100)
     pcts.sort(reverse=True)
-    _holder_flags(rep, pcts[0] if pcts else None, sum(pcts[:10]) if pcts else None, cfg)
+    _holder_flags(rep, pcts[0] if pcts else None, sum(pcts[:10]) if pcts else None, cfg, m.mcap or m.fdv)
 
     holder_count = int(_num(g.get("holder_count")) or 0)
     rep.details["holders"] = holder_count or None

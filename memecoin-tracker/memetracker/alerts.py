@@ -1,4 +1,4 @@
-"""Telegram-Alarme, Alarm-Gedächtnis, Kursziel-Meldungen und Signal-Logbuch (für die Bilanz)."""
+"""Telegram-Alarme, Alarm-Gedächtnis, Ausstiegsmeldungen (Ziel, Notbremse, Rug, Zeit) und Signal-Logbuch."""
 from __future__ import annotations
 
 import csv
@@ -8,7 +8,7 @@ import os
 import statistics
 import time
 import urllib.parse
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from .config import CHAINS
 from .http import HttpClient, HttpError
@@ -148,10 +148,18 @@ def dispatch_signals(evaluations: Iterable[Evaluation], cfg: Dict[str, Any], sta
 
 
 class TargetWatch:
-    """Verfolgt frische Kaufsignale und meldet einmal, wenn das Kursziel des Handelsplans erreicht ist.
+    """Begleitet frische Kaufsignale durch den Handelsplan und meldet, wann laut Plan verkauft wird.
 
-    Gemessen wird ab dem Kurs beim Signal (gekauft wird laut Plan innerhalb von 60 s). Ist die Haltedauer vorbei
-    (plus eine Minute Puffer), ist der Trade laut Plan beendet und es wird nicht mehr gemeldet.
+    Fomo kennt für Memecoins nur Marktorders, also kein automatisches Kursziel und keinen Stop-Loss. Deshalb meldet
+    der Bot jeden Ausstieg selbst, je Signal genau einmal:
+
+    - ``ziel``: Kursziel erreicht (z. B. +50 %)
+    - ``notbremse``: Stop-Loss erreicht (z. B. −25 %)
+    - ``rug``: Liquidität seit dem Signal stark gefallen oder Pool leer – der Pool wird ausgeräumt
+    - ``zeit``: Haltedauer vorbei (z. B. 10 min)
+
+    Gemessen wird ab Kurs und Liquidität beim Signal (gekauft wird laut Plan innerhalb von 60 s). Ist die Haltedauer
+    plus eine Minute Puffer vorbei, ist der Trade beendet und es wird nichts mehr gemeldet.
     """
 
     MAX_JUMP = 50  # Kurs über das 50-Fache: manipulierter Anzeigekurs, kein echtes Ziel
@@ -159,12 +167,16 @@ class TargetWatch:
     def __init__(self, plan: Optional[Dict[str, Any]]) -> None:
         plan = plan or {}
         self.target = (plan.get("take_profit_pct") or 0) / 100
-        self.window = (plan.get("max_hold_minutes") or 30) * 60 + 60
+        self.stop = (plan.get("stop_loss_pct") or 0) / 100
+        self.hold = (plan.get("max_hold_minutes") or 30) * 60
+        self.window = self.hold + 60
+        self.exit_alerts = bool(plan.get("exit_alerts", True))
+        self.rug_drop = (plan.get("rug_alert_liq_drop_pct") or 0) / 100
         self.open: Dict[str, Dict[str, Any]] = {}
 
     @property
     def active(self) -> bool:
-        return self.target > 0
+        return self.target > 0 or self.exit_alerts
 
     def add(self, evaluations: Iterable[Evaluation], now: Optional[float] = None) -> None:
         if not self.active:
@@ -177,8 +189,8 @@ class TargetWatch:
             key = m.key.lower()
             if key in self.open and now - self.open[key]["ts"] <= self.window:
                 continue  # läuft schon (z. B. Hochstufung Kauf -> Stark): ab dem ersten Signal messen
-            self.open[key] = {"ts": now, "price": m.price_usd, "symbol": m.symbol, "chain": m.chain,
-                              "address": m.address, "signal": ev.signal, "url": m.url}
+            self.open[key] = {"ts": now, "price": m.price_usd, "liq": m.liquidity_usd, "symbol": m.symbol,
+                              "chain": m.chain, "address": m.address, "signal": ev.signal, "url": m.url}
 
     def by_chain(self) -> Dict[str, List[str]]:
         out: Dict[str, List[str]] = {}
@@ -186,21 +198,44 @@ class TargetWatch:
             out.setdefault(pos["chain"], []).append(pos["address"])
         return out
 
+    def _kind(self, pos: Dict[str, Any], m: Any, age: float) -> Optional[str]:
+        price_now = getattr(m, "price_usd", None) if m is not None else None
+        liq_now = getattr(m, "liquidity_usd", None) if m is not None else None
+        if self.exit_alerts and m is not None and price_now:
+            drained = liq_now is not None and liq_now < 1000
+            dropped = (self.rug_drop > 0 and pos.get("liq") and liq_now is not None
+                       and liq_now < pos["liq"] * (1 - self.rug_drop))
+            if drained or dropped:
+                return "rug"
+        if price_now and (liq_now or 0) >= 1000:
+            gain = price_now / pos["price"] - 1
+            if self.target and self.target <= gain < self.MAX_JUMP - 1:
+                return "ziel"
+            if self.exit_alerts and self.stop and gain <= -self.stop:
+                return "notbremse"
+        if self.exit_alerts and age >= self.hold:
+            return "zeit"
+        return None
+
     def check(self, markets: Dict[str, Any], now: Optional[float] = None) -> List[Dict[str, Any]]:
-        """``markets``: Schlüssel (klein geschrieben) -> aktueller Markt. Gibt erreichte Ziele zurück."""
+        """``markets``: Schlüssel (klein geschrieben) -> aktueller Markt. Gibt fällige Ausstiege zurück."""
         now = time.time() if now is None else now
         hits: List[Dict[str, Any]] = []
         for key, pos in list(self.open.items()):
-            if now - pos["ts"] > self.window:
-                del self.open[key]
+            age = now - pos["ts"]
+            if age > self.window:
+                del self.open[key]  # verpasst (z. B. Bot pausiert): nicht mehr melden
                 continue
             m = markets.get(key)
-            if m is None or not m.price_usd or (m.liquidity_usd or 0) < 1000:
-                continue  # kein Kurs oder Pool leer (Rug): kein Ziel
-            gain = m.price_usd / pos["price"] - 1
-            if self.target <= gain < self.MAX_JUMP - 1:
-                hits.append({**pos, "gain": gain, "price_now": m.price_usd, "minutes": (now - pos["ts"]) / 60})
-                del self.open[key]
+            kind = self._kind(pos, m, age)
+            if kind is None:
+                continue
+            price_now = getattr(m, "price_usd", None) if m is not None else None
+            liq_now = getattr(m, "liquidity_usd", None) if m is not None else None
+            hits.append({**pos, "kind": kind, "price_now": price_now, "liq_now": liq_now, "minutes": age / 60,
+                         "gain": price_now / pos["price"] - 1 if price_now else None,
+                         "liq_change": liq_now / pos["liq"] - 1 if liq_now is not None and pos.get("liq") else None})
+            del self.open[key]
         return hits
 
 
@@ -230,9 +265,52 @@ def target_push_payload(hit: Dict[str, Any], target_pct: float) -> Dict[str, Any
     }
 
 
+def _exit_head(hit: Dict[str, Any], watch: TargetWatch) -> Tuple[str, str]:
+    """Titel und Kernaussage einer Ausstiegsmeldung."""
+    sym = f"${hit['symbol']}"
+    since = f" seit dem Kaufsignal vor {hit['minutes']:.0f} min"
+    gain = f"{pct(hit['gain'] * 100)}{since}" if hit.get("gain") is not None else f"Kurs gerade nicht abrufbar ({since.strip()})"
+    kind = hit["kind"]
+    if kind == "notbremse":
+        return f"🛑 Notbremse −{watch.stop * 100:g} %: {sym}", f"{gain} · laut Plan jetzt verkaufen"
+    if kind == "zeit":
+        return f"⏱️ {watch.hold / 60:g} Minuten um: {sym}", f"{gain} · laut Plan jetzt verkaufen"
+    if kind == "rug":
+        liq = (f"Liquidität {pct(hit['liq_change'] * 100)} seit dem Signal" if hit.get("liq_change") is not None
+               else "Pool fast leer")
+        return f"🚨 Rug-Alarm: {sym}", f"{liq} ({gain}) · sofort verkaufen, falls noch möglich"
+    return (f"🎯 Ziel +{watch.target * 100:g} % erreicht: {sym}",
+            f"{gain} · laut Plan jetzt verkaufen, was darüber geht, entscheidest du")
+
+
+def exit_telegram_text(hit: Dict[str, Any], watch: TargetWatch) -> str:
+    if hit["kind"] == "ziel":
+        return target_telegram_text(hit, watch.target * 100)
+    e = html.escape
+    label = CHAINS.get(hit["chain"], {}).get("label", hit["chain"])
+    title, body = _exit_head(hit, watch)
+    lines = [f"<b>{e(title)}</b> ({e(label)})", e(body), f"\nAdresse:\n<code>{e(hit['address'])}</code>"]
+    if hit.get("url"):
+        lines.append(f'<a href="{e(hit["url"])}">DexScreener</a>')
+    return "\n".join(lines)
+
+
+def exit_push_payload(hit: Dict[str, Any], watch: TargetWatch) -> Dict[str, Any]:
+    if hit["kind"] == "ziel":
+        return target_push_payload(hit, watch.target * 100)
+    title, body = _exit_head(hit, watch)
+    return {
+        "title": title,
+        "body": body,
+        "url": f"/#/token/{hit['chain']}/{urllib.parse.quote(hit['address'])}",
+        "tag": f"{hit['chain']}:{hit['address']}:{hit['kind']}",
+        "signal": hit["signal"],
+    }
+
+
 def dispatch_targets(watch: TargetWatch, dex: Any, cfg: Dict[str, Any], http: HttpClient, telegram: bool = False,
                      push: Any = None, say: Callable[[str, bool], None] = lambda msg, err: None) -> List[Dict[str, Any]]:
-    """Aktuelle Kurse der offenen Signale holen und erreichte Kursziele per Telegram/Push melden.
+    """Aktuelle Kurse der offenen Signale holen und fällige Ausstiege (Ziel, Notbremse, Rug, Zeit) melden.
 
     ``push`` braucht ``notify_payload(payload, signal) -> int`` (Anzahl erreichter Geräte).
     """
@@ -244,20 +322,20 @@ def dispatch_targets(watch: TargetWatch, dex: Any, cfg: Dict[str, Any], http: Ht
             for market in dex.best_markets(chain, addresses).values():
                 markets[market.key.lower()] = market
         except Exception as exc:  # Netzwerkprobleme dürfen den Bot nicht beenden
-            say(f"Kursziel-Prüfung fehlgeschlagen ({chain}): {exc}", True)
-    target_pct = watch.target * 100
+            say(f"Ausstiegs-Prüfung fehlgeschlagen ({chain}): {exc}", True)
     hits = watch.check(markets)
     tg = cfg["telegram"]
     for hit in hits:
-        say(f"🎯 Ziel +{target_pct:g} % erreicht: ${hit['symbol']} ({pct(hit['gain'] * 100)})", False)
+        title, body = _exit_head(hit, watch)
+        say(f"{title} ({body})", False)
         if telegram:
-            err = send_telegram(http, tg["bot_token"], tg["chat_id"], target_telegram_text(hit, target_pct))
+            err = send_telegram(http, tg["bot_token"], tg["chat_id"], exit_telegram_text(hit, watch))
             if err:
                 say(f"Telegram-Fehler: {err}", True)
         if push is not None:
-            reached = push.notify_payload(target_push_payload(hit, target_pct), hit["signal"])
+            reached = push.notify_payload(exit_push_payload(hit, watch), hit["signal"])
             if reached:
-                say(f"→ Push an {reached} Gerät(e) gesendet: Ziel ${hit['symbol']}", False)
+                say(f"→ Push an {reached} Gerät(e) gesendet: {title}", False)
     return hits
 
 
