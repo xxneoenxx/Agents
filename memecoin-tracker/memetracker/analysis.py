@@ -618,7 +618,9 @@ def report(outdir: str, cost: float = 0.042, delay: float = 60, train_until: Opt
                                ("h1", [0, 30, 100, 300], "Kurs 1h (%)"), ("m5", [-10, 0, 10], "Kurs 5 min (%)"),
                                ("age", [30, 60, 180, 720], "Alter (min)"), ("mcap", [100_000, 300_000, 1_000_000], "Market Cap ($)"),
                                ("buy_ratio", [0.5, 0.55, 0.6], "Käuferanteil 1h"),
-                               ("top10", [12, 15, 25], "Top-10-Wallets (%)"), ("top1", [2, 3, 5], "Größter Wallet (%)")):
+                               ("top10", [12, 15, 25], "Top-10-Wallets (%)"), ("top1", [2, 3, 5], "Größter Wallet (%)"),
+                               # Marktlage: Median der 1h-Kursänderung aller etablierten Coins (Marktampel rot < −2 %)
+                               ("market_h1", [-2, 0, 2], "Meme-Markt 1h (Median, %)")):
         add(f"### {label}\n")
         lines.extend(bucket_table(deep, prices, feat, edges, label, **kw))
         add("")
