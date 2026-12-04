@@ -88,6 +88,19 @@ Was die Zahlen bedeuten:
   Ohne den einen Rug ($QFUD, nicht gleichmäßig verteilt: größter Wallet 2,4 %, Top-10 17 %) wäre v5 nach
   Gebühren etwa bei null gewesen. Das sind aber nur 24 Trades.
 
+- **Wie sicher ist das?** Kaum. Per Bootstrap liegt der Ertrag pro Trade vor Gebühren für v4 zwischen −9,6 % und
+  +6,2 % (95 %), für v5 zwischen −13,1 % und +11,6 %. Ein echter Vorteil vor Gebühren ist von null nicht zu
+  unterscheiden. Der Euro-Vorsprung von v5 vor v4 (85 € statt 68 €) stammt vor allem von einem einzigen Coin
+  (KAZUNON, 13 Wiedereinstiege mit kleinen Verlusten) und den beiden Q-Rugs. Die Verteilungs-Warnung ist deshalb
+  mit den Rug-Raten über alle beobachteten Coins begründet, nicht mit dem Euro-Ergebnis.
+- **Die Stärke einer Bewegung lässt sich vorhersagen, die Richtung nicht.** Ob ein Coin in den nächsten 10 Minuten
+  um mindestens 20 % steigt, sagt ein Modell mit AUC 0,69–0,83 voraus. Ob er um mindestens 20 % fällt, ebenso gut
+  (AUC 0,76–0,83). Es sind dieselben Merkmale: Schwankung der letzten 10 Minuten, Umschlag im Verhältnis zur
+  Liquidität und junges Alter. Deshalb hebt kein Filter den Durchschnitt: Wer die großen Gewinner auswählt, wählt
+  die großen Verlierer mit.
+- **Marktumfeld:** Alle Tests liefen in einem fallenden Solana-Markt (SOL am 3.12. von 71 $ auf 63 $, am 4.12.
+  um 66–67 $). In einem steigenden Markt können die Zahlen anders aussehen.
+
 ## 4. Gebühren und Ausführung
 
 - **Fomo-Staffel:** unter 47,50 USDC 2 % pro Seite, bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %. Bei 15 € sind
@@ -99,9 +112,10 @@ Was die Zahlen bedeuten:
   noch ein Verlust gewesen.
 - **Größere Einsätze helfen kaum:** Ab 47,50 USDC sinkt die Fomo-Gebühr in Prozent, aber in Pools mit 25.000 $
   Liquidität steigt die Slippage fast im gleichen Maß.
-- **Fomo hat für Memecoins vermutlich nur Marktorders.** Eine Vergleichsseite auf fomo.family nennt keine Limit-,
-  Stop-Loss- oder Take-Profit-Orders für Spot-Trades (von hier aus nicht selbst prüfbar). Das heißt: Jeder
-  Ausstieg muss von Hand passieren. Im Backtest kostete ein Verkauf 60 s statt 30 s nach dem Auslöser viel
+- **Fomo hat für Memecoins vermutlich nur Marktorders.** Eine Vergleichsseite auf fomo.family und mehrere
+  Rezensionen nennen Limit-, Stop-Loss- und Take-Profit-Orders nur für Perps, nicht für Tokens. Offiziell bestätigt
+  ist das nicht (die Seite war von hier aus nicht erreichbar), ein Blick in den Verkaufen-Bildschirm der App klärt
+  es. Das heißt: Jeder Ausstieg muss von Hand passieren. Im Backtest kostete ein Verkauf 60 s statt 30 s nach dem Auslöser viel
   (v4: 47,65 € statt 67,78 € aus 100 €), weil Spitzen in Sekunden wieder abbröckeln. Deshalb schickt der Bot jetzt
   zu jedem Ausstieg eine Push-Nachricht.
 
@@ -115,6 +129,8 @@ Was die Zahlen bedeuten:
 | Länger halten (15–60 min) | schlechter als 10 min: Das Momentum älterer Coins hält nur kurz |
 | Später einsteigen (90–120 s nach dem Signal) | deutlich schlechter |
 | „Rug-Welle“ als Marktampel | Unter neuen Coins gibt es ständig 25–75 Rugs pro Stunde, das unterscheidet nichts |
+| Nachziehender Stop (z. B. ab +20 % mit 15 % Abstand) oder Stop auf Einstand ab +10 % | schlechter als der jetzige Plan (v4: 60–66 € statt 68 €), die Kurse zappeln zu stark |
+| Rug-Warnzeichen als zusätzlicher Filter für Kaufsignale | bringt nichts: Fast jedes Kaufsignal hat 1–2 Warnzeichen (hoher Käuferanteil gehört zum Momentum). Deshalb nur als Hinweis, in der Push erst ab 3. |
 | Coins mit „Q“ im Namen meiden (die drei Rugs vom 3.12.) | kein Betreiber-Muster, sondern ein Thema (Quantum): 9 von 20 solcher Coins wurden ausgeräumt, bei allen anderen tief geprüften Coins 83 von 170 |
 
 ## 6. Was der Bot seit heute anders macht
@@ -125,6 +141,11 @@ Was die Zahlen bedeuten:
   `flat_max_mcap_usd` (null schaltet ab). In der Auswertung heißt die Regel v5.
 - **Ausstiegsmeldungen:** Push und Telegram bei Ziel +50 %, Notbremse −25 %, Rug-Alarm (Liquidität seit dem Signal
   um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`.
+- **Rug-Warnzeichen als Hinweis:** viele Käufe pro Käufer, sehr hoher Käuferanteil, hoher Umschlag, jünger als
+  2 Stunden. In der App unter „Markt-Warnungen“, in der Push-Nachricht ab 3 Warnzeichen.
+- **Bilanz nach Handelsplan:** Die App zeigt für jedes echte Kaufsignal, was der Plan gebracht hätte (Ziel,
+  Notbremse, Rug oder Zeit, mit Fomo-Gebühr), aus Minutenkursen von GeckoTerminal. So misst sich der Bot im
+  Alltag selbst, ohne extra Papiertest.
 - **Realistischere Auswertung:** Der Papiertest-Bericht rechnet zusätzlich mit Verkauf 30 s nach der Nachricht und
   zeigt Tabellen zur Holder-Verteilung.
 
