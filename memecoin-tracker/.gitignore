@@ -4,6 +4,7 @@ config.json
 signale.html
 signale.json
 signal_log.csv
+signal_log_plan.json
 meme-radar.log
 .memetracker_state.json
 *.json.tmp

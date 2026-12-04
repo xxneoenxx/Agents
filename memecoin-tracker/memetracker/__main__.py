@@ -112,25 +112,45 @@ def cmd_check(args, cfg) -> int:
     return 0
 
 
+PLAN_EXIT_LABELS = {"ziel": "Ziel", "notbremse": "Notbremse", "zeit": "Zeit um", "rug": "Rug"}
+
+
+def plan_label(plan) -> str:
+    if not plan:
+        return "–"
+    if plan.get("exit") == "laeuft":
+        return "läuft noch"
+    if plan.get("net_pct") is None:
+        return "keine Kurse"
+    return f"{PLAN_EXIT_LABELS.get(plan['exit'], plan['exit'])} {pct(plan['net_pct'])}"
+
+
 def cmd_bilanz(args, cfg) -> int:
     c = make_colors()
-    data = compute_bilanz(cfg, Scanner(cfg).dex, limit=args.limit)
+    scanner = Scanner(cfg)
+    data = compute_bilanz(cfg, scanner.dex, limit=args.limit, gecko=scanner.gecko, max_new=args.limit)
     if not data["rows"]:
         print(c(f"Noch keine Kaufsignale im Logbuch ({cfg['signal_log']}). Erst `scan` oder `watch` laufen lassen.", "93"))
         return 0
-    print(c(f"{'ZEIT':<17} {'TOKEN':<12} {'CHAIN':<9} {'SIGNAL':<19} {'PREIS DAMALS':>14} {'JETZT':>14} {'ÄNDERUNG':>9}", "1"))
+    print(c(f"{'ZEIT':<17} {'TOKEN':<12} {'CHAIN':<9} {'SIGNAL':<19} {'PREIS DAMALS':>14} {'JETZT':>14} {'ÄNDERUNG':>9}"
+            f"  {'NACH PLAN (netto)':<22}", "1"))
     for row in data["rows"]:
         change = row["change_pct"]
         shown = c(f"{pct(change) if change is not None else 'keine Daten':>9}", "92" if (change or 0) > 0 else "91")
         print(f"{row['time'][:16]:<17} {('$' + row['symbol'])[:12]:<12} {row['chain_label'][:9]:<9} "
               f"{SIGNAL_LABELS.get(row['signal'], row['signal']):<19} {price(row['price_then']):>14} "
-              f"{price(row['price_now']):>14} {shown}")
+              f"{price(row['price_now']):>14} {shown}  {plan_label(row.get('plan'))}")
     s = data["summary"]
     if s:
         print()
         print(c(f"{s['count']} Signale · Trefferquote {s['win_rate']:.0f} % im Plus · Ø {s['avg']:+.1f} % · "
                 f"Median {s['median']:+.1f} % · ≥ +50 %: {s['big_wins']} · ≤ −50 %: {s['big_losses']}", "1"))
         print(c("Gemessen: Preis beim Signal vs. jetzt (ohne Gebühren/Slippage, ohne Zwischenhochs).", "90"))
+    p = data.get("plan_summary")
+    if p:
+        print(c(f"Nach Handelsplan (Kauf 60 s nach dem Signal, Ziel/Notbremse/Zeit, mit Fomo-Gebühr): {p['count']} Trades · "
+                f"Ø {p['avg_net']:+.1f} % · {p['win_rate']:.0f} % im Plus · Ziel {p['targets']} · Notbremse {p['stops']} · "
+                f"Rug {p['rugs']} · Zeit {p['timeouts']} · mit {p['stake_eur']:g} € je Trade: {p['eur']:+.2f} €", "1"))
     return 0
 
 

@@ -235,6 +235,23 @@ class GeckoTerminal:
         return out
 
 
+    def ohlcv_minute(self, chain: str, pool_address: str, before_ts: float, limit: int = 20) -> List[List[float]]:
+        """Minutenkerzen [Zeit, Eröffnung, Hoch, Tief, Schluss, Volumen] eines Pools bis ``before_ts`` (älteste zuerst)."""
+        network = CHAINS.get(chain, {}).get("gecko")
+        if not network or not pool_address:
+            return []
+        data = self.http.get_json(f"{GECKO}/networks/{network}/pools/{pool_address}/ohlcv/minute",
+                                  {"aggregate": 1, "before_timestamp": int(before_ts), "limit": limit, "currency": "usd"},
+                                  ttl=600)
+        rows = (((data or {}).get("data") or {}).get("attributes") or {}).get("ohlcv_list") or []
+        out = []
+        for row in rows:
+            vals = [_f(x) for x in row[:6]]
+            if len(vals) == 6 and all(v is not None for v in vals[:5]):
+                out.append(vals)
+        return sorted(out)
+
+
 def parse_gecko_pool(chain: str, network: str, pool: Dict[str, Any]) -> Optional[Tuple[str, str, Dict[str, Any]]]:
     attrs = pool.get("attributes") or {}
     rel = ((pool.get("relationships") or {}).get("base_token") or {}).get("data") or {}

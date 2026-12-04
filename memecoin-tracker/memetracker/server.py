@@ -246,7 +246,7 @@ class AppContext:
         expires, cached = self._bilanz_cache
         if cached is not None and expires > time.time():
             return cached
-        data = compute_bilanz(self.cfg, self.scanner.dex, limit=100)
+        data = compute_bilanz(self.cfg, self.scanner.dex, limit=100, gecko=self.scanner.gecko)
         self._bilanz_cache = (time.time() + 60, data)
         return data
 

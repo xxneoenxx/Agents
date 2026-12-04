@@ -8,8 +8,8 @@ import tempfile
 import time
 import unittest
 
-from memetracker.alerts import (AlertState, TargetWatch, dispatch_targets, exit_push_payload, exit_telegram_text,
-                                log_signal, read_log, telegram_text)
+from memetracker.alerts import (AlertState, TargetWatch, compute_bilanz, dispatch_targets, exit_push_payload,
+                                exit_telegram_text, log_signal, plan_outcome, read_log, telegram_text)
 from memetracker.config import DEFAULTS, load_config
 from memetracker.models import Market, SafetyReport
 from memetracker.output import plan_text, write_html
@@ -589,6 +589,90 @@ class TargetWatchTest(unittest.TestCase):
         self.assertIn("entscheidest du", payload["body"])
         self.assertEqual(dispatch_targets(watch, dex, CFG, http=None, push=push), [])
         self.assertEqual(len(dex.calls), 1)  # nichts mehr offen -> keine Abfrage
+
+
+def candles(t0, closes, highs=None, lows=None):
+    """Minutenkerzen ab t0 (Minutenanfang): [Zeit, Eröffnung, Hoch, Tief, Schluss, Volumen]."""
+    out, prev = [], closes[0]
+    for i, c in enumerate(closes):
+        hi = highs[i] if highs and highs[i] is not None else max(prev, c)
+        lo = lows[i] if lows and lows[i] is not None else min(prev, c)
+        out.append([t0 + 60 * i, prev, hi, lo, c, 100.0])
+        prev = c
+    return out
+
+
+class PlanOutcomeTest(unittest.TestCase):
+    PLAN = {**CFG["trade_plan"], "stake_eur": 15}
+
+    def test_time_exit_with_fees(self):
+        out = plan_outcome(candles(0, [1.0, 1.0] + [1.05] * 12), 0, self.PLAN, liq_usd=1_000_000)
+        self.assertEqual(out["exit"], "zeit")
+        self.assertAlmostEqual(out["gross_pct"], 5.0)
+        self.assertLess(out["net_pct"], 1.5)  # Fomo-Gebühr ca. 4 % für Kauf und Verkauf
+
+    def test_target_with_manual_exit(self):
+        # Ziel +50 % in Minute 3, Schlusskurs der Minute nur +30 % -> Mitte (+40 %)
+        out = plan_outcome(candles(0, [1.0, 1.0, 1.1, 1.3] + [1.3] * 10, highs=[None, None, None, 1.6] + [None] * 10),
+                           0, self.PLAN)
+        self.assertEqual(out["exit"], "ziel")
+        self.assertAlmostEqual(out["gross_pct"], 40.0)
+        held = plan_outcome(candles(0, [1.0, 1.0, 1.6] + [1.6] * 11), 0, self.PLAN)
+        self.assertAlmostEqual(held["gross_pct"], 50.0)
+
+    def test_stop_and_rug(self):
+        out = plan_outcome(candles(0, [1.0, 1.0, 0.9, 0.7] + [0.7] * 10), 0, self.PLAN)
+        self.assertEqual(out["exit"], "notbremse")
+        self.assertAlmostEqual(out["gross_pct"], -30.0)  # rutscht durch den Stop
+        rug = plan_outcome(candles(0, [1.0, 1.0, 0.05] + [0.05] * 11), 0, self.PLAN)
+        self.assertEqual(rug["exit"], "rug")
+        self.assertAlmostEqual(rug["gross_pct"], -90.0)
+        both = plan_outcome(candles(0, [1.0, 1.0, 1.0] + [1.0] * 11, highs=[None, None, 1.7] + [None] * 11,
+                                    lows=[None, None, 0.7] + [None] * 11), 0, self.PLAN)
+        self.assertEqual(both["exit"], "notbremse")  # Stop und Ziel in derselben Minute: Stop zählt
+
+    def test_incomplete_window(self):
+        self.assertIsNone(plan_outcome(candles(0, [1.0] * 5), 0, self.PLAN))
+        self.assertIsNone(plan_outcome([], 0, self.PLAN))
+
+
+class FakeGecko:
+    def __init__(self, data):
+        self.data = data
+        self.calls = 0
+
+    def ohlcv_minute(self, chain, pool, before_ts, limit=20):
+        self.calls += 1
+        return self.data
+
+
+class BilanzPlanTest(unittest.TestCase):
+    def test_plan_results_are_cached(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = {**CFG, "signal_log": os.path.join(tmp, "log.csv")}
+            ev = evaluate(make_market(price_usd=1.0), clean_report(), CFG)
+            ev.signal = "BUY"
+            log_signal(cfg["signal_log"], ev)
+            rows = read_log(cfg["signal_log"])
+            t_sig = time.mktime(time.strptime(rows[0]["zeit"], "%Y-%m-%d %H:%M:%S"))
+            # Signal liegt 1 h zurück
+            rows[0]["zeit"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t_sig - 3600))
+            with open(cfg["signal_log"], "w", encoding="utf-8", newline="") as fh:
+                import csv
+                w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), delimiter=";")
+                w.writeheader()
+                w.writerow(rows[0])
+            t0 = int((t_sig - 3600) // 60 * 60)
+            gecko = FakeGecko(candles(t0, [1.0, 1.0, 1.6] + [1.6] * 12))
+            dex = FakeDex([make_market(price_usd=1.2)])
+            data = compute_bilanz(cfg, dex, gecko=gecko)
+            self.assertEqual(data["rows"][0]["plan"]["exit"], "ziel")
+            self.assertEqual(data["plan_summary"]["targets"], 1)
+            self.assertGreater(data["plan_summary"]["eur"], 0)
+            again = compute_bilanz(cfg, dex, gecko=gecko)
+            self.assertEqual(gecko.calls, 1)  # zweites Mal aus dem Speicher
+            self.assertEqual(again["rows"][0]["plan"]["exit"], "ziel")
+            self.assertIsNone(compute_bilanz(cfg, dex)["plan_summary"])  # ohne Kursquelle kein Plan-Ergebnis
 
 
 class AlertTest(unittest.TestCase):

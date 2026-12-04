@@ -339,8 +339,88 @@ def dispatch_targets(watch: TargetWatch, dex: Any, cfg: Dict[str, Any], http: Ht
     return hits
 
 
-def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50) -> Dict[str, Any]:
-    """Wie haben sich die geloggten Kaufsignale seitdem entwickelt? (Preis beim Signal vs. jetzt)"""
+def plan_outcome(candles: List[List[float]], t_signal: float, plan: Dict[str, Any],
+                 liq_usd: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Ergebnis eines Kaufsignals nach Handelsplan aus Minutenkerzen [Zeit, Eröffnung, Hoch, Tief, Schluss, Volumen].
+
+    Kauf 60 s nach dem Signal (Schlusskurs dieser Minute), dann Notbremse, Kursziel oder Zeit – wie im Plan. Fomo hat
+    nur Marktorders: Fällt der Kurs in der Minute des Kursziels schon wieder darunter, zählt die Mitte aus Ziel und
+    Schlusskurs (Verkauf rund 30 s nach der Nachricht). Liegen Stop und Ziel in derselben Minute, zählt der Stop.
+    Ein Absturz unter 20 % des Einstiegs gilt als Rug (−90 %). None = Fenster noch nicht vorbei oder keine Kurse.
+    """
+    from .analysis import trade_cost
+    from .fees import EUR_USD
+    delay = 60.0
+    hold = (plan.get("max_hold_minutes") or 10) * 60
+    tp = (plan.get("take_profit_pct") or 0) / 100
+    sl = (plan.get("stop_loss_pct") or 0) / 100
+    t_entry = t_signal + delay
+    t_end = t_entry + hold
+    cs = sorted(c for c in candles if c[4] and c[4] > 0)
+    if not cs or cs[-1][0] < t_end - 60:
+        return None
+    start = int(t_entry // 60 * 60)
+    entry_c = next((c for c in cs if start <= c[0] <= start + 180), None)
+    if entry_c is None:
+        return None
+    entry = entry_c[4]
+    gross, kind, t_exit = None, "zeit", t_end
+    for ts, _o, high, low, close, _v in (c for c in cs if entry_c[0] < c[0] < t_end):
+        if low <= entry * 0.2:
+            gross, kind, t_exit = -0.9, "rug", ts
+            break
+        if sl and low <= entry * (1 - sl):
+            gross, kind, t_exit = min(close / entry - 1, -sl), "notbremse", ts
+            break
+        if tp and high >= entry * (1 + tp):
+            r_close = close / entry - 1
+            gross, kind, t_exit = (tp if r_close >= tp else (tp + r_close) / 2), "ziel", ts
+            break
+    if gross is None:
+        last = [c for c in cs if c[0] < t_end]
+        gross = last[-1][4] / entry - 1
+    stake_usd = float(plan.get("stake_eur") or 15) * EUR_USD
+    net = gross - trade_cost(stake_usd, liq_usd)
+    return {"exit": kind, "gross_pct": round(gross * 100, 2), "net_pct": round(net * 100, 2),
+            "minutes": round((t_exit - t_entry) / 60, 1), "entry": entry}
+
+
+def _pool_from_url(url: str) -> str:
+    """Pool-Adresse aus dem DexScreener-Link (https://dexscreener.com/<chain>/<pool>)."""
+    parts = urllib.parse.urlparse(url or "").path.strip("/").split("/")
+    return parts[1] if len(parts) >= 2 else ""
+
+
+def _plan_cache_path(cfg: Dict[str, Any]) -> str:
+    base, _ = os.path.splitext(cfg.get("signal_log") or "signal_log.csv")
+    return base + "_plan.json"
+
+
+def _plan_summary(rows: List[Dict[str, Any]], plan: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    done = [r["plan"] for r in rows if r.get("plan") and r["plan"].get("net_pct") is not None]
+    if not done:
+        return None
+    stake = float(plan.get("stake_eur") or 15)
+    nets = [d["net_pct"] for d in done]
+    return {
+        "count": len(done), "avg_net": round(statistics.mean(nets), 2),
+        "win_rate": round(sum(1 for x in nets if x > 0) / len(nets) * 100, 1),
+        "targets": sum(1 for d in done if d["exit"] == "ziel"),
+        "stops": sum(1 for d in done if d["exit"] == "notbremse"),
+        "rugs": sum(1 for d in done if d["exit"] == "rug"),
+        "timeouts": sum(1 for d in done if d["exit"] == "zeit"),
+        "eur": round(sum(x / 100 * stake for x in nets), 2), "stake_eur": stake,
+    }
+
+
+def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50, gecko: Any = None,
+                   max_new: int = 6) -> Dict[str, Any]:
+    """Wie haben sich die geloggten Kaufsignale entwickelt?
+
+    Immer: Preis beim Signal vs. jetzt. Mit ``gecko`` zusätzlich das Ergebnis nach Handelsplan (Kursziel, Notbremse,
+    Zeit, mit Fomo-Gebühr) aus Minutenkerzen. Fertige Ergebnisse werden gespeichert, pro Aufruf höchstens
+    ``max_new`` neue Abfragen.
+    """
     first: Dict[str, Dict[str, str]] = {}
     for row in read_log(cfg["signal_log"]):
         if row.get("signal") in ("BUY", "STRONG_BUY"):
@@ -370,7 +450,13 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50) -> Dict[str, 
             "price_then": then, "price_now": current,
             "change_pct": None if change is None else round(change, 2),
             "url": row.get("dexscreener", ""),
+            # Pool-Adresse in exakter Schreibweise (der DexScreener-Link schreibt Solana-Adressen klein)
+            "pool": (market.pair_address if market is not None and market.pair_address else ""),
         })
+
+    plan = cfg.get("trade_plan") or {}
+    if gecko is not None and rows:
+        _attach_plan(cfg, rows, first, gecko, plan, max_new)
 
     changes = [r["change_pct"] for r in rows if r["change_pct"] is not None]
     summary = None
@@ -383,7 +469,61 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50) -> Dict[str, 
             "big_wins": sum(1 for x in changes if x >= 50),
             "big_losses": sum(1 for x in changes if x <= -50),
         }
-    return {"rows": rows, "summary": summary}
+    return {"rows": rows, "summary": summary, "plan_summary": _plan_summary(rows, plan)}
+
+
+def _attach_plan(cfg: Dict[str, Any], rows: List[Dict[str, Any]], first: Dict[str, Dict[str, str]], gecko: Any,
+                 plan: Dict[str, Any], max_new: int) -> None:
+    path = _plan_cache_path(cfg)
+    cache: Dict[str, Any] = {}
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                cache = json.load(fh) or {}
+        except (OSError, ValueError):
+            cache = {}
+    hold = (plan.get("max_hold_minutes") or 10) * 60
+    fetched, changed = 0, False
+    now = time.time()
+    for r in rows:
+        key = f"{r['chain']}:{r['address']}"
+        log_row = first.get(key) or {}
+        ck = f"{key}@{r['time']}"
+        if ck in cache:
+            r["plan"] = cache[ck]
+            continue
+        try:
+            t_sig = time.mktime(time.strptime(r["time"][:19], "%Y-%m-%d %H:%M:%S"))
+        except ValueError:
+            continue
+        if now < t_sig + 60 + hold + 120:
+            r["plan"] = {"exit": "laeuft", "net_pct": None}
+            continue
+        pool = r.get("pool") or (_pool_from_url(r.get("url") or "") if r["chain"] != "solana" else "")
+        if not pool or fetched >= max_new:
+            continue
+        fetched += 1
+        try:
+            candles = gecko.ohlcv_minute(r["chain"], pool, t_sig + 60 + hold + 120, limit=int(hold / 60) + 6)
+        except Exception:  # Netzwerkfehler: beim nächsten Mal erneut versuchen
+            continue
+        out = plan_outcome(candles, t_sig, plan, _float(log_row.get("liquiditaet_usd")))
+        if out is None:
+            if now > t_sig + 86400:  # alte Signale ohne Kurse nicht immer wieder abfragen
+                cache[ck] = {"exit": "keine_daten", "net_pct": None}
+                changed = True
+            continue
+        cache[ck] = out
+        r["plan"] = out
+        changed = True
+    if changed:
+        tmp = path + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(cache, fh)
+            os.replace(tmp, path)
+        except OSError:
+            pass
 
 
 def _float(value: Any) -> Optional[float]:

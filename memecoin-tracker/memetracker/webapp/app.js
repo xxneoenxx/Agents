@@ -453,15 +453,34 @@ function viewBilanz() {
     <div class="tile"><span>≥ +50 %</span><b class="up">${s.big_wins}</b></div>
     <div class="tile"><span>≤ −50 %</span><b class="down">${s.big_losses}</b></div>
   </div>` : '';
+  const p = b.plan_summary;
+  const planTiles = p ? `
+  <h3 class="section-title">Nach Handelsplan (mit Fomo-Gebühr)</h3>
+  <div class="grid3" style="margin-top:0">
+    <div class="tile"><span>Trades</span><b>${p.count}</b></div>
+    <div class="tile"><span>Ø netto</span><b class="${cls(p.avg_net)}">${pct(p.avg_net)}</b></div>
+    <div class="tile"><span>Mit ${String(p.stake_eur).replace('.', ',')} € je Trade</span><b class="${cls(p.eur)}">${p.eur >= 0 ? '+' : '−'}${Math.abs(p.eur).toFixed(2).replace('.', ',')} €</b></div>
+    <div class="tile"><span>🎯 Ziel</span><b class="up">${p.targets}</b></div>
+    <div class="tile"><span>🛑 Notbremse</span><b class="down">${p.stops}</b></div>
+    <div class="tile"><span>🚨 Rug / ⏱️ Zeit</span><b>${p.rugs} / ${p.timeouts}</b></div>
+  </div>` : '';
+  const PLAN = { ziel: '🎯 Ziel', notbremse: '🛑 Notbremse', zeit: '⏱️ Zeit um', rug: '🚨 Rug' };
+  const planLine = (pl) => {
+    if (!pl) return '';
+    if (pl.exit === 'laeuft') return '<small class="plan">Plan: läuft noch</small>';
+    if (pl.net_pct == null) return '<small class="plan">Plan: keine Kurse</small>';
+    return `<small class="plan">Plan: ${PLAN[pl.exit] || esc(pl.exit)} · <span class="${cls(pl.net_pct)}">${pct(pl.net_pct)}</span></small>`;
+  };
   const rows = b.rows.map((r) => `
     <a class="bil-row" href="${tokenHref(r, 'b')}">
-      <div class="name"><b>$${esc(r.symbol)}</b><small>${esc(r.time.slice(5, 16))} · ${esc(r.chain_label)} · ${esc(SHORT[r.signal] || r.signal)}</small></div>
+      <div class="name"><b>$${esc(r.symbol)}</b><small>${esc(r.time.slice(5, 16))} · ${esc(r.chain_label)} · ${esc(SHORT[r.signal] || r.signal)}</small>${planLine(r.plan)}</div>
       <div class="chg ${cls(r.change_pct)}">${r.change_pct == null ? '–' : pct(r.change_pct)}</div>
     </a>`).join('');
-  return `${tiles}
-    <h3 class="section-title">Seit dem Signal</h3>
+  return `${planTiles}${p ? '<h3 class="section-title">Seit dem Signal</h3>' : ''}${tiles}
+    <h3 class="section-title">Signale</h3>
     <div class="panel">${rows}</div>
-    <p class="disclaimer">Preis beim Signal vs. jetzt – ohne Gebühren, Slippage und Zwischenhochs.<br>
+    <p class="disclaimer">„Nach Handelsplan“: Kauf 60 s nach dem Signal, dann Ziel, Notbremse oder Zeit wie im Plan,
+    aus Minutenkursen, mit Fomo-Gebühr und Slippage. „Seit dem Signal“: Preis beim Signal vs. jetzt, ohne Gebühren.<br>
     Vertraue den Signalen erst, wenn sie sich über Wochen bewährt haben.</p>`;
 }
 
