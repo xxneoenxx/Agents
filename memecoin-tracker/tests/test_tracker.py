@@ -616,6 +616,7 @@ class TargetWatchTest(unittest.TestCase):
         self.assertTrue(stop["tag"].endswith(":notbremse"))
         zeit = exit_push_payload({**base, "kind": "zeit", "gain": 0.03}, watch)
         self.assertEqual(zeit["title"], "⏱️ 10 Minuten um: $TEST")
+        self.assertIn("jetzt verkaufen – wer länger hält, erwischt deutlich öfter einen Rug", zeit["body"])
         rug = exit_push_payload({**base, "kind": "rug", "gain": -0.5, "liq_change": -0.6}, watch)
         self.assertEqual(rug["title"], "🚨 Rug-Alarm: $TEST")
         self.assertIn("Liquidität -60%", rug["body"])
