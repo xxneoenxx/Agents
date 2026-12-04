@@ -74,6 +74,25 @@ Was die Zahlen bedeuten:
 - Die Merkmale überschneiden sich. Ein Modell mit allen zusammen war kaum besser als die einfache
   Verteilungsregel allein. Deshalb nutzt der Bot die einfache, erklärbare Regel.
 
+### Welche Bedingungen der Kaufregel tragen
+
+Jede Bedingung der aktuellen Regel (v5) einzeln weggelassen, alle 5 Phasen, 15 € Einsatz, Fomo-Gebühr. Mit allen
+Bedingungen werden aus 100 € in der Simulation 85,13 €.
+
+| Bedingung weggelassen | 100 € werden zu | Bedeutung |
+|---|---|---|
+| Momentum ≥ 70 | 49,87 € | trägt am meisten |
+| Liquidität ≥ 25.000 $ | 60,19 € | dünne Pools stürzen stärker ab, mehr Slippage |
+| mind. 25 $ pro Käufer | 68,41 € | filtert Bots mit Mini-Käufen |
+| Verteilungs-Warnung (= v4) | 68,20 € | siehe oben |
+| Marktampel nicht rot | 76,64 € | |
+| Kurs 1 h im Plus | 78,59 € | |
+| Sicherheit ≥ 65 | 79,76 € | |
+| Kurs 1 h unter +100 % | 80,94 € | überhitzte Coins fallen danach |
+| Aufmerksamkeit, Käuferzahl, 24h-Volumen, Käuferanteil, Alter ≥ 60 min | jeweils 85,13 € | ohne Wirkung: schon durch andere Bedingungen abgedeckt |
+
+Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber über die Phasen hinweg plausibel.
+
 ## 3. Was die Rendite bestimmt
 
 - **Kein einzelnes Merkmal hebt den durchschnittlichen 10-Minuten-Ertrag über etwa +0,5 % vor Gebühren.** Bei
