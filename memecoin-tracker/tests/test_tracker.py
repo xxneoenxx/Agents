@@ -208,6 +208,34 @@ class EvmTest(unittest.TestCase):
         evaluate_goplus_evm(gp, self.market, rep, CFG["safety"])
         self.assertTrue(rep.fatal)
 
+    def test_goplus_simulation_replaces_missing_honeypot_is(self):
+        """Neue BNB-Memecoins kennt Honeypot.is nicht (404 "pair not found"); GoPlus hat den Verkauf simuliert."""
+        from memetracker.http import HttpError
+        from memetracker.safety import assess
+
+        class GoPlus:
+            def __init__(self, gp):
+                self.gp = gp
+
+            def token_security(self, chain, address):
+                return self.gp
+
+        class NoHoneypot:
+            def check(self, chain, address, pair=""):
+                raise HttpError("GET https://api.honeypot.is/v2/IsHoneypot fehlgeschlagen: HTTP Error 404: Not Found")
+
+        market = make_market(chain="bsc", address="0x8aEa3F8b82DB242acf90796F77E604C5726c7777",
+                             pair_address="0x35FEfF6EeAe478AB0Db345025Bf22a3c88EDAcD7")
+        rep = assess(market, {"goplus": GoPlus(dict(self.gp, is_honeypot="0")), "honeypot": NoHoneypot()}, CFG)
+        codes = {f.code for f in rep.flags}
+        self.assertIn("SIM_GOPLUS", codes)
+        self.assertNotIn("NO_SIM", codes)
+        self.assertTrue(rep.errors[0].startswith("Honeypot.is: "))
+        # Ohne GoPlus-Ergebnis bleibt es bei der Warnung
+        rep = assess(market, {"goplus": GoPlus({k: v for k, v in self.gp.items() if k != "is_honeypot"}),
+                              "honeypot": NoHoneypot()}, CFG)
+        self.assertIn("NO_SIM", {f.code for f in rep.flags})
+
     def test_hidden_owner_is_danger(self):
         gp = dict(self.gp, hidden_owner="1", owner_address="0x1234567890123456789012345678901234567890")
         rep = SafetyReport(checked=True)

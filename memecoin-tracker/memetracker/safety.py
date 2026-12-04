@@ -332,6 +332,8 @@ def evaluate_goplus_evm(g: Dict[str, Any], m: Market, rep: SafetyReport, cfg: Di
         rep.add("fatal", "CLOSED_SOURCE", "Contract-Code ist nicht verifiziert (Closed Source)")
     elif yes("is_open_source"):
         rep.add("ok", "OPEN_SOURCE", "Contract-Code verifiziert")
+    # GoPlus simuliert selbst Kauf und Verkauf; "0"/"1" heißt, es gibt ein Ergebnis
+    rep.details["goplus_sim"] = str(g.get("is_honeypot", "")) in ("0", "1")
     if yes("is_honeypot"):
         rep.add("fatal", "HONEYPOT", "GoPlus: HONEYPOT – Verkauf nicht möglich")
     if yes("cannot_sell_all"):
@@ -524,8 +526,13 @@ def assess(m: Market, clients: Dict[str, Any], cfg: Dict[str, Any]) -> SafetyRep
                 rep.checked = True
                 rep.sources.append("Honeypot.is")
             except HttpError as exc:
-                rep.errors.append(str(exc))
-                rep.add("warn", "NO_SIM", "Verkaufs-Simulation nicht verfügbar", 10)
+                rep.errors.append(f"Honeypot.is: {exc}")
+                if rep.details.get("goplus_sim"):
+                    # Neue BNB-Memecoins (PancakeSwap V3/Infinity) kennt Honeypot.is nicht ("pair not found"),
+                    # GoPlus hat den Verkauf aber simuliert: kein Abzug (Solana-Coins haben gar keine Simulation).
+                    rep.add("ok", "SIM_GOPLUS", "Verkauf von GoPlus simuliert (Honeypot.is kennt den Pool nicht)")
+                else:
+                    rep.add("warn", "NO_SIM", "Verkaufs-Simulation nicht verfügbar", 10)
         else:
             rep.add("warn", "NO_SIM", f"Für {chain['label']} gibt es keine Verkaufs-Simulation", 5)
         buys = [t["buy"] for t in taxes if t.get("buy") is not None]
