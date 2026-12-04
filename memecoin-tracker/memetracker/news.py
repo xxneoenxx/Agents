@@ -73,6 +73,8 @@ post pre anti pro plus vs versus could should would might really still even ever
 says say think thinks expect expects expected expert experts analyst analysts sources source claims claim claimed
 report reporting reporter series season episode film movie show shows star stars game games team teams player players
 win wins won lose lost loses vote votes voters senate house congress democrats republicans party parties minister
+orders order ordered rumor rumors rumours futures meeting meetings federal block blocks blocked permit permits
+permitting infrastructure material materials
 police killed dies died death deaths dead attack war wars army military troops strike strikes shooting fire fires
 storm weather health care school schools students family families life lives home homes work workers jobs job
 money cash pay pays paid cost costs tax taxes billions millions trillions value worth funding raises raise raised
@@ -437,7 +439,12 @@ class NewsTracker:
                 continue
             if not (tp["fresh"] or tp["meme_coins"] >= int(self.cfg.get("meta_min_coins", 3))):
                 continue
-            if now - self.alerted.get(tp["term"], 0) < repeat:
+            last = self.alerted.get(tp["term"], 0)
+            if now - last < repeat:
+                continue
+            # Dauerbrenner (z. B. "AI", "Trump"): in den letzten 3 Tagen schon gemeldet -> erneut nur bei einem echten
+            # Sprung in der Suche und höchstens einmal am Tag, sonst kämen dieselben Themen jeden halben Tag wieder.
+            if last and now - last < 3 * 86400 and (not tp["fresh"] or now - last < 24 * 3600):
                 continue
             if sum(1 for t in self._recent_alerts if now - t < 3600) >= per_hour:
                 break

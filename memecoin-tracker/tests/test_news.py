@@ -166,6 +166,24 @@ class TrackerTest(unittest.TestCase):
                       "headlines": 9, "sources": ["A"], "examples": [], "coins": []}]
         self.assertEqual(tr.due_alerts(now=NOW), [])
 
+    def test_evergreen_topics_repeat_only_on_a_real_spike(self):
+        tr, _http = tracker()
+        ai = {"term": "ai", "label": "AI", "score": 80, "fresh": False, "meme_coins": 6, "headlines": 6,
+              "sources": ["A", "B"], "examples": [], "coins": []}
+        tr.topics = [ai]
+        self.assertEqual([a["term"] for a in tr.due_alerts(now=NOW)], ["ai"])       # erstes Mal: ja
+        self.assertEqual(tr.due_alerts(now=NOW + 13 * 3600), [])                     # nur Meme-Coins, kein Sprung
+        tr.topics = [{**ai, "fresh": True}]
+        self.assertEqual(tr.due_alerts(now=NOW + 20 * 3600), [])                     # Sprung, aber < 24 h
+        self.assertEqual([a["term"] for a in tr.due_alerts(now=NOW + 25 * 3600)], ["ai"])  # Sprung nach 24 h
+        tr.topics = [ai]
+        self.assertEqual([a["term"] for a in tr.due_alerts(now=NOW + 25 * 3600 + 4 * 86400)], ["ai"])  # nach 3 Tagen neu
+
+    def test_generic_news_words_are_no_topics(self):
+        from memetracker.news import words
+        found = set(words("Judge orders ICE to release student; iPhone material orders rise"))
+        self.assertFalse(found & {"orders", "order", "material", "judge", "rise"})
+
     def test_disabled(self):
         tr, http = tracker({"news": {**DEFAULTS["news"], "enabled": False}})
         self.assertFalse(tr.due(now=NOW))
