@@ -700,7 +700,7 @@ def report(outdir: str, cost: float = 0.052, delay: float = 60, train_until: Opt
     add(f"Aktuelle Regel (v5) mit Wiedereinstieg, Ausstieg nach Handelsplan – {plan_text(plan)}. Kosten je Trade: "
         + (f"Fomo-Gebühr {fee * 100:.1f} % pro Kauf und Verkauf" if fee is not None else
            "Fomo-Gebühr nach Ordergröße (unter 47,50 USDC 2 %, bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %; "
-           f"1 € = {EUR_USD} $)") + " plus Slippage passend zur Ordergröße und Liquidität.\n")
+           f"1 € = {EUR_USD} $)") + " plus rund 0,5 % Pool-Gebühr der Börse je Seite und Slippage passend zur Ordergröße und Liquidität.\n")
     add("| Daten | Einsatz pro Trade | Max. gleichzeitig | Trades | Übersprungen | Gewonnen | Endkapital | Gewinn | "
         "Gebühren + Slippage | Größter Rückgang |")
     add("|---|---|---|---|---|---|---|---|---|---|")
