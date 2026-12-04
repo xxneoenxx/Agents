@@ -70,6 +70,10 @@ def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> str:
     ]
     for r in ev.reasons[:3]:
         lines.append(f"✅ {e(r)}")
+    if ev.smart_money:
+        sm = ev.smart_money
+        lines.append(f"🐋 Smart Money kauft: {sm['wallets']} Wallet(s) mit guter Trefferquote "
+                     f"(bis {sm['best_win_rate'] * 100:.0f} %) in den letzten 10 min")
     if ev.news:
         n = ev.news
         lines.append(f"📰 News-Thema: <b>{e(n['label'])}</b> ({n['headlines']} Schlagzeilen"

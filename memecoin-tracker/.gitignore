@@ -8,6 +8,7 @@ signal_log_plan.json
 meme-radar.log
 .memetracker_state.json
 .memetracker_news.json
+.memetracker_wallets.json
 *.json.tmp
 # Server-Geheimnisse (Zugangsschlüssel, Push-Schlüssel) und angemeldete Geräte
 .memetracker_server.json

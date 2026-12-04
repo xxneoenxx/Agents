@@ -242,6 +242,7 @@ function card(t) {
     </div>
     ${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
     ${t.news ? `<p class="newsbadge">📰 In den News: <b>${esc(t.news.label)}</b>${t.news.fresh ? ' 🔥' : ''}</p>` : ''}
+    ${t.smart_money ? `<p class="newsbadge">🐋 Smart Money kauft: <b>${esc(t.smart_money.wallets)} Wallet${t.smart_money.wallets === 1 ? '' : 's'}</b></p>` : ''}
     ${t.signal_note ? `<p class="note">→ ${esc(t.signal_note)}</p>` : ''}
   </a>`;
 }
@@ -409,6 +410,9 @@ function detail(t, { refreshable = true } = {}) {
     ${['m5', 'h1', 'h6', 'h24'].map((tf) => `<div class="tile"><span>${tf}</span><b class="${cls(pc[tf])}">${pct(pc[tf])}</b></div>`).join('')}
   </div>
 
+  ${t.smart_money ? `<h3 class="section-title">🐋 Smart Money</h3>
+    <div class="panel"><p><b>${esc(t.smart_money.wallets)} Wallet${t.smart_money.wallets === 1 ? '' : 's'}</b> mit guter Trefferquote (bis ${esc(Math.round(t.smart_money.best_win_rate * 100))} %) ${t.smart_money.wallets === 1 ? 'hat' : 'haben'} in den letzten 10 Minuten gekauft (zusammen ${usd(t.smart_money.usd)}).</p>
+    <p class="note">Der Wallet-Radar lernt mit jedem Tag, welche Wallets früh in später steigende Coins einsteigen. Noch nicht bewiesen, dass das hilft – nur ein zusätzlicher Hinweis.</p></div>` : ''}
   ${t.news ? `<h3 class="section-title">📰 In den News</h3>
     <div class="panel"><p><b>${esc(t.news.label)}</b>${t.news.fresh ? ' 🔥 hochkochend' : ''} · ${esc(t.news.headlines)} Schlagzeilen${(t.news.sources || []).length ? ` (${esc(t.news.sources.join(', '))})` : ''}${(t.news.meme_coins || 0) >= 2 ? ` · ${esc(t.news.meme_coins)} neue Coins mit dem Namen` : ''}</p>
     ${t.news.example && t.news.example.title ? `<p>${safeUrl(t.news.example.link) ? `<a href="${esc(safeUrl(t.news.example.link))}" target="_blank" rel="noopener noreferrer">„${esc(t.news.example.title)}“</a>` : `„${esc(t.news.example.title)}“`} <small>${esc(t.news.example.source || '')}</small></p>` : ''}

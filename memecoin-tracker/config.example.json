@@ -109,6 +109,19 @@
     "alert_repeat_hours": 12,
     "alerts_per_hour": 3
   },
+  "wallets": {
+    "_kommentar": "Wallet-Radar: lernt, welche Wallets früh in später steigende Coins kaufen (Smart Money). Nur Indikator. Das Gedächtnis (wallets_file) wächst mit jedem Tag.",
+    "enabled": true,
+    "fetch_per_scan": 2,
+    "refetch_minutes": 4,
+    "min_liquidity_usd": 15000,
+    "min_buy_usd": 50,
+    "horizon_minutes": 30,
+    "win_pct": 10,
+    "min_buys": 3,
+    "min_win_rate": 0.55,
+    "signal_window_minutes": 10
+  },
   "daily_report_hour": 21,
   "watch_interval_seconds": 30,
   "html_report": "signale.html",

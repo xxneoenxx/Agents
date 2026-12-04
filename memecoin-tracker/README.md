@@ -36,6 +36,7 @@ python3 -m memetracker scan
 | `python3 -m memetracker watch` | Scannt dauerhaft (Standard: alle 30 Sekunden), aktualisiert das Dashboard und schickt neue Kaufsignale an Telegram. Beenden mit Strg+C. |
 | `python3 -m memetracker check <ADRESSE>` | Prüft einen bestimmten Token komplett, zum Beispiel einen, den du in Fomo gesehen hast. Bei EVM-Adressen wird die Chain automatisch gesucht, sonst `--chain base`. |
 | `python3 -m memetracker bilanz` | Zeigt, wie sich alle bisherigen Kaufsignale entwickelt haben: seitdem und **nach Handelsplan** (Ziel, Notbremse oder Zeit, mit Fomo-Gebühr). |
+| `python3 -m memetracker wallets` | Zeigt, was der Wallet-Radar gelernt hat: wie viele Wallets bewertet sind und welche als Smart Money gelten. |
 | `python3 -m memetracker news` | Zeigt die aktuellen **Meme-Themen in den News** (Google News, CoinTelegraph, Decrypt, Wikipedia, CoinGecko). Mit `--coins` zusätzlich ein Scan und die Coins, deren Name zu einem Thema passt. |
 | `python3 -m memetracker telegram-test` | Schickt eine Test-Nachricht an Telegram. |
 | `python3 -m memetracker server` | Startet die **iPhone-App** samt Push-Benachrichtigungen. Scannt dabei dauerhaft wie `watch` (siehe unten). |
@@ -202,6 +203,24 @@ kein Kaufsignal und ändert die Signale nicht.** Rückwirkend über die 5 Papier
 Coins mit, damit sich später messen lässt, ob Coins mit News-Thema besser laufen. Einstellungen unter `news`
 (`enabled: false` schaltet den Radar ab).
 
+## Wallet-Radar: Smart Money, das mit jedem Tag dazulernt
+
+Erfahrene Memecoin-Trader schauen, **welche Wallets** kaufen. Manche Wallets steigen immer wieder früh in Coins ein,
+die danach steigen. Der Wallet-Radar lernt das selbst:
+
+1. Für interessante Coins holt er laufend die letzten Trades (Wallet, Kauf oder Verkauf, Größe, Kurs).
+2. 30 Minuten nach jedem Kauf ab 50 $ prüft er den Kurs. Mindestens +10 % zählt als Treffer für die Wallet.
+3. Bots (sehr viele Trades, fast immer nach Sekunden wieder verkauft) zählen nicht.
+4. Hat eine Wallet mindestens 3 bewertete Käufe in verschiedenen Coins, eine vorsichtig geschätzte Trefferquote ab
+   55 % und im Schnitt Gewinn, gilt sie als **Smart Money**. Kauft sie gerade einen Coin, steht in der App, im
+   Telegram-Alarm und in der Push-Nachricht „🐋 Smart Money kauft“.
+
+Das Gedächtnis liegt in `.memetracker_wallets.json` und wächst, solange der Server oder ein Papiertest läuft. In den
+ersten Tagen kennt der Radar kaum Wallets. Schon in der ersten Stunde des Papiertests vom 4. Dezember kauften
+aber 486 Wallets in mindestens zwei, 38 sogar in fünf oder mehr Coins, Stoff zum Lernen gibt es also. **Ob der
+Indikator hilft, ist noch nicht bewiesen.** Er ändert die Signale nicht und wird im Papiertest mitgeschrieben.
+`python3 -m memetracker wallets` zeigt, was der Radar bisher gelernt hat.
+
 ## iPhone-App mit Push-Benachrichtigungen
 
 Die App heißt **Meme Radar**. Sie ist eine Web-App: Du fügst sie über Safari zum Home-Bildschirm hinzu,
@@ -366,6 +385,7 @@ Häufige Anpassungen:
 | `.memetracker_state.json` | Merkt sich, welche Signale schon gemeldet wurden |
 | `signal_log_plan.json` | Gespeicherte Ergebnisse der Bilanz nach Handelsplan (je Signal einmal berechnet) |
 | `.memetracker_news.json` | Merkt sich, welche News-Themen schon gemeldet wurden |
+| `.memetracker_wallets.json` | Gedächtnis des Wallet-Radars (bewertete Käufe je Wallet) |
 | `signale.json` | Letzter Scan für die App, damit nach einem Neustart sofort Daten da sind |
 | `.memetracker_server.json` | **Geheim:** Zugangsschlüssel und Push-Schlüssel des Servers. Nicht weitergeben. |
 | `push_subscriptions.json` | Für Push angemeldete Geräte |

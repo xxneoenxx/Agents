@@ -30,6 +30,7 @@ from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
 from .news import NewsTracker, dispatch_news, update_news
+from .wallets import WalletRadar
 from .scoring import RUG_WARNING_PREFIX
 
 WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
@@ -98,6 +99,8 @@ def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[
             body += f"\n⚠️ {warn} Rug-Warnzeichen – Details in der App"
     if ev.news and signal_rank(ev.signal) >= signal_rank("WATCH"):
         body += f"\n📰 News-Thema: {ev.news['label']}"
+    if ev.smart_money and signal_rank(ev.signal) >= signal_rank("WATCH"):
+        body += f"\n🐋 Smart Money kauft: {ev.smart_money['wallets']} Wallet(s)"
     elif first_reason:
         body += f"\n{first_reason}"
     return {
@@ -224,6 +227,7 @@ class AppContext:
         self._check_slots = threading.Semaphore(2)
         self._bilanz_cache: Tuple[float, Optional[Dict[str, Any]]] = (0.0, None)
         self.news = NewsTracker(cfg, scanner.http)
+        self.wallets = WalletRadar(cfg, scanner.http, scanner.dex)
         report = cfg.get("json_report")
         if report and os.path.exists(report):
             try:
@@ -319,6 +323,7 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
         try:
             result = ctx.scanner.scan()
             update_news(ctx.news, result, say)
+            ctx.wallets.update(result.evaluations, say=say)
             ctx.set_payload(build_payload(result, ctx.news))
             on_result(result)
             sent = dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,

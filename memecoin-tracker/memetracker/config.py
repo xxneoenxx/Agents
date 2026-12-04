@@ -150,6 +150,21 @@ DEFAULTS: Dict[str, Any] = {
         "alerts_per_hour": 3,
     },
     "news_state_file": ".memetracker_news.json",
+    # --- Wallet-Radar: lernt, welche Wallets früh in später steigende Coins kaufen (Smart Money) ---
+    # Nur Indikator. Das Gedächtnis wächst mit jedem Tag (Datei wallets_file); anfangs kennt es kaum Wallets.
+    "wallets": {
+        "enabled": True,
+        "fetch_per_scan": 2,          # Trades für so viele Kandidaten pro Scan holen (GeckoTerminal-Limit beachten)
+        "refetch_minutes": 4,
+        "min_liquidity_usd": 15_000,
+        "min_buy_usd": 50,            # kleinere Käufe zählen nicht
+        "horizon_minutes": 30,        # so lange nach dem Kauf wird bewertet
+        "win_pct": 10,                # Treffer: Kurs nach 30 min mind. +10 % über dem Kaufkurs
+        "min_buys": 3,                # so viele bewertete Käufe braucht eine Wallet
+        "min_win_rate": 0.55,
+        "signal_window_minutes": 10,
+    },
+    "wallets_file": ".memetracker_wallets.json",
     # Tagesbilanz der Kaufsignale nach Handelsplan per Push/Telegram, einmal täglich ab dieser Uhrzeit (None = aus)
     "daily_report_hour": 21,
 

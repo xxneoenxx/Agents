@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from .models import Flag, Market, SafetyReport
 from .news import NewsTracker
+from .wallets import WalletRadar
 from .scanner import ScanResult, Scanner
 
 TRACK_SECONDS_AFTER_LAST_SEEN = 40 * 60
@@ -55,6 +56,7 @@ class Collector:
         self.cfg = cfg
         self.scanner = Scanner(cfg)
         self.news = NewsTracker(cfg, self.scanner.http)
+        self.wallets = WalletRadar(cfg, self.scanner.http, self.scanner.dex)
         self.outdir = outdir
         self.scan_interval = scan_interval
         self.poll_interval = poll_interval
@@ -110,6 +112,7 @@ class Collector:
                 "market": market_to_dict(ev.market), "safety": safety_to_dict(ev.safety),
                 "news": ({k: ev.news[k] for k in ("term", "score", "headlines", "fresh", "meme_coins")}
                          if ev.news else None),
+                "smart": ev.smart_money,
             })
             self.signal_counts[ev.signal] = self.signal_counts.get(ev.signal, 0) + 1
         for m, reason in result.rejected:
@@ -184,6 +187,7 @@ class Collector:
                 try:
                     result = self.scanner.scan()
                     self._update_news(result)
+                    self.wallets.update(result.evaluations, say=lambda m, e: self.say(m))
                     self.record_scan(result)
                     sig = {k: v for k, v in result.stats.get("signals", {}).items() if k in ("STRONG_BUY", "BUY", "WATCH")}
                     self.say(f"[{time.strftime('%H:%M:%S')}] Scan {self.scans}: {result.stats.get('with_market_data')} "

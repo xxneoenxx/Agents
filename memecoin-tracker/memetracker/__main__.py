@@ -170,6 +170,23 @@ def cmd_news(args, cfg) -> int:
     return 0
 
 
+def cmd_wallets(args, cfg) -> int:
+    """Was der Wallet-Radar bisher gelernt hat."""
+    from .wallets import WalletBook, wallet_stats_text
+    c = make_colors()
+    book = WalletBook(cfg, cfg.get("wallets_file") or "")
+    print(c(wallet_stats_text(book), "1"))
+    scored = [book.score(w) for w in book.stats]
+    smart = sorted((s for s in scored if s and book.is_smart(s["wallet"])), key=lambda s: (-s["win_rate"], -s["n"]))
+    if not smart:
+        print(c("Noch keine Smart-Money-Wallets: Der Radar lernt, solange der Server oder ein Papiertest läuft.", "93"))
+        return 0
+    print(c(f"\n{'WALLET':<14} {'KÄUFE':>6} {'TREFFER':>8} {'Ø 30 MIN':>9}", "1"))
+    for s_ in smart[: args.limit]:
+        print(f"{s_['wallet'][:6]}…{s_['wallet'][-4:]:<7} {s_['n']:>6} {s_['win_rate'] * 100:>7.0f}% {s_['avg'] * 100:>+8.1f}%")
+    return 0
+
+
 def cmd_bilanz(args, cfg) -> int:
     c = make_colors()
     scanner = Scanner(cfg)
@@ -362,6 +379,9 @@ def build_parser() -> argparse.ArgumentParser:
     nw = sub.add_parser("news", help="Meme-Themen in den News (Google News, Krypto-News, Wikipedia, CoinGecko)")
     nw.add_argument("--coins", action="store_true", help="zusätzlich scannen und passende Coins zeigen")
 
+    wl = sub.add_parser("wallets", help="Was der Wallet-Radar gelernt hat (Smart-Money-Wallets)")
+    wl.add_argument("--limit", type=int, default=20)
+
     b = sub.add_parser("bilanz", help="Entwicklung früherer Signale")
     b.add_argument("--limit", type=int, default=50)
 
@@ -411,7 +431,7 @@ def main(argv: List[str] | None = None) -> int:
         return 2
     if args.cmd is None:
         args = parser.parse_args(list(argv if argv is not None else sys.argv[1:]) + ["scan"])
-    handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz, "news": cmd_news,
+    handlers = {"scan": cmd_scan, "watch": cmd_watch, "check": cmd_check, "bilanz": cmd_bilanz, "news": cmd_news, "wallets": cmd_wallets,
                 "telegram-test": cmd_telegram_test, "server": cmd_server, "link": cmd_link,
                 "papiertest": cmd_papiertest, "auswertung": cmd_auswertung}
     return handlers[args.cmd](args, cfg)
