@@ -444,13 +444,17 @@ def dispatch_targets(watch: TargetWatch, dex: Any, cfg: Dict[str, Any], http: Ht
 
 
 def plan_outcome(candles: List[List[float]], t_signal: float, plan: Dict[str, Any],
-                 liq_usd: Optional[float] = None) -> Optional[Dict[str, Any]]:
+                 liq_usd: Optional[float] = None, complete: bool = False) -> Optional[Dict[str, Any]]:
     """Ergebnis eines Kaufsignals nach Handelsplan aus Minutenkerzen [Zeit, Eröffnung, Hoch, Tief, Schluss, Volumen].
 
     Kauf 60 s nach dem Signal (Schlusskurs dieser Minute), dann Notbremse, Kursziel oder Zeit – wie im Plan. Fomo hat
     nur Marktorders: Fällt der Kurs in der Minute des Kursziels schon wieder darunter, zählt die Mitte aus Ziel und
     Schlusskurs (Verkauf rund 30 s nach der Nachricht). Liegen Stop und Ziel in derselben Minute, zählt der Stop.
     Ein Absturz unter 20 % des Einstiegs gilt als Rug (−90 %). None = Fenster noch nicht vorbei oder keine Kurse.
+
+    GeckoTerminal liefert nur Kerzen für Minuten mit Handel. Endet die Reihe vor dem Ende der Haltedauer, zählt ein
+    Auslöser davor trotzdem (nach einem Rug wird nicht mehr gehandelt – ohne das fielen gerade Rugs aus der Bilanz).
+    ``complete=True`` (Fenster längst vorbei): fehlende letzte Minuten heißen "kein Handel", es gilt der letzte Kurs.
     """
     from .analysis import trade_cost
     from .fees import EUR_USD
@@ -461,7 +465,7 @@ def plan_outcome(candles: List[List[float]], t_signal: float, plan: Dict[str, An
     t_entry = t_signal + delay
     t_end = t_entry + hold
     cs = sorted(c for c in candles if c[4] and c[4] > 0)
-    if not cs or cs[-1][0] < t_end - 60:
+    if not cs:
         return None
     start = int(t_entry // 60 * 60)
     entry_c = next((c for c in cs if start <= c[0] <= start + 180), None)
@@ -481,6 +485,8 @@ def plan_outcome(candles: List[List[float]], t_signal: float, plan: Dict[str, An
             gross, kind, t_exit = (tp if r_close >= tp else (tp + r_close) / 2), "ziel", ts
             break
     if gross is None:
+        if cs[-1][0] < t_end - 60 and not complete:
+            return None  # Fenster (noch) nicht vollständig
         last = [c for c in cs if c[0] < t_end]
         gross = last[-1][4] / entry - 1
     stake_usd = float(plan.get("stake_eur") or 15) * EUR_USD
@@ -629,7 +635,15 @@ def _attach_plan(cfg: Dict[str, Any], rows: List[Dict[str, Any]], signals: Dict[
             candles = gecko.ohlcv_minute(r["chain"], pool, t_sig + 60 + hold + 120, limit=int(hold / 60) + 6)
         except Exception:  # Netzwerkfehler: beim nächsten Mal erneut versuchen
             continue
-        out = plan_outcome(candles, t_sig, plan, _float(log_row.get("liquiditaet_usd")))
+        liq = _float(log_row.get("liquiditaet_usd"))
+        out = plan_outcome(candles, t_sig, plan, liq, complete=now > t_sig + 60 + hold + 600)
+        if out is None and r.get("change_pct") == -100.0 and now > t_sig + 3600:
+            # Keine Minutenkurse, Pool inzwischen leer: als Rug zählen – sonst fehlen gerade die schlimmsten Fälle
+            from .analysis import trade_cost
+            from .fees import EUR_USD
+            cost = trade_cost(float(plan.get("stake_eur") or 15) * EUR_USD, liq)
+            out = {"exit": "rug", "gross_pct": -90.0, "net_pct": round((-0.9 - cost) * 100, 2), "minutes": None,
+                   "entry": None, "note": "Pool leer, keine Minutenkurse"}
         if out is None:
             if now > t_sig + 86400:  # alte Signale ohne Kurse nicht immer wieder abfragen
                 cache[ck] = {"exit": "keine_daten", "net_pct": None}

@@ -754,6 +754,20 @@ class PlanOutcomeTest(unittest.TestCase):
 
     def test_incomplete_window(self):
         self.assertIsNone(plan_outcome(candles(0, [1.0] * 5), 0, self.PLAN))
+
+    def test_rug_counts_even_without_later_candles(self):
+        """Nach einem Rug wird nicht mehr gehandelt – GeckoTerminal liefert dann keine weiteren Minutenkerzen."""
+        rug = plan_outcome(candles(0, [1.0, 1.0, 1.02, 0.05]), 0, self.PLAN)
+        self.assertEqual(rug["exit"], "rug")
+        stop = plan_outcome(candles(0, [1.0, 1.0, 0.7]), 0, self.PLAN)
+        self.assertEqual(stop["exit"], "notbremse")
+
+    def test_quiet_end_counts_last_price_once_window_is_long_over(self):
+        quiet = candles(0, [1.0, 1.0, 1.04, 1.06])          # danach kein Handel mehr
+        self.assertIsNone(plan_outcome(quiet, 0, self.PLAN))                # könnte noch nachkommen
+        out = plan_outcome(quiet, 0, self.PLAN, complete=True)              # längst vorbei: letzter Kurs
+        self.assertEqual(out["exit"], "zeit")
+        self.assertAlmostEqual(out["gross_pct"], 6.0)
         self.assertIsNone(plan_outcome([], 0, self.PLAN))
 
 
@@ -794,6 +808,30 @@ class BilanzPlanTest(unittest.TestCase):
             self.assertEqual(gecko.calls, 1)  # zweites Mal aus dem Speicher
             self.assertEqual(again["rows"][0]["plan"]["exit"], "ziel")
             self.assertIsNone(compute_bilanz(cfg, dex)["plan_summary"])  # ohne Kursquelle kein Plan-Ergebnis
+
+
+class BilanzEmptyPoolTest(unittest.TestCase):
+    def test_empty_pool_without_candles_counts_as_rug(self):
+        import csv
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = {**CFG, "signal_log": os.path.join(tmp, "log.csv")}
+            ev = evaluate(make_market(price_usd=1.0), clean_report(), CFG)
+            ev.signal = "BUY"
+            log_signal(cfg["signal_log"], ev)
+            row = read_log(cfg["signal_log"])[0]
+            row["zeit"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 2 * 3600))
+            with open(cfg["signal_log"], "w", encoding="utf-8", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=list(row.keys()), delimiter=";")
+                w.writeheader()
+                w.writerow(row)
+            gecko = FakeGecko([])                                         # keine Minutenkerzen
+            dex = FakeDex([make_market(price_usd=0.01, liquidity_usd=300)])   # Pool fast leer
+            data = compute_bilanz(cfg, dex, gecko=gecko)
+            self.assertEqual(data["rows"][0]["plan"]["exit"], "rug")
+            self.assertLess(data["rows"][0]["plan"]["net_pct"], -90)
+            self.assertEqual(data["plan_all"]["rugs"], 1)
+            alive = compute_bilanz({**cfg, "signal_log": os.path.join(tmp, "log2.csv")}, dex, gecko=gecko)
+            self.assertEqual(alive["rows"], [])
 
 
 class BilanzEveryPushTest(unittest.TestCase):
