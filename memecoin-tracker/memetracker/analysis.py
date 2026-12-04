@@ -783,24 +783,80 @@ def _boot_ci(values: List[float], n: int = 2000, seed: int = 7) -> Tuple[float, 
     return means[int(0.025 * n)], means[int(0.975 * n) - 1]
 
 
+def _learning_folders(root: str, days: int) -> List[str]:
+    if has_data(root):
+        return [root]
+    names = sorted(d for d in (os.listdir(root) if os.path.isdir(root) else [])
+                   if has_data(os.path.join(root, d)))[-days:]
+    return [os.path.join(root, d) for d in names]
+
+
+def load_prices(folders: List[str], keys: Optional[set] = None
+                ) -> Dict[str, List[Tuple[float, Optional[float], Optional[float]]]]:
+    """Kursreihen aus mehreren Ordnern, auf Wunsch nur für bestimmte Coins (spart im Dauerbetrieb viel Speicher)."""
+    prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
+    for folder in folders:
+        for p in _read_jsonl(_data_files(folder, "kurse.jsonl")):
+            key = str(p.get("key") or "").lower()
+            if key and (keys is None or key in keys):
+                prices[key].append((p["ts"], p.get("price"), p.get("liq")))
+    for series in prices.values():
+        series.sort(key=lambda x: x[0])
+    return prices
+
+
+def _rule_rows(folders: List[str], rules) -> Tuple[List[Dict[str, Any]], set]:
+    """Beobachtungen streamen und nur Zeilen behalten, die eine der Regeln erfüllen könnten. Nach zwei Wochen
+    Dauerbetrieb sind das Hunderttausende Zeilen – alle auf einmal zu laden würde den Server um Gigabytes aufblähen."""
+    from .config import DEFAULTS
+    from .scoring import regime_from_values
+    mk = DEFAULTS["signals"]["market"]
+    min_mom = min((r.get("min_momentum") or 0) for _, r in rules)
+    rows: List[Dict[str, Any]] = []
+    days: set = set()
+    scans: Dict[float, List[float]] = defaultdict(list)
+    for folder in folders:
+        for raw in _read_jsonl(_data_files(folder, "beobachtungen.jsonl")):
+            if raw.get("stage") != "deep" or "market" not in raw:
+                continue
+            f = features(raw)
+            days.add(time_day(f["ts"]))
+            if f.get("market_h1") is None:  # ältere Daten ohne Marktampel: Median je Scan nachrechnen
+                if f["age"] is not None and f["age"] >= mk["min_age_minutes"] and (f["liq"] or 0) >= mk["min_liquidity_usd"]:
+                    scans[f["ts"]].append(f["h1"])
+                if (f["momentum"] or 0) >= min_mom:
+                    rows.append(f)
+            elif any(matches(f, r) for _, r in rules):
+                rows.append(f)
+    if scans:
+        medians = {ts: regime_from_values(vals, DEFAULTS)["h1_median"] for ts, vals in scans.items()}
+        for f in rows:
+            if f.get("market_h1") is None:
+                f["market_h1"] = medians.get(f["ts"])
+    rows.sort(key=lambda f: f["ts"])
+    return rows, days
+
+
 def rule_check(root: str, days: int = 14, cooldown_min: float = 120, exit_delay: float = 30,
                stake_eur: float = 15.0, min_trades: int = 200) -> Dict[str, Any]:
     """Aktuelle Regel und Kandidaten so rechnen, wie die Pushs kommen (1× je Coin und Sperrzeit, Verkauf 30 s nach
-    der Meldung, Fomo-Kosten). Ein Kandidat gilt erst als besser, wenn er auf mindestens ``min_trades`` Trades liegt
-    und die 95-%-Spanne seines Vorsprungs über null liegt."""
+    der Meldung, Fomo-Kosten und Token-Steuer). Ein Kandidat gilt erst als besser, wenn er auf mindestens
+    ``min_trades`` Trades liegt und die 95-%-Spanne seines Vorsprungs über null liegt."""
     from .config import DEFAULTS
-    obs, prices = load_recent(root, days)
-    rows = [features(r) for r in obs]
-    if not rows:
+    folders = _learning_folders(root, days)
+    rules = (("v5", CURRENT_BUY_RULE),) + tuple(CANDIDATE_RULES)
+    rows, day_set = _rule_rows(folders, rules)
+    if not day_set:
         return {"rules": [], "verdict": "Noch keine Lerndaten."}
-    add_market_regime(rows)
+    hits = {name: cooldown_hits(rows, lambda f, r=rule: matches(f, r), cooldown_min) for name, rule in rules}
+    prices = load_prices(folders, {f["key"].lower() for h in hits.values() for f in h})
     plan = DEFAULTS["trade_plan"]
     kw = {"delay": 60, "cost": 0.0, "horizon_min": plan["max_hold_minutes"], "exit_delay": exit_delay,
           "tp": (plan.get("take_profit_pct") or 0) / 100 or None, "sl": (plan.get("stop_loss_pct") or 0) / 100 or None}
     out = []
     nets: Dict[str, List[float]] = {}
-    for name, rule in (("v5", CURRENT_BUY_RULE),) + tuple(CANDIDATE_RULES):
-        trades = run_trades(cooldown_hits(rows, lambda f, r=rule: matches(f, r), cooldown_min), prices, **kw)
+    for name, _rule in rules:
+        trades = run_trades(hits[name], prices, **kw)
         net = [t["gross"] - trade_cost(stake_eur * EUR_USD, t.get("entry_liq")) - (t.get("tax") or 0.0) / 100
                for t in trades]
         nets[name] = net
@@ -808,7 +864,7 @@ def rule_check(root: str, days: int = 14, cooldown_min: float = 120, exit_delay:
         if len(net) >= 5:
             entry["ci"] = _boot_ci(net)
         out.append(entry)
-    days_n = len({time_day(r["ts"]) for r in rows})
+    days_n = len(day_set)
     base = nets.get("v5") or []
     verdict = f"{days_n} Tag(e) Lerndaten: "
     better = []
