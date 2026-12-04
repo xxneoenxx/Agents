@@ -528,7 +528,7 @@ def bucket_table(rows, prices, feature: str, edges: List[float], label: str, **k
     return out
 
 
-def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Optional[float] = None,
+def report(outdir: str, cost: float = 0.042, delay: float = 60, train_until: Optional[float] = None,
            rule_file: Optional[str] = None, budget: float = 100.0,
            fee: Optional[float] = None, days: Optional[int] = None) -> Tuple[str, Dict[str, Any]]:
     obs, prices = load(outdir, days)
@@ -548,7 +548,9 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     add(f"Zeitraum: {_t.strftime('%d.%m. %H:%M', _t.localtime(t0))} – {_t.strftime('%H:%M', _t.localtime(t1))} · "
         f"{n_scans} Scans · {len({f['key'] for f in rows})} Coins beobachtet · "
         f"{len({f['key'] for f in deep})} davon tief geprüft · {sum(len(v) for v in prices.values())} Kurspunkte")
-    add(f"Annahmen: Einstieg {delay:.0f} s nach dem Signal, {cost * 100:.0f} % Kosten pro Trade (Kauf+Verkauf), "
+    cost_txt = f"{cost * 100:.1f}".replace(".", ",")
+    add(f"Annahmen: Einstieg {delay:.0f} s nach dem Signal, {cost_txt} % Kosten pro Trade (Kauf+Verkauf; "
+        "4,2 % entspricht der Fomo-Gebühr bei 15 € plus Slippage) zuzüglich Token-Steuer, "
         "Ausstieg nach 30 min (ohne TP/SL, wenn nicht anders angegeben), Rug = Liquidität < 25 % bzw. < 1.000 $ "
         "oder Kurs −80 % (Rug-Ausstieg mit mind. −90 %). Kurse aus Pools ohne Liquidität und Kurssprünge über "
         "das 50-Fache in 30 s zählen nicht.\n")
