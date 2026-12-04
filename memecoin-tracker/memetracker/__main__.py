@@ -226,6 +226,13 @@ def cmd_bilanz(args, cfg) -> int:
         print(c(f"Nach Handelsplan (Kauf 60 s nach dem Signal, Ziel/Notbremse/Zeit, mit Fomo-Gebühr): {p['count']} Trades · "
                 f"Ø {p['avg_net']:+.1f} % · {p['win_rate']:.0f} % im Plus · Ziel {p['targets']} · Notbremse {p['stops']} · "
                 f"Rug {p['rugs']} · Zeit {p['timeouts']} · mit {p['stake_eur']:g} € je Trade: {p['eur']:+.2f} €", "1"))
+    total = data.get("plan_all")
+    if total and total["count"] != (p or {}).get("count"):
+        print(c(f"Seit Beginn nach Plan: {total['count']} Trades · Ø {total['avg_net']:+.1f} % · "
+                f"{total['win_rate']:.0f} % im Plus · mit {total['stake_eur']:g} € je Trade: {total['eur']:+.2f} €", "1"))
+    if total:
+        print(c(f"Nachweis: {total['count']} von rund 370 Trades, die einen Vorteil von +3 % je Trade sicher zeigen würden.",
+                "90"))
     return 0
 
 
