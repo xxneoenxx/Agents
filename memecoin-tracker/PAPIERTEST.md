@@ -459,7 +459,8 @@ folgte (7,6 % statt 2,7 %).
 ### 4. Phase 6: der Test auf neuen Daten
 
 Zwischenstand (06:30–12:38 Uhr, Datenlücke 08:17–11:41 Uhr): 58 tief geprüfte Coins. Nach v5 (mit der neuen
-Steuer-Grenze) 3 Kaufsignale wie die Pushs, im Schnitt −1,4 % netto (QEPE −9,0 %, Emmy −6,8 %, Jesus +5,2 %);
+Steuer-Grenze) 3 Kaufsignale wie die Pushs, im Schnitt −3,5 % netto mit Fomo-Gebühr (QEPE −9,0 %, Emmy −6,8 %,
+Jesus +5,2 %);
 NaiWa (+10,8 %, aber 4 % + 4,1 % Token-Steuer) fällt unter die neue Steuer-Grenze. Die Rug-Ampel trennt auch hier:
 „hoch“ 43 Coins mit 9 Rugs, „mittel“ 18 und „niedrig“ 9 Coins ohne Rug. Das Endergebnis folgt nach Ende des Tests.
 
