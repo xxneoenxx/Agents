@@ -183,7 +183,9 @@ def regime_from_values(h1_values: Sequence[float], cfg: Dict[str, Any]) -> Dict[
                 "text": f"Marktampel unbekannt (nur {len(vals)} etablierte Coins im Scan)"}
     med = statistics.median(vals)
     light = "rot" if med < mk["red_below_h1_pct"] else "gruen" if med >= mk["green_from_h1_pct"] else "gelb"
-    hint = {"rot": "Meme-Markt fällt – keine Kaufsignale", "gelb": "Markt seitwärts – nur normale Kaufsignale",
+    # Papiertest (6 Phasen): Bei fallendem Markt wurden 42 von 95 Coins binnen 30 min ausgeräumt (Ø −48 % nach 30 min)
+    hint = {"rot": "Meme-Markt fällt – keine Kaufsignale (im Papiertest wurden in solchen Phasen 44 % der Coins binnen "
+                   "30 min ausgeräumt)", "gelb": "Markt seitwärts – nur normale Kaufsignale",
             "gruen": "Markt steigt – starke Signale möglich"}[light]
     return {"light": light, "h1_median": round(med, 2), "n": len(vals),
             "text": f"Marktampel {LIGHT_LABELS[light]}: Median {med:+.1f} % in 1h über {len(vals)} etablierte Coins – {hint}"}

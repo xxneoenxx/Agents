@@ -376,7 +376,11 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
   [MEXC News](https://www.mexc.com/news/908357) gefunden). Eine Studie im Minutentakt gibt es nicht, die
   Börsen-Schnittstellen waren von der Testumgebung aus gesperrt. Nicht gebaut; ein Kandidat für später, mit eigenen
   Messungen.
-- **Marktlage:** Auf breiter Basis (239 passende Einstiege, Solana) lagen Einstiege bei fallendem Meme-Markt
+- **Marktlage:** Über alle sechs Phasen (erste Beobachtung je Coin, 30 min halten) wurden bei fallendem Meme-Markt
+  (Median unter −2 %/h) 42 von 95 Coins binnen 30 min ausgeräumt, im Schnitt −48 %; bei −2 bis 0 %/h −14 %, bei
+  0 bis +2 %/h −19 %, über +2 %/h −10 % (29 Coins, 2 Rugs). Die rote Marktampel, die dann alle Kaufsignale sperrt,
+  ist damit einer der wertvollsten Filter; die App nennt diese Zahl jetzt in der Warnung.
+  Auf breiter Basis (239 passende Einstiege, Solana) lagen Einstiege bei fallendem Meme-Markt
   (Median unter −2 %/h) nach 10 min im Schnitt bei −7,2 % (17 Einstiege), bei stark steigendem Markt (über +2 %/h)
   bei +6,6 % (8 Einstiege), dazwischen um null. Das stützt die Marktampel (rot = kein Kaufsignal). Ob sich ein
   strengerer Filter lohnt, zeigen erst mehr Daten – stark steigende Märkte waren an diesen zwei Tagen selten.
