@@ -66,6 +66,12 @@ Alle tief geprüften Coins ab 15 Minuten Alter und 10.000 $ Liquidität, je Coin
 | Momentum ≥ 70 | 8,7 % | 2,9 % | 4 von 4 |
 | Weniger als 1.000 Holder | 7,6 % | 2,7 % | 4 von 4 |
 
+**Bestätigt auf neuen Daten (Phase 6, 4.12., erste Beobachtung je Coin, Rug binnen 30 min):** Unter 1.000 Holdern
+wurden 16 von 42 Coins ausgeräumt (38 %), ab 1.000 Holdern 4 von 32 (13 %), ab 3.000 keiner von 14. Bei Top-10 unter
+12 % (extrem gleichmäßig verteilt) waren es 15 von 23 (65 %), bei Top-10 ab 15 % nur 4 von 48 (8 %). Beide Regeln
+(FLAT und mindestens 1.000 Holder) wurden am Morgen auf den Daten vom 3.12. aufgestellt – Phase 6 gab es da noch
+nicht. Das ist der belastbarste Befund dieser Tests.
+
 Was die Zahlen bedeuten:
 
 - **Gleichmäßige Verteilung ist verdächtig, nicht gut.** Natürlich gewachsene Coins haben ein paar größere
