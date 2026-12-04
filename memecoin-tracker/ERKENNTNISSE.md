@@ -288,7 +288,9 @@ kommen.
   unzuverlässig. Schwellen in `safety.flat_max_top1_pct`, `flat_max_top10_pct`,
   `flat_max_mcap_usd` (null schaltet ab). In der Auswertung heißt die Regel v5.
 - **Ausstiegsmeldungen:** Push und Telegram bei Ziel +50 %, Notbremse −25 %, Rug-Alarm (Liquidität seit dem Signal
-  um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`.
+  um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`. Die Meldung
+  „10 Minuten um“ sagt seit dem späten Abend auch, warum: Wer länger hält, erwischt deutlich öfter einen Rug (siehe
+  „Was die Rug-Ampel in Euro bringt“ in Abschnitt 10).
 - **Rug-Risiko-Ampel:** hoch (⛔ oder ≥ 3 Warnzeichen) / mittel (1–2 Warnzeichen oder < 1.000 Holder) / niedrig.
   Rug binnen 30 min: 11,9 % / 3,9 % / 0 % (6 Phasen bis zum Abend des 4.12., 2.666 Messpunkte, 232 Coins,
   „niedrig“ in allen Phasen ohne Rug; mit dem Zwischenstand am Mittag waren es 14,5 % / 2,7 % / 0 %). Mit Phase 7
@@ -300,7 +302,9 @@ kommen.
   markiert passende Coins und meldet neu heiße Themen per Push und Telegram.
 - **Push-Sperre 2 h statt 6 h, keine Extra-Push bei Hochstufung:** Wiedereinstiege kurz nach einem Trade verloren im
   Schnitt 5–7 %. So, wie die Pushs kommen, war 1–2 h Sperre am besten (v5: 101,76 € statt 93,06 € mit 6 h und
-  85,13 € mit Wiedereinstieg alle 10 min).
+  85,13 € mit Wiedereinstieg alle 10 min). Mit 7 Phasen und korrigierter Rechnung (Datenlücken, Verkauf 30 s nach
+  der Meldung) bestätigt: 2 h bleibt für v3, v4 und v5 am besten (v5: 96,19 € gegenüber 70,53 € mit 11 min,
+  94,53 € mit 4 h und 89,15 € mit 6 h).
 - **Bilanz nach Handelsplan:** Die App zeigt für jedes echte Kaufsignal, was der Plan gebracht hätte (Ziel,
   Notbremse, Rug oder Zeit, mit Fomo- und Pool-Gebühr), aus Minutenkursen von GeckoTerminal, dazu eine 95-%-Spanne
   und ein Urteil („Vorteil nachgewiesen“ erst, wenn die ganze Spanne über null liegt). So misst sich der Bot im
@@ -492,6 +496,16 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
   bei +6,6 % (8 Einstiege), dazwischen um null. Das stützt die Marktampel (rot = kein Kaufsignal). Ob sich ein
   strengerer Filter lohnt, zeigen erst mehr Daten – stark steigende Märkte waren an diesen zwei Tagen selten.
   Relative Stärke (Coin steigt stärker als der Markt) zeigte keinen Zusammenhang.
+- **Was die Rug-Ampel in Euro bringt (Backtest 4.12. spät):** Breite Basis aller Coins, die man in der App sehen
+  kann (tief geprüft, ab 15 min Alter und 10.000 $ Liquidität, je Coin ein Einstieg pro 30 min, 559 Einstiege aus
+  7 Phasen), Plan-Ausstieg und alle Kosten bei 15 €. Mit 10 Minuten Haltezeit liegen alle Ampelstufen gleich
+  schlecht, rund −1 € je Trade (hoch −6,8 %, mittel −7,2 %, niedrig −6,6 %), denn ein Rug traf in den ersten
+  10 Minuten nur 0,4 % der Einstiege. „Niedrig“ hatte aber viel seltener einen Verlust über 20 % (7 % der Trades
+  statt 16–25 %). Wer 30 Minuten hält, erwischt in 4,3 % der Fälle einen Rug – bei Ampel „hoch“ in 6,5 %, bei
+  „niedrig“ in keinem. Die 10-Minuten-Regel ist damit selbst der stärkste Rug-Schutz; die Ampel zählt vor allem für
+  alle, die länger halten. Bei roter Marktampel lag der 10-Minuten-Trade bei −9,9 % statt −6,8 % (nur am 3.12.
+  gemessen, am 4.12. gab es keine rote Phase). Die Prüfung auf Datenlücken verwirft Rug-Coins dabei nicht häufiger
+  als andere (6–7 % nicht wertbar).
 - **Tageszeit:** Der Abend des 3.12. (17:30–20:00 UTC) war mit Abstand am schlechtesten (9 % Rugs gegenüber
   0–4 %). Der Abend des 4.12. (Phase 7) bestätigte das nicht: Die breite sichere Basis lag bei −3,6 % je Trade nach
   Kosten (am Abend des 3.12. −6,5 %, am Morgen des 4.12. −7,9 %), unter den tief geprüften Coins wurden 12,5 % binnen
