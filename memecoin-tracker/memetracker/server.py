@@ -541,7 +541,7 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             ctx.recorder.record(result)
             ctx.set_payload(build_payload(result, ctx.news))
             on_result(result)
-            record = _plan_summary_all(ctx.cfg, ctx.cfg.get("trade_plan") or {})  # nur Datei lesen, billig
+            record = _plan_summary_all(ctx.cfg, ctx.cfg.get("trade_plan") or {}, with_ci=False)  # nur Datei lesen
             ctx.push.track_record = record
             sent = dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,
                                     push=ctx.push, say=say, record=record)

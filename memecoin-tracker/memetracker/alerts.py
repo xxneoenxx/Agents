@@ -527,13 +527,13 @@ def proof_verdict(count: int, ci: Optional[List[float]], min_trades: int = 30) -
     return "noch offen"
 
 
-def _plan_summary(rows: List[Dict[str, Any]], plan: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _plan_summary(rows: List[Dict[str, Any]], plan: Dict[str, Any], with_ci: bool = True) -> Optional[Dict[str, Any]]:
     done = [r["plan"] for r in rows if r.get("plan") and r["plan"].get("net_pct") is not None]
     if not done:
         return None
     stake = float(plan.get("stake_eur") or 15)
     nets = [d["net_pct"] for d in done]
-    ci = _boot_ci_pct(nets)
+    ci = _boot_ci_pct(nets) if with_ci else None  # Bootstrap kostet bei Hunderten Trades einige 100 ms
     return {
         "count": len(done), "avg_net": round(statistics.mean(nets), 2),
         "ci": ci, "verdict": proof_verdict(len(nets), ci),
@@ -609,7 +609,7 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50, gecko: Any = 
             "plan_all": _plan_summary_all(cfg, plan)}
 
 
-def _plan_summary_all(cfg: Dict[str, Any], plan: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _plan_summary_all(cfg: Dict[str, Any], plan: Dict[str, Any], with_ci: bool = True) -> Optional[Dict[str, Any]]:
     """Ergebnis nach Plan über alle je bewerteten Kaufsignale (gespeichert), nicht nur die letzten in der Liste –
     das zählt für den Nachweis (rund 370 Trades)."""
     path = _plan_cache_path(cfg)
@@ -620,7 +620,7 @@ def _plan_summary_all(cfg: Dict[str, Any], plan: Dict[str, Any]) -> Optional[Dic
             cache = json.load(fh) or {}
     except (OSError, ValueError):
         return None
-    return _plan_summary([{"plan": v} for v in cache.values() if isinstance(v, dict)], plan)
+    return _plan_summary([{"plan": v} for v in cache.values() if isinstance(v, dict)], plan, with_ci)
 
 
 def _attach_plan(cfg: Dict[str, Any], rows: List[Dict[str, Any]], signals: Dict[str, Dict[str, str]], gecko: Any,
