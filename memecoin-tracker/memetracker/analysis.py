@@ -597,6 +597,18 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         lines.extend(bucket_table(deep, prices, feat, edges, label, **kw))
         add("")
 
+    add("### Rug-Risiko-Ampel (wie im Bot)\n")
+    add("| Rug-Risiko | Coins | Ø nach 30 min | Median | Gewinnquote | Ø Hoch | Ø Tief | Rugs |")
+    add("|---|---|---|---|---|---|---|---|")
+    for name, cond in (("hoch", lambda f: high_risk(f)),
+                       ("mittel", lambda f: not high_risk(f) and (rug_warning_count(f) >= 1 or (f.get("holders") or 0) < 1000)),
+                       ("niedrig", lambda f: not high_risk(f) and rug_warning_count(f) == 0 and (f.get("holders") or 0) >= 1000)):
+        s_ = summarize(run_trades(first_hits(deep, cond), prices, **kw))
+        if s_["n"]:
+            add(f"| {name} | {s_['n']} | {fmt_pct(s_['avg'])} | {fmt_pct(s_['median'])} | {s_['win'] * 100:.0f} % | "
+                f"{fmt_pct(s_['avg_max'])} | {fmt_pct(s_['avg_min'])} | {s_['rugs']} |")
+    add("")
+
     if any(f.get("news") for f in deep):
         add("### News-Thema (Name passt zu einem heißen Thema in den News)\n")
         add("| News-Thema | Coins | Ø nach 30 min | Median | Gewinnquote | Ø Hoch | Ø Tief | Rugs |")
