@@ -133,7 +133,9 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   um mindestens 20 % steigt, sagt ein Modell mit AUC 0,69–0,83 voraus. Ob er um mindestens 20 % fällt, ebenso gut
   (AUC 0,76–0,83). Es sind dieselben Merkmale: Schwankung der letzten 10 Minuten, Umschlag im Verhältnis zur
   Liquidität und junges Alter. Deshalb hebt kein Filter den Durchschnitt: Wer die großen Gewinner auswählt, wählt
-  die großen Verlierer mit.
+  die großen Verlierer mit. Auch der Plan mit Ziel +50 % und Notbremse −25 % ändert daran nichts: Stark schwankende
+  Coins erreichen das Ziel viel öfter (8–12 % der Einstiege statt rund 1 %), aber genauso öfter die Notbremse – vor
+  Kosten −3,6 % am 3.12. und +0,4 % an den neuen Tagen (Backtest 4.12. abends).
 - **Marktumfeld:** Alle Tests liefen in einem fallenden Solana-Markt (SOL am 3.12. von 71 $ auf 63 $, am 4.12.
   um 66–67 $). In einem steigenden Markt können die Zahlen anders aussehen.
 
