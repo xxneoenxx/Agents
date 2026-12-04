@@ -9,6 +9,22 @@ Begründung aus. Ob du kaufst, entscheidest du: Die Contract-Adresse kopieren un
 Push-Benachrichtigungen bei neuen Kaufsignalen. Die Einrichtung steht im Abschnitt
 [iPhone-App](#iphone-app-mit-push-benachrichtigungen).
 
+**Neu seit dem 4. Dezember** (nach dem Update den Server einmal neu starten, die App aktualisiert sich selbst):
+
+- **Sicherer:** Rug-Risiko-Ampel, Sperre für verdächtig gleichmäßig verteilte Coins (FLAT), mindestens 1.000
+  Holder, höchstens 2 % Token-Steuer.
+- **Handeln nach Plan:** Kauf-Push mit Uhrzeit („Kaufen nur bis …“), Countdown in der App, Ausstiegsmeldungen für
+  Ziel, Notbremse, Rug und Zeit, Push-Sperre 2 h pro Coin.
+- **Mehr Hinweise:** [News-Radar](#news-radar-themen-mit-meme-potenzial) für Themen mit Meme-Potenzial,
+  [Wallet-Radar](#wallet-radar-smart-money-das-mit-jedem-tag-dazulernt) für Smart Money (beides Hinweise, keine
+  Kaufsignale).
+- **Ehrlich messen:** Bilanz nach Handelsplan für jede Kauf-Push, Tagesbilanz um 21 Uhr, Fortschritt zum Nachweis
+  („N von 370“), [Trade-Tagebuch](#trade-tagebuch-was-bei-dir-wirklich-ankommt) mit „Du gegen den Plan“.
+- **Lernt weiter:** Der Server sammelt Lerndaten und prüft jeden Abend die Kaufregel gegen Kandidaten. Er läuft
+  jetzt auch über Wochen stabil (Speicher bleibt konstant, alte Lerntage werden komprimiert).
+
+Was gemessen wurde und was nicht funktioniert hat, steht in [`ERKENNTNISSE.md`](ERKENNTNISSE.md).
+
 > **Keine Anlageberatung.** Die Signale messen, was *jetzt gerade* passiert. Sie sagen keine Kurse voraus.
 > Meme-Coins können jederzeit 90 % und mehr verlieren. Lies vorher [SICHERHEIT.md](SICHERHEIT.md).
 
