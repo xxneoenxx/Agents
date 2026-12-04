@@ -20,7 +20,9 @@ Push-Benachrichtigungen bei neuen Kaufsignalen. Die Einrichtung steht im Abschni
   [Wallet-Radar](#wallet-radar-smart-money-das-mit-jedem-tag-dazulernt) für Smart Money (beides Hinweise, keine
   Kaufsignale).
 - **Ehrlich messen:** Bilanz nach Handelsplan für jede Kauf-Push, Tagesbilanz um 21 Uhr, Fortschritt zum Nachweis
-  („N von 370“), [Trade-Tagebuch](#trade-tagebuch-was-bei-dir-wirklich-ankommt) mit „Du gegen den Plan“.
+  („N von 370“) mit 95-%-Spanne und klarem Urteil („noch offen“, „im Minus“ oder erst bei einer Spanne ganz über
+  null „Vorteil nachgewiesen“), [Trade-Tagebuch](#trade-tagebuch-was-bei-dir-wirklich-ankommt) mit „Du gegen den
+  Plan“.
 - **Lernt weiter:** Der Server sammelt Lerndaten und prüft jeden Abend die Kaufregel gegen Kandidaten. Er läuft
   jetzt auch über Wochen stabil (Speicher bleibt konstant, alte Lerntage werden komprimiert).
 

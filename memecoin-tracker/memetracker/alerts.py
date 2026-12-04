@@ -506,14 +506,37 @@ def _plan_cache_path(cfg: Dict[str, Any]) -> str:
     return base + "_plan.json"
 
 
+def _boot_ci_pct(values: List[float], n: int = 2000, seed: int = 17) -> Optional[List[float]]:
+    """95-%-Spanne des Durchschnitts (Bootstrap, fester Startwert: gleiche Daten -> gleiche Spanne)."""
+    if len(values) < 5:
+        return None
+    import random
+    rnd = random.Random(seed)
+    means = sorted(statistics.mean(rnd.choices(values, k=len(values))) for _ in range(n))
+    return [round(means[int(0.025 * n)], 2), round(means[int(0.975 * n) - 1], 2)]
+
+
+def proof_verdict(count: int, ci: Optional[List[float]], min_trades: int = 30) -> str:
+    """Ehrliches Urteil über die Bilanz nach Plan: "nachgewiesen" erst, wenn die ganze 95-%-Spanne über null liegt."""
+    if not ci or count < min_trades:
+        return "zu wenig Daten"
+    if ci[0] > 0:
+        return "Vorteil nachgewiesen"
+    if ci[1] < 0:
+        return "im Minus"
+    return "noch offen"
+
+
 def _plan_summary(rows: List[Dict[str, Any]], plan: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     done = [r["plan"] for r in rows if r.get("plan") and r["plan"].get("net_pct") is not None]
     if not done:
         return None
     stake = float(plan.get("stake_eur") or 15)
     nets = [d["net_pct"] for d in done]
+    ci = _boot_ci_pct(nets)
     return {
         "count": len(done), "avg_net": round(statistics.mean(nets), 2),
+        "ci": ci, "verdict": proof_verdict(len(nets), ci),
         "win_rate": round(sum(1 for x in nets if x > 0) / len(nets) * 100, 1),
         "targets": sum(1 for d in done if d["exit"] == "ziel"),
         "stops": sum(1 for d in done if d["exit"] == "notbremse"),

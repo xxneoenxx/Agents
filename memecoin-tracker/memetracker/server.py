@@ -461,6 +461,7 @@ class AppContext:
                 "learning_days": days, "learning_rows": rows,
                 "news_topics": len(self.news.topics) if self.news.enabled else None,
                 "plan_trades": plan.get("count", 0), "plan_avg_net": plan.get("avg_net"),
+                "plan_ci": plan.get("ci"), "plan_verdict": plan.get("verdict"),
                 "proof_trades": self.PROOF_TRADES, "history": self.learning_history()}
 
 
@@ -506,9 +507,11 @@ def send_daily_report(ctx: "AppContext", day: str, telegram: bool, say: Callable
     total = data.get("plan_all") or {}
     if total.get("count"):
         avg = f"{total['avg_net']:+.1f}".replace(".", ",")
+        ci = total.get("ci")
+        spread = (f" (95 %: {ci[0]:+.1f} bis {ci[1]:+.1f} %)".replace(".", ",") if ci else "")
         msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + (
             f"📈 Nachweis: {total['count']} von {AppContext.PROOF_TRADES} Kaufsignalen nach Plan bewertet, "
-            f"bisher Ø netto {avg} %")
+            f"bisher Ø netto {avg} %{spread} – {total.get('verdict') or 'zu wenig Daten'}")
     if check:
         msg["body"] = (msg["body"] + "\n" if msg["body"] else "") + "🧠 Lern-Check (letzte 14 Tage, wie die Pushs): " + check
     say(f"{msg['title']} – {msg['body']}", False)

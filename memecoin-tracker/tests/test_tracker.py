@@ -810,6 +810,23 @@ class BilanzPlanTest(unittest.TestCase):
             self.assertIsNone(compute_bilanz(cfg, dex)["plan_summary"])  # ohne Kursquelle kein Plan-Ergebnis
 
 
+class ProofVerdictTest(unittest.TestCase):
+    def test_verdict_needs_whole_range_above_zero(self):
+        from memetracker.alerts import _plan_summary, proof_verdict
+        self.assertEqual(proof_verdict(10, [1.0, 5.0]), "zu wenig Daten")
+        self.assertEqual(proof_verdict(50, [0.4, 3.0]), "Vorteil nachgewiesen")
+        self.assertEqual(proof_verdict(50, [-3.0, -0.2]), "im Minus")
+        self.assertEqual(proof_verdict(50, [-2.0, 2.0]), "noch offen")
+        good = _plan_summary([{"plan": {"exit": "zeit", "net_pct": 2.0 + (i % 3)}} for i in range(40)], CFG["trade_plan"])
+        self.assertEqual(good["verdict"], "Vorteil nachgewiesen")
+        self.assertLess(good["ci"][0], good["avg_net"])
+        mixed = _plan_summary([{"plan": {"exit": "zeit", "net_pct": v}} for v in [30.0, -25.0] * 20], CFG["trade_plan"])
+        self.assertEqual(mixed["verdict"], "noch offen")
+        few = _plan_summary([{"plan": {"exit": "zeit", "net_pct": 5.0}}] * 3, CFG["trade_plan"])
+        self.assertIsNone(few["ci"])
+        self.assertEqual(few["verdict"], "zu wenig Daten")
+
+
 class BilanzEmptyPoolTest(unittest.TestCase):
     def test_empty_pool_without_candles_counts_as_rug(self):
         import csv
