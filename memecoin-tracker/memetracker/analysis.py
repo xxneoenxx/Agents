@@ -736,11 +736,16 @@ def report(outdir: str, cost: float = 0.052, delay: float = 60, train_until: Opt
         f"{pf_late['taken']} Trades, Endkapital {eur(pf_late['final'])} ({eur(pf_late['profit'])}).\n")
     result["budget_late_exit"] = pf_late
     cd_hours = float(DEFAULTS.get("alert_cooldown_hours") or 2)
-    pushed = run_trades(cooldown_hits(rows, cur_pred, cd_hours * 60), prices, **{**gross_kw, "exit_delay": 30})
+    push_hits = cooldown_hits(rows, cur_pred, cd_hours * 60)
+    pushed = run_trades(push_hits, prices, **{**gross_kw, "exit_delay": 30})
     pf_push = portfolio(pushed, budget=budget, stake=stake_plan, max_positions=plan["max_positions"], fee=fee)
+    skipped = len(push_hits) - len(pushed)
+    note = (f" {skipped} weitere Kaufsignale sind nicht gewertet, weil der Kursverlauf eine Lücke hatte oder die Daten "
+            "endeten (der erste Kurs nach einer Lücke wäre kein ehrlicher Verkaufskurs)." if skipped else "")
     add(f"So wie die Push-Nachrichten kommen (pro Coin höchstens ein Kaufsignal in {cd_hours:g} h, Verkauf 30 s nach "
-        f"der Nachricht): {pf_push['taken']} Trades, Endkapital {eur(pf_push['final'])} ({eur(pf_push['profit'])}).\n")
+        f"der Nachricht): {pf_push['taken']} Trades, Endkapital {eur(pf_push['final'])} ({eur(pf_push['profit'])}).{note}\n")
     result["budget_as_pushed"] = pf_push
+    result["as_pushed_skipped"] = skipped
     result["budget"] = {"rows": budget_rows, "plan": plan}
 
     # 6) Frühester Einstieg
@@ -879,7 +884,9 @@ def rule_check(root: str, days: int = 14, cooldown_min: float = 120, exit_delay:
         net = [t["gross"] - trade_cost(stake_eur * EUR_USD, t.get("entry_liq")) - (t.get("tax") or 0.0) / 100
                for t in trades]
         nets[name] = net
-        entry = {"rule": name, "n": len(net), "avg": statistics.mean(net) if net else None}
+        # Kaufsignale ohne vollständigen Kursverlauf (Lücke in der Aufzeichnung, Datenende) offen mitzählen
+        entry = {"rule": name, "n": len(net), "avg": statistics.mean(net) if net else None,
+                 "skipped": len(hits[name]) - len(trades)}
         if len(net) >= 5:
             entry["ci"] = _boot_ci(net)
         out.append(entry)
@@ -917,12 +924,13 @@ def time_day(ts: float) -> str:
 def rule_check_text(check: Dict[str, Any]) -> str:
     parts = []
     for r in check.get("rules") or []:
+        skipped = f", {r['skipped']} nicht wertbar (Kursverlauf lückenhaft)" if r.get("skipped") else ""
         if not r["n"]:
-            parts.append(f"{r['rule']}: keine Trades")
+            parts.append(f"{r['rule']}: keine Trades{skipped}")
             continue
         ci = r.get("ci")
         spread = f" (95 %: {ci[0] * 100:+.1f} bis {ci[1] * 100:+.1f} %)" if ci else ""
-        parts.append(f"{r['rule']}: {r['n']} Trades, Ø {r['avg'] * 100:+.1f} %{spread}".replace(".", ","))
+        parts.append(f"{r['rule']}: {r['n']} Trades, Ø {r['avg'] * 100:+.1f} %{spread}".replace(".", ",") + skipped)
     return " · ".join(parts) + ("\n" if parts else "") + check.get("verdict", "")
 
 

@@ -277,8 +277,33 @@ class RoundtripTest(unittest.TestCase):
         names = [r["rule"] for r in check["rules"]]
         self.assertEqual(names, ["v5", "v6?"])
         self.assertGreaterEqual(check["rules"][0]["n"], 1)
+        self.assertEqual(check["rules"][0]["skipped"], 0)
         self.assertIn("noch kein Kandidat sicher besser", check["verdict"])
         self.assertIn("v5:", rule_check_text(check))
+        self.assertNotIn("nicht wertbar", rule_check_text(check))
+
+    def test_rule_check_counts_signals_with_data_gap(self):
+        """Ein Kaufsignal, dessen Kursverlauf eine Lücke hat, zählt nicht als Trade, wird aber offen genannt."""
+        from memetracker.analysis import rule_check, rule_check_text
+        with tempfile.TemporaryDirectory() as tmp:
+            day = os.path.join(tmp, "2026-12-04")
+            os.makedirs(day)
+            now = time.time() - 3600
+            m = market_to_dict(make_market(price_change={"m5": 3, "h1": 45, "h6": 120, "h24": 120}))
+            rep = SafetyReport(checked=True)
+            rep.details.update({"holders": 2500, "top1_pct": 3.0, "top10_pct": 22.0})
+            key = m["chain"] + ":" + m["address"]
+            with open(os.path.join(day, "beobachtungen.jsonl"), "w") as fh:
+                fh.write(json.dumps({"ts": now, "scan": 1, "key": key, "stage": "deep", "signal": "BUY",
+                                     "momentum": 80, "attention": 70, "safety_score": 95, "failed": [],
+                                     "market": m, "safety": safety_to_dict(rep)}) + "\n")
+            with open(os.path.join(day, "kurse.jsonl"), "w") as fh:
+                for i in list(range(8)) + list(range(80, 120)):   # Aufzeichnung fällt nach 4 min für 36 min aus
+                    fh.write(json.dumps({"ts": now + i * 30, "key": key, "price": 1 + i * 0.01, "liq": 80_000}) + "\n")
+            check = rule_check(tmp, days=14)
+        v5 = check["rules"][0]
+        self.assertEqual((v5["n"], v5["skipped"]), (0, 1))
+        self.assertIn("v5: keine Trades, 1 nicht wertbar", rule_check_text(check))
 
 
 class LearningLogTest(unittest.TestCase):
