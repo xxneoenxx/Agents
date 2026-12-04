@@ -78,6 +78,7 @@ bei `check` siehst du die Liste mit ✅/❌, also genau, was erfüllt ist und wa
 | Nicht gerade fallend | in 5 min nicht mehr als −5 % | in 5 min nicht mehr als −5 % |
 | Alter (Rug-Phase vorbei) | mindestens 60 min | mindestens 3 Stunden |
 | Liquidität (kein dünner Pool) | ≥ 25.000 $ | ≥ 25.000 $ |
+| Token-Steuer (Kauf + Verkauf) | höchstens 2 % zusammen | höchstens 2 % zusammen |
 | Marktampel | nicht 🔴 rot | 🟢 grün |
 
 **Marktampel:** Bei jedem Scan schaut der Bot, wie sich alle etablierten Coins (älter als 1 Stunde,
@@ -96,6 +97,13 @@ gelaufen waren oder in den letzten 5 Minuten fielen, haben danach meist verloren
 
 **Warum mindestens 25.000 $ Liquidität?** Die schlimmsten Abstürze im Papiertest (−27 % bis −44 % in
 10 Minuten) kamen aus dünnen Pools. Dort kostet auch jeder Kauf und Verkauf mehr Slippage.
+
+**Warum höchstens 2 % Token-Steuer?** Manche Tokens ziehen bei jedem Kauf und Verkauf selbst eine Steuer ab,
+zusätzlich zur Fomo-Gebühr. In den Papiertests hatten rund 40 % der geprüften BNB-Coins und 17 % der Base-Coins
+eine, Solana-Coins praktisch nie. Beispiel NaiWa am 4. Dezember: 4 % beim Kauf und 4,1 % beim Verkauf, zusammen mit
+Fomo rund 12 % Kosten pro Trade. Aus +10,8 % im Papiertest wären so nur etwa +2,7 % geworden. Ein Trade bringt im
+Schnitt weniger, als so eine Steuer kostet. Die Auswertung rechnet Token-Steuern als Kosten mit
+(`signals.max_token_tax_pct`, `null` schaltet die Grenze ab).
 
 **Warum mindestens 1.000 Holder?** Unter 1.000 Holdern folgte im Papiertest in allen vier Phasen mit Rugs etwa
 dreimal so oft binnen 30 Minuten ein Rug (7,6 % statt 2,7 %). Auch $QFUD vom 3. Dezember hatte nur 876 Holder.

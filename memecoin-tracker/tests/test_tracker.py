@@ -431,6 +431,22 @@ class OutputTest(unittest.TestCase):
         self.assertIn("keine Kaufsignale", page)
         self.assertIn("nach 10 min verkaufen", page)
 
+    def test_token_tax_blocks_buy_signal(self):
+        """NaiWa (4.12.): 4 % Kauf- + 4,1 % Verkaufssteuer – mit Fomo rund 12 % Kosten pro Trade: kein Kaufsignal."""
+        market = hyped_market(created_at_ms=int(time.time() * 1000) - 90 * 60 * 1000)
+        ok = evaluate(market, clean_report(holders=5000), CFG, GREEN)
+        self.assertEqual(ok.signal, "BUY")
+        taxed_rep = clean_report(holders=5000)
+        taxed_rep.details.update({"buy_tax": 4.0, "sell_tax": 4.1})
+        taxed = evaluate(market, taxed_rep, CFG, GREEN)
+        self.assertNotIn(taxed.signal, ("BUY", "STRONG_BUY"))
+        item = next(c for c in taxed.checklist if c["key"] == "steuer")
+        self.assertFalse(item["ok"])
+        self.assertEqual(item["value"], "8,1 % (Kauf 4,0 + Verkauf 4,1)")
+        small = clean_report(holders=5000)
+        small.details.update({"buy_tax": 1.0, "sell_tax": 1.0})
+        self.assertEqual(evaluate(market, small, CFG, GREEN).signal, "BUY")   # 2 % zusammen ist noch erlaubt
+
     def test_telegram_buy_contains_plan(self):
         ev = evaluate(hyped_market(created_at_ms=int(time.time() * 1000) - 90 * 60 * 1000),
                       clean_report(holders=5000), CFG, GREEN)

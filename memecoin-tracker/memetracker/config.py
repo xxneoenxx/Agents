@@ -106,6 +106,10 @@ DEFAULTS: Dict[str, Any] = {
         "min_age_minutes_strong": 180,
         # Dünne Pools: im Papiertest die schlimmsten Abstürze, dazu mehr Slippage -> erst ab 25.000 $ Liquidität
         "min_liquidity_usd": 25_000,
+        # Token-Steuer (Kauf + Verkauf) kommt zur Fomo-Gebühr dazu. Viele BNB- (40 %) und Base-Coins (17 %) haben
+        # eine, z. B. NaiWa am 4.12.: 4 % + 4,1 % – zusammen mit Fomo rund 12 % Kosten pro Trade, mehr als ein Trade im
+        # Schnitt bringt. Darüber kein Kaufsignal (None schaltet ab).
+        "max_token_tax_pct": 2,
         # Marktampel: Median der 1h-Kursänderung aller etablierten Coins im Scan
         "market": {
             "red_below_h1_pct": -2,       # darunter: rot -> keine Kaufsignale (fallender Meme-Markt)

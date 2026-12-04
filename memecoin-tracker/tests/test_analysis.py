@@ -101,6 +101,20 @@ class RuleTest(unittest.TestCase):
         base.update(kw)
         return base
 
+    def test_token_tax_counts_as_cost_and_limits_v5(self):
+        from memetracker.analysis import CURRENT_BUY_RULE, run_trades
+        probe = self.feature(top1=5, top10=30, chain="solana", tax=0.0)
+        self.assertTrue(matches(probe, CURRENT_BUY_RULE))
+        self.assertTrue(matches({**probe, "tax": 2.0}, CURRENT_BUY_RULE))
+        self.assertFalse(matches({**probe, "tax": 8.1}, CURRENT_BUY_RULE))   # NaiWa: 4 % + 4,1 %
+        # Kosten: Netto-Ertrag sinkt um die Steuer
+        t0 = 1_796_400_000
+        series = [(t0 + i * 30, 1.0 + (0.1 if i >= 4 else 0), 50_000) for i in range(80)]
+        hit = self.feature(key="solana:A", ts=t0, tax=8.0)
+        plain = run_trades([{**hit, "tax": 0.0}], {"solana:a": series}, delay=60, cost=0.02, horizon_min=10)
+        taxed = run_trades([hit], {"solana:a": series}, delay=60, cost=0.02, horizon_min=10)
+        self.assertAlmostEqual(plain[0]["net"] - taxed[0]["net"], 0.08)
+
     def test_current_rule(self):
         self.assertTrue(matches(self.feature(), V1_BUY_RULE))
         for bad in ({"holders": 100}, {"danger": True}, {"h1": 350}, {"upb": 10}, {"stage": "rejected"},

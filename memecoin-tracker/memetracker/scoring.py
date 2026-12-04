@@ -274,6 +274,14 @@ def decide(m: Market, mom: int, parts: Dict[str, float], att: int, facts: Dict[s
     light_txt = LIGHT_LABELS[light] + (f" ({med:+.1f} %/h)" if med is not None else "")
     checklist.append(item("markt", "Marktampel", light != "rot", light_txt,
                           f"nicht rot (Markt ≥ {s['market']['red_below_h1_pct']} %/h)"))
+    max_tax = s.get("max_token_tax_pct")
+    if max_tax is not None:
+        buy_tax, sell_tax = safety.details.get("buy_tax"), safety.details.get("sell_tax")
+        tax = (buy_tax or 0.0) + (sell_tax or 0.0)
+        tax_txt = (f"{tax:.1f} % (Kauf {buy_tax or 0:.1f} + Verkauf {sell_tax or 0:.1f})".replace(".", ",")
+                   if buy_tax is not None or sell_tax is not None else "keine bekannt")
+        checklist.append(item("steuer", "Token-Steuer (kommt zur Fomo-Gebühr dazu)", tax <= max_tax, tax_txt,
+                              f"≤ {max_tax:g} % zusammen"))
     strong_extra = [
         item("st_sicherheit", "Sicherheit (stark)", safe >= s["strong"]["safety"], f"{safe}/100", f"≥ {s['strong']['safety']}"),
         item("st_momentum", "Momentum (stark)", mom >= s["strong"]["momentum"], f"{mom}/100", f"≥ {s['strong']['momentum']}"),

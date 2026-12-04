@@ -77,6 +77,7 @@
     "min_age_minutes": 60,
     "min_age_minutes_strong": 180,
     "min_liquidity_usd": 25000,
+    "max_token_tax_pct": 2,
     "market": {
       "red_below_h1_pct": -2,
       "green_from_h1_pct": 0,

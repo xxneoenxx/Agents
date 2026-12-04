@@ -116,6 +116,8 @@ def features(row: Dict[str, Any]) -> Dict[str, Any]:
         "scan": row.get("scan"), "market_h1": row.get("market_h1"),
         "top1": details.get("top1_pct"), "top10": details.get("top10_pct"), "insider_pct": details.get("insider_pct"),
         "news": (row.get("news") or {}).get("term"),
+        # Token-Steuer Kauf + Verkauf in % (kommt zur Fomo-Gebühr dazu)
+        "tax": (details.get("buy_tax") or 0.0) + (details.get("sell_tax") or 0.0),
     }
 
 
@@ -278,7 +280,7 @@ V4_BUY_RULE = {**V3_BUY_RULE, "min_liq": 25_000}
 # v5 (nach Phase 5): dazu keine verdächtig flache Verteilung (größter Wallet < 2 % und Top-10 < 15 %) und mindestens
 # 1.000 Holder. Im Bot ist die Verteilung die Sicherheitsprüfung FLAT (Gefahr ⛔); hier wird sie aus den
 # gespeicherten Holder-Daten nachgerechnet.
-CURRENT_BUY_RULE = {**V4_BUY_RULE, "no_flat": True, "min_holders": 1000}
+CURRENT_BUY_RULE = {**V4_BUY_RULE, "no_flat": True, "min_holders": 1000, "max_tax": 2.0}
 RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", V4_BUY_RULE), ("v5", CURRENT_BUY_RULE))
 # Kandidaten, die erst auf neuen Daten (Lerndaten des Servers) beweisen müssen, dass sie besser sind.
 # v6?: v3 ohne Rug-Risiko "hoch" (kein ⛔, keine verdächtige Verteilung, weniger als 3 Rug-Warnzeichen). Auf den
@@ -305,7 +307,8 @@ def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
             and le(f["mcap"], rule.get("max_mcap"))
             and (f.get("market_h1") is None or ge(f["market_h1"], rule.get("min_market")))
             and not (rule.get("no_flat") and is_flat(f))
-            and not (rule.get("no_high_risk") and high_risk(f)))
+            and not (rule.get("no_high_risk") and high_risk(f))
+            and le(f.get("tax") or 0.0, rule.get("max_tax")))
 
 
 def first_hits(rows: Iterable[Dict[str, Any]], predicate) -> List[Dict[str, Any]]:
@@ -348,7 +351,8 @@ def run_trades(hits: List[Dict[str, Any]], prices, **kw) -> List[Dict[str, Any]]
     for f in hits:
         t = simulate(prices.get(f["key"].lower(), []), f["ts"], **kw)
         if t:
-            trades.append({**f, **t})
+            tax = (f.get("tax") or 0.0) / 100  # Token-Steuer ist ein fester Kostenanteil wie die Gebühr
+            trades.append({**f, **t, "net": t["net"] - tax})
     return trades
 
 
@@ -477,7 +481,7 @@ def portfolio(trades: List[Dict[str, Any]], budget: float = 100.0, stake: float 
         if len(open_pos) >= max_positions or size < min(stake, min_stake) - 1e-9:
             skipped += 1
             continue
-        cost = trade_cost(size * eur_usd, t.get("entry_liq") or t.get("liq"), fee)
+        cost = trade_cost(size * eur_usd, t.get("entry_liq") or t.get("liq"), fee) + (t.get("tax") or 0.0) / 100
         payout = max(0.0, size * (1 + t["gross"]) - size * cost)
         fees_paid += size * cost
         cash -= size
@@ -566,7 +570,8 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     add("v1 = vor dem Papiertest · v2 = nach Phase 1 (ab 60 min Alter, Marktampel nicht rot, ≥ 200 Käufer/h, "
         "höchstens +200 %/h) · v3 = nach Phase 2 (dazu Momentum ≥ 70, höchstens +100 %/h, in den letzten 5 min nicht "
         "gefallen, ≥ 100 Käufer/h) · v4 = nach Phase 3 (dazu ≥ 25.000 $ Liquidität) · v5 = nach Phase 5 (dazu keine "
-        "verdächtig gleichmäßige Verteilung: größter Wallet < 2 % und Top-10 < 15 %, und mind. 1.000 Holder). "
+        "verdächtig gleichmäßige Verteilung: größter Wallet < 2 % und Top-10 < 15 %, mind. 1.000 Holder und "
+        "höchstens 2 % Token-Steuer für Kauf + Verkauf). Token-Steuern zählen in allen Ergebnissen als Kosten. "
         f"Ausstieg nach Handelsplan – {plan_text(plan)}. "
         "„Wiedereinstieg“: Ein Coin darf nach dem Verkauf erneut gekauft werden, wenn er noch alle Punkte erfüllt.\n")
     cd_min = float(DEFAULTS.get("alert_cooldown_hours") or 2) * 60
@@ -796,7 +801,8 @@ def rule_check(root: str, days: int = 14, cooldown_min: float = 120, exit_delay:
     nets: Dict[str, List[float]] = {}
     for name, rule in (("v5", CURRENT_BUY_RULE),) + tuple(CANDIDATE_RULES):
         trades = run_trades(cooldown_hits(rows, lambda f, r=rule: matches(f, r), cooldown_min), prices, **kw)
-        net = [t["gross"] - trade_cost(stake_eur * EUR_USD, t.get("entry_liq")) for t in trades]
+        net = [t["gross"] - trade_cost(stake_eur * EUR_USD, t.get("entry_liq")) - (t.get("tax") or 0.0) / 100
+               for t in trades]
         nets[name] = net
         entry = {"rule": name, "n": len(net), "avg": statistics.mean(net) if net else None}
         if len(net) >= 5:
