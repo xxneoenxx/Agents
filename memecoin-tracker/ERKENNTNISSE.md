@@ -295,9 +295,9 @@ Signal je Coin in 2 h, Verkauf 30 s nach der Meldung, Fomo-Gebühr):
 | v4 → v5 (nach Phase 5) | Phase 6 | 6 Trades, Ø −3,6 % | 5 Trades, Ø −4,9 % | schlechter |
 
 **Phase 6 als Test auf neuen Daten (06:29–08:17 und 11:41–14:05 Uhr):** v5 kam wie die Pushs auf 5 Trades mit
-im Schnitt −5,0 % nach Kosten (100 € → 96,36 €), alle durch die 10-Minuten-Grenze beendet. Über alle sechs Phasen
-steht v5 bei 12 Trades und +7,4 % je Trade (113,33 €), aber dieser Gewinn stammt aus den Phasen, auf denen die Regel
-eingestellt wurde. Ein Vorteil auf neuen Daten ist damit **nicht** gezeigt. Bestätigt hat sich dagegen die
+im Schnitt −5,0 % nach Kosten (100 € → 96,36 €; mit Pool-Gebühr −5,9 %), alle durch die 10-Minuten-Grenze beendet.
+Über alle sechs Phasen steht v5 bei 12 Trades und +7,4 % je Trade (113,33 €; mit Pool-Gebühr +6,4 %, 111,53 €),
+aber dieser Gewinn stammt aus den Phasen, auf denen die Regel eingestellt wurde. Ein Vorteil auf neuen Daten ist damit **nicht** gezeigt. Bestätigt hat sich dagegen die
 Rug-Erkennung: Ampel „hoch“ 54 Coins mit 16 Rugs, „mittel“ 24 mit 3, „niedrig“ 11 ohne Rug.
 
 **Folgerung:** Schwellen auf wenigen Trades nachzuschärfen hat auf neuen Daten nicht zuverlässig geholfen. Belastbar
