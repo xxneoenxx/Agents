@@ -334,14 +334,29 @@ Signal je Coin in 2 h, Verkauf 30 s nach der Meldung, Fomo-Gebühr):
 
 **Phase 6 als Test auf neuen Daten (06:29–08:17 und 11:41–14:05 Uhr):** v5 kam wie die Pushs auf 5 Trades mit
 im Schnitt −5,0 % nach Kosten (100 € → 96,36 €; mit Pool-Gebühr −5,9 %), alle durch die 10-Minuten-Grenze beendet.
-Über alle sechs Phasen steht v5 bei 12 Trades und +7,4 % je Trade (113,33 €; mit Pool-Gebühr +6,4 %, 111,53 €),
-aber dieser Gewinn stammt aus den Phasen, auf denen die Regel eingestellt wurde. Ein Vorteil auf neuen Daten ist
-damit **nicht** gezeigt. Bestätigt hat sich dagegen die Rug-Erkennung: Ampel „hoch“ 54 Coins mit 16 Rugs, „mittel“
+Über alle sechs Phasen stand v5 bei 12 Trades und +7,4 % je Trade (113,33 €; mit Pool-Gebühr +6,4 %, 111,53 €),
+aber dieser Gewinn stammte aus den Phasen, auf denen die Regel eingestellt wurde. Ein Vorteil auf neuen Daten ist
+damit **nicht** gezeigt. **Korrektur (abends):** Mit der Prüfung auf Datenlücken (siehe unten) sind es über die
+sechs Phasen nur noch 10 Trades mit −0,9 % je Trade (98,63 €). Bestätigt hat sich dagegen die Rug-Erkennung: Ampel „hoch“ 54 Coins mit 16 Rugs, „mittel“
 24 mit 3, „niedrig“ 11 ohne Rug.
 
-**Woran das Plus hängt:** Über alle sechs Phasen (wie die Pushs, alle Kosten) kommt v5 auf 12 Trades mit
+**Woran das Plus hing:** Über alle sechs Phasen (wie die Pushs, alle Kosten) kam v5 auf 12 Trades mit
 zusammen +77 Prozentpunkten – davon +105 aus nur zwei Trades (+56 % und +49 %, beide am 3.12. am Kursziel). Ohne
-diese zwei liegt v5 bei −2,8 % je Trade, der Kandidat v6? bei −0,5 %, v3 bei −6,2 %. Die Regeln leben von seltenen
+diese zwei lag v5 bei −2,8 % je Trade, der Kandidat v6? bei −0,5 %, v3 bei −6,2 %.
+
+**Korrektur: Datenlücken im Kursverlauf.** Wenn die Aufzeichnung pausiert (Ende einer Testphase, Ausfall der
+Testumgebung), nahm die Simulation den ersten Kurs nach der Pause als Verkaufskurs. Seit dem Abend wird ein Trade
+nicht gewertet, wenn sein 10-Minuten-Fenster eine Lücke von mehr als 3 Minuten enthält. Anders als zuerst notiert
+ändert das auch den 3.12.: Bei v5 fallen zwei Kaufsignale heraus. Bei **q/acc** (+29,9 %) lag der Verkauf in der
+Pause zwischen Phase 2 und 3, der Kurs dafür war erst 10 Minuten später gemessen. Bei **PQC** (+56 %) waren Ziel
+und Verkauf sogar vor der Pause erreicht. Die Prüfung verwirft trotzdem jedes Fenster mit Lücke gleich, denn
+behielte sie nur die früh beendeten Trades, blieben vor allem Ziel- und Notbremsen-Treffer übrig (Verzerrung). Alle
+vier bisher so verworfenen Signale (zwei am 3.12., zwei über die Ausfälle in Phase 7) wären ohne Prüfung im Plus
+gewesen: Coins, die in einer Pause abstürzen, fallen eher aus der Beobachtung, steigende bleiben drin. Außerdem
+rückte in meinen Hilfsskripten nach einem nicht wertbaren Signal ein späteres Signal desselben Coins nach, das es
+live wegen der 2-Stunden-Sperre nie gegeben hätte (die offizielle Auswertung zählte schon richtig). Beides
+korrigiert: **v5 über sechs Phasen 10 Trades, −0,9 % je Trade (98,63 €)**, am 3.12. 5 Trades mit +4,0 %, getragen
+von einem einzigen Treffer (S-CLAUDIA +49 %). Die Regeln leben von seltenen
 großen Treffern; auf breiter Basis erreichen nur rund 1,5 % der Einstiege das Ziel +50 %. Zwei solche Treffer in
 12 Trades sind eher Glück als Können. In der Zerlegung (mit Wiedereinstiegen, 6 Phasen) kosten Gebühren und
 Slippage rund 5,8 % je Trade, Rugs rund 2 %, die übrigen Trades liegen um null.

@@ -478,6 +478,9 @@ beobachtet, 73 tief geprüft. Alle Zahlen mit Fomo-Gebühr (4,2 % je Trade) und 
   viel zu dünn für eine Aussage.
 - **Alle 6 Phasen live-nah:** v5 12 Trades, +7,4 % je Trade nach Kosten, 100 € → 113,33 € (95-%-Spanne −5,8 bis
   +22,2 % je Trade). Der Gewinn stammt aus den Phasen 1–4, auf denen die Regel eingestellt wurde.
+  **Korrigiert (abends):** Mit Pool-Gebühr und der Prüfung auf Datenlücken 10 Trades, −0,9 % je Trade,
+  100 € → 98,63 €. Zwei Gewinner vom 3.12. (PQC +56 %, q/acc +29,9 %) lagen mit ihrem 10-Minuten-Fenster über der
+  Pause zwischen zwei Phasen, siehe [`ERKENNTNISSE.md`](ERKENNTNISSE.md), Abschnitt 8.
 
 ### 5. Ausstieg und Einstieg auf breiter Basis
 
