@@ -24,15 +24,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, webpush
-from .alerts import (AlertState, TargetWatch, compute_bilanz, daily_summary, dispatch_signals, dispatch_targets,
-                     send_telegram)
+from .alerts import (AlertState, TargetWatch, _plan_cache_path, compute_bilanz, daily_summary, dispatch_signals,
+                     dispatch_targets, send_telegram)
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import buy_deadline, count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
 from .news import NewsTracker, dispatch_news, update_news
 from .forwardtest import LiveRecorder
-from .journal import Journal
+from .journal import Journal, plan_compare
 from .wallets import WalletRadar
 from .scoring import RUG_WARNING_PREFIX
 
@@ -341,7 +341,19 @@ class AppContext:
         for p in positions:  # die Ausstiegs-Prüfung kennt den letzten Kurs auch für Coins außerhalb des Scans
             if p.get("price_now") and p.get("chain") and p.get("address"):
                 prices[f"{p['chain']}:{p['address']}".lower()] = p["price_now"]
-        return self.journal.summary(prices)
+        out = self.journal.summary(prices)
+        with self.journal.lock:
+            closed = [self.journal.result(t) for t in self.journal.trades if t.get("sell_ts")]
+        out["vs_plan"] = plan_compare(closed, self._plan_cache())
+        return out
+
+    def _plan_cache(self) -> Dict[str, Any]:
+        path = _plan_cache_path(self.cfg)
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                return json.load(fh) or {}
+        except (OSError, ValueError):
+            return {}
 
     def set_positions(self, positions: List[Dict[str, Any]]) -> None:
         """Laufende Signale (Countdown bis zum Verkauf laut Plan) in die App-Daten übernehmen."""

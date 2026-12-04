@@ -290,6 +290,9 @@ Wie schnell du wirklich bist und was nach Fomo-Gebühr und Slippage übrig bleib
 3. In der **Bilanz** zeigt „📓 Dein Tagebuch“: abgeschlossene Trades, Ø Ergebnis netto, Summe in €, wie viele
    Sekunden nach der Push du im Median gekauft hast (und wie oft später als 60 s), Haltedauer und Trefferquote.
    Vertippt? Der neueste Eintrag lässt sich zurücknehmen.
+4. **„Du gegen den Plan“:** Für Trades zu einer Kauf-Push vergleicht die Bilanz dein Ergebnis mit dem Ergebnis nach
+   Plan für dieselbe Push. Liegt dein Ergebnis deutlich darunter, kostet die Ausführung (Zeitpunkt, Slippage,
+   Bauchgefühl) Geld, nicht die Signale.
 
 Warum das wichtig ist: Der Backtest rechnet mit Kauf nach 60 Sekunden, Verkauf 30 Sekunden nach der Meldung und
 geschätzter Slippage. Erst das Tagebuch zeigt, ob der Plan bei dir so funktioniert wie im Backtest und was nach

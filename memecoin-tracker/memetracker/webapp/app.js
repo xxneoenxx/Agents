@@ -640,8 +640,15 @@ function journalBox(j) {
       ${i === 0 ? `<button class="linkbtn" data-action="j-undo" data-id="${esc(r.id)}">${r.sell_ts ? 'Verkauf' : 'Kauf'} zurücknehmen</button>` : ''}</div>
       <div class="chg ${cls(r.net == null ? (r.gain_now == null ? null : r.gain_now * 100) : r.net * 100)}">${r.net != null ? pct(r.net * 100) : r.gain_now != null ? pct(r.gain_now * 100) : '–'}</div>
     </div>`).join('');
+  const vp = j.vs_plan || {};
+  const compare = vp.n ? `<div class="panel"><p><b>Du gegen den Plan</b> (dieselben ${esc(vp.n)} Kaufsignale): du Ø
+    <span class="${cls(vp.real_avg * 100)}">${pct(vp.real_avg * 100)}</span>, Plan Ø
+    <span class="${cls(vp.plan_avg * 100)}">${pct(vp.plan_avg * 100)}</span> → deine Ausführung
+    ${vp.gap >= 0 ? 'bringt' : 'kostet'} <b>${pct(Math.abs(vp.gap) * 100).replace('+', '')}</b> je Trade.</p>
+    <p class="note">Liegt das deutlich im Minus, liegt es an Zeitpunkt, Slippage oder Bauchgefühl, nicht an den Signalen.</p></div>` : '';
   return `<h3 class="section-title">📓 Dein Tagebuch</h3>
   ${tiles}
+  ${compare}
   <div class="panel">${rows}
     <p class="note">Plan: kaufen bis ${esc(secs(plan.max_entry_delay_s))} nach der Push (${esc(late)}), spätestens nach ${esc(secs(plan.max_hold_s))} verkaufen. „Erlös aus Fomo“ ist exakt, „geschätzt“ rechnet mit den Kursen beim Tippen plus Fomo-Gebühr und Slippage.</p>
   </div>`;

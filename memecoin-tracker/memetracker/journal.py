@@ -172,3 +172,32 @@ class Journal:
             parts.append(f"Kauf im Median {statistics.median(delays):.0f} s nach der Push")
         return " · ".join(parts)
 
+
+def plan_compare(trades: List[Dict[str, Any]], plan_cache: Dict[str, Any], tolerance_s: float = 180) -> Dict[str, Any]:
+    """Deine abgeschlossenen Trades gegen das Ergebnis nach Plan für dieselbe Kauf-Push.
+
+    ``plan_cache``: gespeicherte Bilanz-Ergebnisse, Schlüssel "chain:adresse@JJJJ-MM-TT HH:MM:SS" (Ortszeit der Push).
+    Zugeordnet wird über den Coin und die Zeit der Push (± ``tolerance_s``)."""
+    by_key: Dict[str, List[Any]] = {}
+    for ck, out in plan_cache.items():
+        if not isinstance(out, dict) or out.get("net_pct") is None or "@" not in ck:
+            continue
+        key, when = ck.rsplit("@", 1)
+        try:
+            ts = time.mktime(time.strptime(when[:19], "%Y-%m-%d %H:%M:%S"))
+        except ValueError:
+            continue
+        by_key.setdefault(key.lower(), []).append((ts, out["net_pct"] / 100))
+    pairs = []
+    for t in trades:
+        if t.get("net") is None or not t.get("signal_ts"):
+            continue
+        best = min(by_key.get(t["key"], []), key=lambda x: abs(x[0] - t["signal_ts"]), default=None)
+        if best and abs(best[0] - t["signal_ts"]) <= tolerance_s:
+            pairs.append((t["net"], best[1]))
+    if not pairs:
+        return {"n": 0}
+    real = statistics.mean(a for a, _ in pairs)
+    planned = statistics.mean(b for _, b in pairs)
+    return {"n": len(pairs), "real_avg": real, "plan_avg": planned, "gap": real - planned}
+

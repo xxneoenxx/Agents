@@ -93,6 +93,26 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(s["trades"][0]["symbol"], "OPEN")  # neueste zuerst
 
 
+class PlanCompareTest(unittest.TestCase):
+    def test_trades_are_matched_to_the_same_push(self):
+        from memetracker.journal import plan_compare
+        t_push = time.mktime((2026, 12, 4, 14, 0, 0, 0, 0, -1))
+        key = f"solana:{ADDR}".lower()
+        cache = {f"solana:{ADDR}@2026-12-04 14:00:00": {"exit": "zeit", "net_pct": 3.0},
+                 f"solana:{ADDR}@2026-12-04 18:00:00": {"exit": "zeit", "net_pct": -20.0},   # spätere Push, anderer Trade
+                 "solana:Anders1111111111111111111111111111@2026-12-04 14:00:00": {"exit": "zeit", "net_pct": 50.0},
+                 f"solana:{ADDR}@2026-12-04 19:00:00": {"exit": "keine_daten", "net_pct": None}}
+        trades = [{"key": key, "signal_ts": t_push + 20, "net": -0.02},       # 20 s Uhrzeit-Abweichung: passt
+                  {"key": key, "signal_ts": t_push + 3600, "net": 0.10},      # keine Push in der Nähe
+                  {"key": key, "signal_ts": None, "net": 0.05}]               # ohne Push
+        out = plan_compare(trades, cache)
+        self.assertEqual(out["n"], 1)
+        self.assertAlmostEqual(out["real_avg"], -0.02)
+        self.assertAlmostEqual(out["plan_avg"], 0.03)
+        self.assertAlmostEqual(out["gap"], -0.05)
+        self.assertEqual(plan_compare([], cache), {"n": 0})
+
+
 class DayTextTest(unittest.TestCase):
     def test_day_text_for_daily_report(self):
         j = Journal("", PLAN)
