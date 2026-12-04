@@ -24,8 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, webpush
-from .alerts import (AlertState, TargetWatch, _plan_cache_path, compute_bilanz, daily_summary, dispatch_signals,
-                     dispatch_targets, read_log, send_telegram)
+from .alerts import (AlertState, TargetWatch, _plan_cache_path, _plan_summary_all, compute_bilanz, daily_summary,
+                     dispatch_signals, dispatch_targets, read_log, send_telegram, track_record_line)
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import buy_deadline, count, pct, plan_text, usd
@@ -91,7 +91,8 @@ RUG_WARNINGS_IN_PUSH = 3
 RISK_EMOJI = {"niedrig": "🟢", "mittel": "🟡", "hoch": "🔴"}
 
 
-def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None, now: Optional[float] = None) -> Dict[str, Any]:
+def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None, now: Optional[float] = None,
+                 record: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     m = ev.market
     first_reason = ev.reasons[0] if ev.reasons else ""
     body = (f"{CHAINS[m.chain]['label']} · Chance {ev.chance} · {count(ev.attention_facts.get('holders'))} Holder · "
@@ -103,6 +104,9 @@ def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None, now: Opt
         if deadline:
             body += f"\n⏱️ Kaufen nur bis {deadline} ({plan['max_entry_delay_seconds']:g} s)"
         body += f"\n{plan_text(plan, short=True)}"
+        line = track_record_line(record)
+        if line:
+            body += f"\n{line}"
         warn = sum(1 for c in ev.cautions if c.startswith(RUG_WARNING_PREFIX))
         if warn >= RUG_WARNINGS_IN_PUSH:
             body += f"\n⚠️ {warn} Rug-Warnzeichen – Details in der App"
@@ -126,6 +130,7 @@ class PushManager:
         self.path = cfg["push_subscriptions"]
         self.contact = cfg["server"]["push_contact"]
         self.plan = cfg.get("trade_plan")
+        self.track_record: Optional[Dict[str, Any]] = None   # bisherige Bilanz nach Plan, setzt die Scan-Schleife
         self.lock = threading.Lock()
         self.available = webpush.AVAILABLE
         self.reason = webpush.IMPORT_ERROR
@@ -188,7 +193,7 @@ class PushManager:
         return status, text
 
     def notify(self, ev: Evaluation) -> int:
-        return self.notify_payload(push_payload(ev, self.plan), ev.signal)
+        return self.notify_payload(push_payload(ev, self.plan, record=self.track_record), ev.signal)
 
     def notify_payload(self, payload: Dict[str, Any], signal: str) -> int:
         """Schickt eine Nachricht an alle Geräte, die Signale dieser Stufe abonniert haben."""
@@ -533,8 +538,10 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             ctx.recorder.record(result)
             ctx.set_payload(build_payload(result, ctx.news))
             on_result(result)
+            record = _plan_summary_all(ctx.cfg, ctx.cfg.get("trade_plan") or {})  # nur Datei lesen, billig
+            ctx.push.track_record = record
             sent = dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,
-                                    push=ctx.push, say=say)
+                                    push=ctx.push, say=say, record=record)
             dispatch_news(ctx.news, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push, say=say)
             ctx.apply_watch_ops()
             dispatch_targets(watch, ctx.scanner.dex, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push,

@@ -57,7 +57,18 @@ class AlertState:
             json.dump({"alerted": self.data}, fh, indent=1)
 
 
-def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> str:
+def track_record_line(record: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Bisherige Bilanz nach Plan (alle bewerteten Kaufsignale) für die Kauf-Meldung – damit man im Moment der
+    Entscheidung sieht, wie die Signale bisher wirklich liefen."""
+    if not record or not record.get("count"):
+        return None
+    avg = f"{record['avg_net']:+.1f}".replace(".", ",")
+    note = " – noch wenig Daten" if record["count"] < 30 else ""
+    return f"📈 Bisher nach Plan: {record['count']} Trades, Ø {avg} % nach Kosten{note}"
+
+
+def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None,
+                  record: Optional[Dict[str, Any]] = None) -> str:
     m = ev.market
     s = ev.safety
     e = html.escape
@@ -92,6 +103,9 @@ def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> str:
             lines.append(f"⏱️ <b>Kaufen nur bis {deadline}</b> ({plan['max_entry_delay_seconds']:g} s nach dem Signal, "
                          "so ist der Plan getestet).")
         lines.append(f"🎯 {e(plan_text(plan))}")
+        line = track_record_line(record)
+        if line:
+            lines.append(e(line))
     lines.append(f"\nAdresse (tippen = kopieren, dann in Fomo suchen):\n<code>{e(m.address)}</code>")
     links = [f'<a href="{e(m.url)}">DexScreener</a>'] if m.url else []
     if s:
@@ -141,7 +155,8 @@ def read_log(path: str) -> List[Dict[str, str]]:
 
 def dispatch_signals(evaluations: Iterable[Evaluation], cfg: Dict[str, Any], state: AlertState, http: HttpClient,
                      telegram: bool = False, push: Any = None,
-                     say: Callable[[str, bool], None] = lambda msg, err: None) -> List[Evaluation]:
+                     say: Callable[[str, bool], None] = lambda msg, err: None,
+                     record: Optional[Dict[str, Any]] = None) -> List[Evaluation]:
     """Neue Kaufsignale ins Logbuch schreiben und per Telegram/Push melden.
 
     ``push`` ist ein Objekt mit ``notify(ev) -> int`` (Anzahl erreichter Geräte), z. B. der PushManager
@@ -157,7 +172,7 @@ def dispatch_signals(evaluations: Iterable[Evaluation], cfg: Dict[str, Any], sta
             continue
         log_signal(cfg["signal_log"], ev)
         if telegram:
-            err = send_telegram(http, tg["bot_token"], tg["chat_id"], telegram_text(ev, cfg.get("trade_plan")))
+            err = send_telegram(http, tg["bot_token"], tg["chat_id"], telegram_text(ev, cfg.get("trade_plan"), record))
             say(f"Telegram-Fehler: {err}" if err else f"→ Telegram-Alarm gesendet: ${ev.market.symbol}", bool(err))
         if push is not None:
             reached = push.notify(ev)

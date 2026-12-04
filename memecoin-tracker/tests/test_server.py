@@ -195,6 +195,17 @@ class SecretsAndPushManagerTest(TempDirTest):
         self.assertIn("SL −25 %", payload["body"])
         self.assertNotIn("TP", payload["body"])  # kein fester Take-Profit im Plan
 
+    def test_buy_payload_shows_track_record(self):
+        ev = evaluate(make_market(), clean_report(), self.cfg)
+        ev.signal = "BUY"
+        few = push_payload(ev, self.cfg["trade_plan"], record={"count": 12, "avg_net": -1.25})
+        self.assertIn("📈 Bisher nach Plan: 12 Trades, Ø -1,2 % nach Kosten – noch wenig Daten", few["body"])
+        many = push_payload(ev, self.cfg["trade_plan"], record={"count": 120, "avg_net": 2.0})
+        self.assertIn("📈 Bisher nach Plan: 120 Trades, Ø +2,0 % nach Kosten", many["body"])
+        self.assertNotIn("wenig Daten", many["body"])
+        self.assertNotIn("Bisher nach Plan", push_payload(ev, self.cfg["trade_plan"])["body"])  # noch nichts bewertet
+        self.assertLess(len(json.dumps(few).encode()), 1500)
+
     def test_dispatch_pushes_once(self):
         class FakePush:
             def __init__(self):

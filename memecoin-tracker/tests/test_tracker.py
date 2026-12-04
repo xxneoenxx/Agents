@@ -485,6 +485,8 @@ class OutputTest(unittest.TestCase):
         self.assertRegex(text, r"Kaufen nur bis \d\d:\d\d:\d\d</b> \(60 s nach dem Signal, so ist der Plan getestet\)")
         watch = evaluate(make_market(price_change={"m5": 1, "h1": -3, "h6": 1, "h24": 1}), clean_report(), CFG)
         self.assertNotIn("🎯", telegram_text(watch, CFG["trade_plan"]))
+        rec = telegram_text(ev, CFG["trade_plan"], {"count": 40, "avg_net": 1.5})
+        self.assertIn("📈 Bisher nach Plan: 40 Trades, Ø +1,5 % nach Kosten", rec)
 
     def test_plan_text_with_and_without_take_profit(self):
         plan = dict(CFG["trade_plan"])
