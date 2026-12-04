@@ -79,6 +79,7 @@ money cash pay pays paid cost costs tax taxes billions millions trillions value 
 upgrade upgrades plan plans protections protection quantum-safe resistant safe cyber encryption cryptography crypto's
 digital assets asset network networks protocol protocols wallet wallets miner miners mining treasury reserve
 coinbase binance kraken bybit okx bitget kucoin wrapped bridged stablecoin stablecoins usdc usdt tether circle
+immediate immediately sudden suddenly rapid quick quickly fast faster slow slower full fully final finally early
 """.split())
 # Kurze Begriffe, die trotzdem zählen
 SHORT_OK: Set[str] = {"ai", "agi", "ufo", "uap", "nft", "cat", "dog", "ape", "elon", "x"}
@@ -178,10 +179,16 @@ def parse_rss(text: str, source: str, kind: str) -> List[Headline]:
 
 
 def spike_from_search(headlines: List[Headline], now: Optional[float] = None) -> Tuple[int, float]:
-    """(Schlagzeilen der letzten 24 h, Verhältnis zum Tagesschnitt der 6 Tage davor)."""
+    """(Schlagzeilen der letzten 24 h, Verhältnis zum Tagesschnitt der 6 Tage davor).
+
+    Google News liefert höchstens 100 Treffer. Liegen (fast) alle in den letzten 24 h, ist der Begriff ein Dauerthema
+    wie "AI" oder ein riesiges Ereignis – der Wochenschnitt ist dann nicht messbar, das Verhältnis zählt als 0.
+    """
     now = time.time() if now is None else now
     recent = sum(1 for h in headlines if h.ts and now - h.ts <= 86400)
     before = sum(1 for h in headlines if h.ts and 86400 < now - h.ts <= 7 * 86400)
+    if len(headlines) >= 95 and before <= 2:
+        return recent, 0.0
     per_day = before / 6
     return recent, recent / max(per_day, 1.0)
 

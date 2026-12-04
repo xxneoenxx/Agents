@@ -98,6 +98,8 @@ class ParseTest(unittest.TestCase):
         self.assertGreater(ratio, 2.5)
         recent, ratio = spike_from_search(parse_rss(SEARCH_FLAT, "g", "s"), NOW)
         self.assertLess(ratio, 2.5)
+        saturated = rss([("ai story", "", 0.1 * i) for i in range(100)])  # Dauerthema: 100 Treffer in 10 h
+        self.assertEqual(spike_from_search(parse_rss(saturated, "g", "s"), NOW), (100, 0.0))
 
 
 class MatchTest(unittest.TestCase):
