@@ -59,7 +59,7 @@ DEFAULTS: Dict[str, Any] = {
         "max_top10_pct": 30,
         "danger_top10_pct": 45,
         "danger_insider_pct": 20,     # Insider-/Bundle-Netzwerke halten mehr als x %
-        # Verdächtig gleichmäßige Verteilung (größter Wallet < 2 % UND Top-10 < 15 %) bei kleinen Coins: typisch für
+        # Verdächtig gleichmäßige Verteilung (größter Wallet < 2 % UND Top-10 < 15 %) bei kleinen Solana-Coins: typisch für
         # Betreiber, die ihren Bestand auf viele Wallets verteilen, damit die Prüfungen grün sind. Papiertest
         # (5 Phasen): 21 % dieser Fälle wurden binnen 30 min ausgeräumt, sonst 1,6 %. None schaltet die Prüfung ab.
         "flat_max_top1_pct": 2.0,

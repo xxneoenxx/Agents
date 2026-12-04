@@ -240,13 +240,13 @@ def _lp_flags(rep: SafetyReport, pct: Optional[float], cfg: Dict[str, Any], conc
 
 
 def _holder_flags(rep: SafetyReport, top1: Optional[float], top10: Optional[float], cfg: Dict[str, Any],
-                  mcap: Optional[float] = None) -> None:
+                  mcap: Optional[float] = None, check_flat: bool = True) -> None:
     rep.details["top1_pct"] = None if top1 is None else round(top1, 2)
     rep.details["top10_pct"] = None if top10 is None else round(top10, 2)
     if top1 is None or top10 is None:
         rep.add("warn", "HOLDERS", "Holder-Verteilung unbekannt", 10)
         return
-    if _suspiciously_flat(top1, top10, mcap, cfg):
+    if check_flat and _suspiciously_flat(top1, top10, mcap, cfg):
         rep.add("danger", "FLAT", f"Verdächtig gleichmäßig verteilt: Top-10 halten nur {top10:.1f} %, größter Wallet "
                 f"{top1:.1f} % – typisch, wenn ein Betreiber seinen Bestand auf viele Wallets verteilt (Rug-Gefahr)", 20)
         return
@@ -420,7 +420,10 @@ def evaluate_goplus_evm(g: Dict[str, Any], m: Market, rep: SafetyReport, cfg: Di
             continue  # bekannte Contracts (Locker, Bridges, Börsen)
         pcts.append((_num(h.get("percent")) or 0.0) * 100)
     pcts.sort(reverse=True)
-    _holder_flags(rep, pcts[0] if pcts else None, sum(pcts[:10]) if pcts else None, cfg, m.mcap or m.fdv)
+    # Verteilungs-Warnung FLAT nur für Solana: Die GoPlus-Holderdaten der EVM-Chains sind dafür zu unzuverlässig
+    # (oft 100 %, 20 % oder 0,1 %), und belegt ist das Muster bisher nur mit RugCheck-Daten.
+    _holder_flags(rep, pcts[0] if pcts else None, sum(pcts[:10]) if pcts else None, cfg, m.mcap or m.fdv,
+                  check_flat=False)
 
     holder_count = int(_num(g.get("holder_count")) or 0)
     rep.details["holders"] = holder_count or None

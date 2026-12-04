@@ -126,6 +126,7 @@ class RuleTest(unittest.TestCase):
         self.assertTrue(matches(self.feature(momentum=75, top1=3.5, top10=22.0), CURRENT_BUY_RULE))
         self.assertTrue(matches(self.feature(momentum=75), CURRENT_BUY_RULE))  # ohne Holder-Daten nicht blockieren
         self.assertFalse(is_flat(self.feature(top1=1.0, top10=8.0, mcap=5_000_000)))  # große Coins sind natürlich breit
+        self.assertFalse(is_flat(self.feature(top1=1.0, top10=8.0, chain="bsc")))  # nur für Solana belegt
 
     def test_reentry_after_trade_is_over(self):
         rows = [self.feature(ts=t) for t in (0, 300, 660, 700)] + [self.feature(key="solana:B", ts=60)]

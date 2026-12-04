@@ -203,6 +203,8 @@ def _delayed_exit(series, times, i_entry: int, entry: float, entry_liq: Optional
 def is_flat(f: Dict[str, Any], max_top1: float = 2.0, max_top10: float = 15.0, max_mcap: float = 1_000_000) -> bool:
     """Verdächtig gleichmäßige Verteilung (größter Wallet < 2 %, Top-10 < 15 %) bei kleinen Coins – Rug-Muster."""
     t1, t10 = f.get("top1"), f.get("top10")
+    if f.get("chain") not in (None, "solana"):
+        return False  # wie im Bot: nur mit RugCheck-Daten (Solana) belegt
     return (t1 is not None and t10 is not None and t1 < max_top1 and t10 < max_top10
             and (f.get("mcap") is None or f["mcap"] < max_mcap))
 

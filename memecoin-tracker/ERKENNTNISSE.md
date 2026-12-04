@@ -119,8 +119,9 @@ Was die Zahlen bedeuten:
 
 ## 6. Was der Bot seit heute anders macht
 
-- **Prüfung „FLAT“ (⛔ Gefahr):** Größter Wallet unter 2 % und Top-10 unter 15 % bei Coins unter 1 Mio. $ Market
-  Cap blockieren das Kaufsignal. Schwellen in `safety.flat_max_top1_pct`, `flat_max_top10_pct`,
+- **Prüfung „FLAT“ (⛔ Gefahr):** Größter Wallet unter 2 % und Top-10 unter 15 % bei Solana-Coins unter
+  1 Mio. $ Market Cap blockieren das Kaufsignal. Für Base und BNB sind die Holder-Daten (GoPlus) dafür zu
+  unzuverlässig. Schwellen in `safety.flat_max_top1_pct`, `flat_max_top10_pct`,
   `flat_max_mcap_usd` (null schaltet ab). In der Auswertung heißt die Regel v5.
 - **Ausstiegsmeldungen:** Push und Telegram bei Ziel +50 %, Notbremse −25 %, Rug-Alarm (Liquidität seit dem Signal
   um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`.

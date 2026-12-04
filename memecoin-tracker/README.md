@@ -95,7 +95,7 @@ gelaufen waren oder in den letzten 5 Minuten fielen, haben danach meist verloren
 10 Minuten) kamen aus dünnen Pools. Dort kostet auch jeder Kauf und Verkauf mehr Slippage.
 
 **Warum kein Kaufsignal bei sehr gleichmäßiger Verteilung (⛔ FLAT)?** Hält der größte Wallet weniger als 2 % und
-halten die Top-10 zusammen weniger als 15 % (bei Coins unter 1 Mio. $ Market Cap), hat sehr wahrscheinlich jemand
+halten die Top-10 zusammen weniger als 15 % (bei Solana-Coins unter 1 Mio. $ Market Cap), hat sehr wahrscheinlich jemand
 seinen Bestand auf viele Wallets verteilt, damit alle Prüfungen grün sind. Im Papiertest folgte dann in 20,7 % der
 Fälle binnen 30 Minuten ein Rug, sonst in 1,6 %. Die drei Rugs vom 3. Dezember sahen so aus: Liquidität verbrannt,
 Sicherheit 100 und trotzdem binnen einer halben Stunde ausgeräumt. Mehr dazu in [`ERKENNTNISSE.md`](ERKENNTNISSE.md).

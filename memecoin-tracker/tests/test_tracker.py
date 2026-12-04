@@ -196,6 +196,12 @@ class EvmTest(unittest.TestCase):
         # V3-Pool: LP-Lock nicht klassisch prüfbar -> nur Warnung, keine Gefahr
         self.assertEqual(codes["LP"], "warn")
 
+    def test_flat_check_only_for_solana(self):
+        gp = dict(self.gp, holders=[{"address": f"0x{i:040x}", "percent": "0.009", "is_contract": 0} for i in range(12)])
+        rep = SafetyReport(checked=True)
+        evaluate_goplus_evm(gp, self.market, rep, CFG["safety"])
+        self.assertNotIn("FLAT", {f.code for f in rep.flags})  # GoPlus-Holderdaten zu unzuverlässig
+
     def test_goplus_honeypot_and_tax(self):
         gp = dict(self.gp, is_honeypot="1")
         rep = SafetyReport(checked=True)
