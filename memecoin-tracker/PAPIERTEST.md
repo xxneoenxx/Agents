@@ -456,6 +456,11 @@ folgte (7,6 % statt 2,7 %).
 - **News-Themen rückwirkend:** Coins mit News-Thema (fast alle „Quantum“) schwankten stärker, wurden dreimal so oft
   ausgeräumt und lagen im Schnitt nicht besser. Der neue News-Radar ist deshalb ein Hinweis, kein Kaufsignal.
 
+> **Nachtrag (abends):** Alle Netto-Zahlen dieses Tages sind ohne die Pool-Gebühr der Börse gerechnet (PumpSwap
+> 1,25–0,30 % je Swap; gemessen rund 1 % pro Trade). Mit ihr liegt jeder Trade um etwa 1 Prozentpunkt schlechter,
+> z. B. v5 über alle sechs Phasen +6,4 % statt +7,4 % je Trade (100 € → 111,53 € statt 113,33 €). Details in
+> [`ERKENNTNISSE.md`](ERKENNTNISSE.md), Abschnitt 4.
+
 ### 4. Phase 6: der Test auf neuen Daten
 
 Laufzeit 06:29–08:17 und 11:41–14:05 Uhr (danach fiel die Testumgebung erneut aus), 460 Scans, 3.631 Coins
