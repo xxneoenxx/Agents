@@ -191,11 +191,11 @@ kommen.
 |---|---|
 | Sniping ganz neuer Coins (7.232 Coins, Kauf 60 s nach dem ersten Sehen) | Ø −5 % vor, rund −12 % nach Gebühren. 2–25 % erreichen zwischendurch +50 %, die vielen Rohrkrepierer und Rugs fressen das auf. |
 | Einbrüche kaufen (−20 % in 10 min, nur Coins ohne Warnzeichen) | 41 Trades, nach Gebühren −0,3 % pro Trade, in Phase 4 −13,7 %. Knapp, aber kein Vorteil. |
-| Enge Kursziele (+20 %, +30 %) | schneiden die wenigen großen Gewinner ab, schlechter als +50 % |
-| Länger halten (15–60 min) | schlechter als 10 min: Das Momentum älterer Coins hält nur kurz |
+| Enge Kursziele (+20 %, +30 %) | auf den Regel-Trades schlechter als +50 % (schneiden die wenigen großen Gewinner ab); über 211 Einstiege nur −0,1 bis −0,2 %, nicht messbar |
+| Länger halten (15–60 min) | auf den Regel-Trades schlechter als 10 min; über 211 Einstiege 15 min gleichauf (+0,06 %) |
 | Später einsteigen (90–120 s nach dem Signal) | auf den Regel-Trades deutlich schlechter, über 211 Einstiege bis 2 min kein messbarer Unterschied (siehe Abschnitt 4) |
 | „Rug-Welle“ als Marktampel | Unter neuen Coins gibt es ständig 25–75 Rugs pro Stunde, das unterscheidet nichts |
-| Nachziehender Stop (z. B. ab +20 % mit 15 % Abstand) oder Stop auf Einstand ab +10 % | schlechter als der jetzige Plan (v4: 60–66 € statt 68 €), die Kurse zappeln zu stark |
+| Nachziehender Stop (z. B. ab +20 % mit 15 % Abstand) oder Stop auf Einstand ab +10 % | auf den Regel-Trades schlechter als der Plan (v4: 60–66 € statt 68 €); über 211 Einstiege gleichauf (+0,06 %) |
 | Wiedereinstieg kurz nach einem Trade (11–60 min nach dem vorigen Signal desselben Coins) | klar schlechter: v3 47 Trades, Ø rund −9 %, nur 10 im Plus. Deshalb jetzt 2 h Push-Sperre pro Coin |
 | Holder-Wachstum als Indikator (wie schnell kommen neue Holder dazu?) | bei schnellem Wachstum (über +2,4 % in 30 min) öfter große Gewinner, aber auch die meisten Rugs (10,9 % statt rund 2 %), im Schnitt nicht besser |
 | Rug-Warnzeichen als zusätzlicher Filter für Kaufsignale | bringt nichts: Fast jedes Kaufsignal hat 1–2 Warnzeichen (hoher Käuferanteil gehört zum Momentum). Deshalb nur als Hinweis, in der Push erst ab 3. |
