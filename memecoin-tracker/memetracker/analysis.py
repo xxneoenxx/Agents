@@ -12,6 +12,7 @@ Annahmen (realistisch statt geschönt):
 from __future__ import annotations
 
 import bisect
+import gzip
 import json
 import math
 import os
@@ -30,11 +31,34 @@ MAX_TICK_JUMP = 50            # mehr als x-fach in 30 s: kein echter Kurs (z. B.
 # ---------------------------------------------------------------------------
 # Daten laden
 # ---------------------------------------------------------------------------
+def _data_files(folder: str, name: str) -> List[str]:
+    """Vorhandene Fassungen einer Datendatei: komprimiert (abgeschlossene Lerntage) und/oder unkomprimiert."""
+    return [p for p in (os.path.join(folder, name + ".gz"), os.path.join(folder, name)) if os.path.exists(p)]
+
+
+def has_data(folder: str) -> bool:
+    return bool(_data_files(folder, "beobachtungen.jsonl"))
+
+
+def _read_jsonl(paths: List[str]) -> Iterable[Dict[str, Any]]:
+    for path in paths:
+        opener = gzip.open if path.endswith(".gz") else open
+        try:
+            with opener(path, "rt", encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        yield json.loads(line)
+                    except ValueError:
+                        continue
+        except (OSError, EOFError):  # z. B. abgebrochene Komprimierung: lesbare Zeilen behalten
+            continue
+
+
 def load(outdir: str) -> Tuple[List[Dict[str, Any]], Dict[str, List[Tuple[float, Optional[float], Optional[float]]]]]:
     """Papiertest-Ordner laden. Ein Ordner mit Tagesordnern (Lerndaten des Servers) wird zusammengeführt."""
-    if not os.path.exists(os.path.join(outdir, "beobachtungen.jsonl")):
+    if not has_data(outdir):
         days = sorted(d for d in (os.listdir(outdir) if os.path.isdir(outdir) else [])
-                      if os.path.exists(os.path.join(outdir, d, "beobachtungen.jsonl")))
+                      if has_data(os.path.join(outdir, d)))
         if days:
             all_obs: List[Dict[str, Any]] = []
             all_prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
@@ -47,23 +71,11 @@ def load(outdir: str) -> Tuple[List[Dict[str, Any]], Dict[str, List[Tuple[float,
                 series.sort(key=lambda x: x[0])
             all_obs.sort(key=lambda r: r["ts"])
             return all_obs, all_prices
-    obs: List[Dict[str, Any]] = []
-    with open(os.path.join(outdir, "beobachtungen.jsonl"), "r", encoding="utf-8") as fh:
-        for line in fh:
-            try:
-                obs.append(json.loads(line))
-            except ValueError:
-                continue
+    obs: List[Dict[str, Any]] = list(_read_jsonl(_data_files(outdir, "beobachtungen.jsonl")))
     prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
-    path = os.path.join(outdir, "kurse.jsonl")
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as fh:
-            for line in fh:
-                try:
-                    p = json.loads(line)
-                except ValueError:
-                    continue
-                prices[p["key"].lower()].append((p["ts"], p.get("price"), p.get("liq")))
+    for p in _read_jsonl(_data_files(outdir, "kurse.jsonl")):
+        if p.get("key"):
+            prices[p["key"].lower()].append((p["ts"], p.get("price"), p.get("liq")))
     for series in prices.values():
         series.sort(key=lambda x: x[0])
     obs.sort(key=lambda r: r["ts"])
@@ -742,10 +754,10 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
 # ---------------------------------------------------------------------------
 def load_recent(root: str, days: int = 14):
     """Die letzten ``days`` Tagesordner der Lerndaten laden (oder einen einzelnen Papiertest-Ordner)."""
-    if os.path.exists(os.path.join(root, "beobachtungen.jsonl")):
+    if has_data(root):
         return load(root)
     names = sorted(d for d in (os.listdir(root) if os.path.isdir(root) else [])
-                   if os.path.exists(os.path.join(root, d, "beobachtungen.jsonl")))[-days:]
+                   if has_data(os.path.join(root, d)))[-days:]
     obs: List[Dict[str, Any]] = []
     prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]] = defaultdict(list)
     for d in names:

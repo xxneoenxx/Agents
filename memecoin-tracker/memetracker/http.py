@@ -49,6 +49,7 @@ class HttpClient:
         self._limiters: Dict[str, _RateLimiter] = {}
         self._cache: Dict[str, Tuple[float, Any]] = {}
         self._lock = threading.Lock()
+        self._purged = time.time()
 
     def _limiter(self, host: str) -> _RateLimiter:
         with self._lock:
@@ -59,15 +60,11 @@ class HttpClient:
     def get_json(self, url: str, params: Optional[Dict[str, Any]] = None, ttl: float = 0) -> Any:
         if params:
             url = f"{url}?{urllib.parse.urlencode(params)}"
-        if ttl > 0:
-            with self._lock:
-                hit = self._cache.get(url)
-            if hit and hit[0] > time.time():
-                return hit[1]
+        hit = self._cache_get(url, ttl)
+        if hit is not None:
+            return hit[1]
         data = self._request("GET", url)
-        if ttl > 0:
-            with self._lock:
-                self._cache[url] = (time.time() + ttl, data)
+        self._cache_put(url, data, ttl)
         return data
 
     def post_json(self, url: str, payload: Dict[str, Any]) -> Any:
@@ -75,16 +72,42 @@ class HttpClient:
 
     def get_text(self, url: str, ttl: float = 0) -> str:
         """Rohtext (z. B. RSS-Feeds), mit demselben Rate-Limit und Cache wie get_json."""
-        if ttl > 0:
-            with self._lock:
-                hit = self._cache.get(url)
-            if hit and hit[0] > time.time():
-                return hit[1]
+        hit = self._cache_get(url, ttl)
+        if hit is not None:
+            return hit[1]
         data = self._request("GET", url, raw=True) or ""
-        if ttl > 0:
-            with self._lock:
-                self._cache[url] = (time.time() + ttl, data)
+        self._cache_put(url, data, ttl)
         return data
+
+    # ------------------------------------------------------------------ Cache
+    # Abgelaufene Einträge werden regelmäßig entfernt. Ohne das wächst der Cache im Dauerbetrieb mit jeder neuen URL
+    # (jede Coin-Kombination bei DexScreener, jeder RugCheck-Bericht, jede Trade-Liste) und der Server läuft über Tage voll.
+    CACHE_MAX = 2000
+    PURGE_SECONDS = 60
+
+    def _cache_get(self, url: str, ttl: float) -> Optional[Tuple[float, Any]]:
+        if ttl <= 0:
+            return None
+        with self._lock:
+            hit = self._cache.get(url)
+        return hit if hit and hit[0] > time.time() else None
+
+    def _cache_put(self, url: str, data: Any, ttl: float) -> None:
+        if ttl <= 0:
+            return
+        now = time.time()
+        with self._lock:
+            self._cache[url] = (now + ttl, data)
+            if now - self._purged >= self.PURGE_SECONDS or len(self._cache) > self.CACHE_MAX:
+                self._purged = now
+                self._cache = {k: v for k, v in self._cache.items() if v[0] > now}
+                if len(self._cache) > self.CACHE_MAX:  # Notbremse: die zuerst ablaufenden Einträge verwerfen
+                    keep = sorted(self._cache.items(), key=lambda kv: kv[1][0])[-(self.CACHE_MAX // 2):]
+                    self._cache = dict(keep)
+
+    def cache_size(self) -> int:
+        with self._lock:
+            return len(self._cache)
 
     def _request(self, method: str, url: str, payload: Optional[Dict[str, Any]] = None, raw: bool = False) -> Any:
         host = urllib.parse.urlparse(url).hostname or ""

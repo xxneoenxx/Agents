@@ -274,7 +274,9 @@ class AppContext:
             ev = self.scanner.check(address, chain)
         data = ev.to_dict() if ev else None
         if data:
-            self._check_cache[key] = (time.time() + 60, data)
+            now = time.time()
+            self._check_cache = {k: v for k, v in self._check_cache.items() if v[0] > now}  # Abgelaufenes vergessen
+            self._check_cache[key] = (now + 60, data)
         return data
 
     def bilanz(self) -> Dict[str, Any]:
@@ -295,10 +297,13 @@ class AppContext:
         root = self.recorder.root
         if self.recorder.enabled and os.path.isdir(root):
             for name in os.listdir(root):
-                path = os.path.join(root, name, "beobachtungen.jsonl")
-                if os.path.exists(path):
+                plain = os.path.join(root, name, "beobachtungen.jsonl")
+                packed = plain + ".gz"
+                if os.path.exists(plain) or os.path.exists(packed):
                     days += 1
-                    rows += max(0, os.path.getsize(path) // 1300)  # grob: ca. 1,3 KB je Zeile
+                    # grob: ca. 1,3 KB je Zeile, komprimiert etwa 7× kleiner
+                    rows += os.path.getsize(plain) // 1300 if os.path.exists(plain) else 0
+                    rows += os.path.getsize(packed) * 7 // 1300 if os.path.exists(packed) else 0
         plan = (bilanz or {}).get("plan_summary") or {}
         return {"wallets": self.wallets.book.summary() if self.wallets.enabled else None,
                 "learning_days": days, "learning_rows": rows,

@@ -10,8 +10,10 @@ nachrechnen (siehe analysis.py / Befehl `auswertung`).
 from __future__ import annotations
 
 import dataclasses
+import gzip
 import json
 import os
+import shutil
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -228,7 +230,10 @@ class LiveRecorder:
     """Dauer-Lernen im Server: schreibt tief geprüfte Coins (je Coin höchstens alle ``sample_seconds``) und alle
     30 s ihre Kurse in einen Tagesordner – dasselbe Format wie der Papiertest, auswertbar mit
     ``python3 -m memetracker auswertung --ordner lerndaten`` (alle Tage zusammen) oder einem einzelnen Tag.
-    Alte Tagesordner werden nach ``keep_days`` gelöscht."""
+    Abgeschlossene Tage werden komprimiert (gzip, etwa 7× kleiner), Tagesordner nach ``keep_days`` gelöscht – beides
+    stündlich, damit der Server auch über Wochen ohne Neustart nicht volläuft."""
+
+    FILES = ("beobachtungen.jsonl", "kurse.jsonl")
 
     def __init__(self, cfg: Dict[str, Any], dex: Any, say: Callable[[str], None] = print) -> None:
         c = cfg.get("learning") or {}
@@ -283,6 +288,8 @@ class LiveRecorder:
                 "news": ({k: ev.news[k] for k in ("term", "score", "fresh")} if ev.news else None),
                 "smart": ev.smart_money,
             })
+        if self.scans % 200 == 0:  # Drossel-Gedächtnis klein halten (sonst wächst es mit jedem je gesehenen Coin)
+            self._last = {k: t for k, t in self._last.items() if ts - t < 2 * self.sample}
         try:
             self._append("beobachtungen.jsonl", rows, ts)
         except OSError as exc:
@@ -313,33 +320,65 @@ class LiveRecorder:
         return len(rows)
 
     def cleanup(self, now: Optional[float] = None) -> int:
-        """Tagesordner älter als ``keep_days`` löschen (nur Ordner mit Datumsnamen und Lerndaten-Dateien)."""
+        """Tagesordner älter als ``keep_days`` löschen, abgeschlossene Tage komprimieren (nur Ordner mit Datumsnamen
+        und Lerndaten-Dateien). Gibt die Zahl gelöschter Tage zurück."""
         now = time.time() if now is None else now
         if not os.path.isdir(self.root):
             return 0
         cutoff = time.strftime("%Y-%m-%d", time.localtime(now - self.keep_days * 86400))
+        today = time.strftime("%Y-%m-%d", time.localtime(now))
         removed = 0
         for name in sorted(os.listdir(self.root)):
             path = os.path.join(self.root, name)
-            if len(name) == 10 and name[4] == "-" and name[7] == "-" and name < cutoff and os.path.isdir(path):
-                for fname in ("beobachtungen.jsonl", "kurse.jsonl"):
-                    fpath = os.path.join(path, fname)
-                    if os.path.exists(fpath):
-                        os.remove(fpath)
+            if not (len(name) == 10 and name[4] == "-" and name[7] == "-" and os.path.isdir(path)):
+                continue
+            if name < cutoff:
+                for fname in self.FILES:
+                    for fpath in (os.path.join(path, fname), os.path.join(path, fname + ".gz")):
+                        if os.path.exists(fpath):
+                            os.remove(fpath)
                 try:
                     os.rmdir(path)
                     removed += 1
                 except OSError:
                     pass
+            elif name < today:
+                for fname in self.FILES:
+                    self._compress(os.path.join(path, fname))
         return removed
 
+    def _compress(self, path: str) -> None:
+        """Datei zu ``.gz`` komprimieren. Gibt es schon eine ``.gz`` (späte Zeilen), wird angehängt."""
+        if not os.path.exists(path):
+            return
+        target = path + ".gz"
+        try:
+            if os.path.exists(target):
+                with open(path, "rb") as src, gzip.open(target, "ab", compresslevel=6) as dst:
+                    shutil.copyfileobj(src, dst)
+            else:
+                tmp = target + ".tmp"
+                with open(path, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
+                    shutil.copyfileobj(src, dst)
+                os.replace(tmp, target)
+            os.remove(path)
+        except OSError as exc:
+            self.say(f"Lerndaten nicht komprimiert: {exc}")
+
     def _loop(self) -> None:
+        last_cleanup = time.time()
         while not self.stop.is_set():
             started = time.time()
             try:
                 self.poll_prices()
             except Exception as exc:  # darf den Server nie stören
                 self.say(f"Lerndaten-Kurse fehlgeschlagen: {exc}")
+            if started - last_cleanup >= 3600:
+                last_cleanup = started
+                try:
+                    self.cleanup()
+                except Exception as exc:
+                    self.say(f"Lerndaten-Aufräumen fehlgeschlagen: {exc}")
             self.stop.wait(max(5.0, self.poll_interval - (time.time() - started)))
 
     def start(self) -> None:

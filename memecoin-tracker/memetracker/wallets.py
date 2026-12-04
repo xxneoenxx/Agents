@@ -65,6 +65,7 @@ class WalletBook:
         self._first_buy: Dict[Tuple[str, str], float] = {}
         self._sold: set = set()
         self._recent: Dict[str, List[Trade]] = {}   # key -> Trades der letzten Zeit (für den Indikator)
+        self._touched: Dict[str, float] = {}        # key -> letzter Abruf (zum Aufräumen im Dauerbetrieb)
         self._load()
 
     # ------------------------------------------------------------------ Speicher
@@ -103,6 +104,7 @@ class WalletBook:
     def add_trades(self, key: str, trades: Iterable[Trade], now: Optional[float] = None) -> int:
         """Neue Trades eines Coins aufnehmen. Gibt die Zahl neu vorgemerkter Käufe zurück."""
         now = time.time() if now is None else now
+        self._touched[key] = now
         seen = self._seen[key]
         added = 0
         fresh: List[Trade] = []
@@ -136,6 +138,22 @@ class WalletBook:
         recent = self._recent.get(key, []) + fresh
         self._recent[key] = [t for t in recent if now - t[0] <= max(self.window, 900)]
         return added
+
+    def prune(self, now: Optional[float] = None, idle_seconds: float = 6 * 3600) -> int:
+        """Arbeitsspeicher von Coins freigeben, die seit ``idle_seconds`` nicht mehr abgefragt wurden.
+
+        Das Gedächtnis über Wallets (``stats``) bleibt; vergessen werden nur die Trade-Kennungen zum Entdoppeln und
+        die letzten Trades je Coin. Ohne das wächst der Speicher im Dauerbetrieb mit jedem Coin, den der Radar je sah."""
+        now = time.time() if now is None else now
+        old = [k for k, t in self._touched.items() if now - t > idle_seconds]
+        for k in old:
+            self._touched.pop(k, None)
+            self._seen.pop(k, None)
+            self._recent.pop(k, None)
+        for k in [k for k in self._seen if k not in self._touched]:  # Reste ohne Zeitstempel
+            self._seen.pop(k, None)
+            self._recent.pop(k, None)
+        return len(old)
 
     def settle(self, price_at: Callable[[str, float], Optional[float]], now: Optional[float] = None,
                max_late: float = 900) -> int:
@@ -220,6 +238,7 @@ class WalletRadar:
         self.min_liq = float(c.get("min_liquidity_usd", 15000))
         self._last_fetch: Dict[str, float] = {}
         self._last_save = time.time()
+        self._last_prune = time.time()
 
     @property
     def enabled(self) -> bool:
@@ -256,6 +275,10 @@ class WalletRadar:
         if now - self._last_save > 300:
             self.book.save()
             self._last_save = now
+        if now - self._last_prune > 600:
+            self._last_prune = now
+            self.book.prune(now)
+            self._last_fetch = {k: t for k, t in self._last_fetch.items() if now - t < 6 * 3600}
 
     def _settle(self, now: float) -> None:
         due_keys = {item[2] for item in self.book.pending if item[0] <= now}
@@ -275,7 +298,9 @@ class WalletRadar:
                         prices[m.key] = 0.0  # Pool leer: Totalverlust
             except Exception:
                 continue
-        self.book.settle(lambda key, _ts: prices.get(key), now)
+        # Der aktuelle Kurs gilt nur für Käufe, deren 30 min gerade erst um sind. Ältere Käufe (z. B. beim ersten
+        # Abruf eines ruhigen Coins Stunden zurück) würden sonst mit dem Kurs von Stunden später bewertet.
+        self.book.settle(lambda key, due: prices.get(key) if now - due <= 900 else None, now)
 
 
 def price_lookup_from_series(prices: Dict[str, List[Tuple[float, Optional[float], Optional[float]]]]
