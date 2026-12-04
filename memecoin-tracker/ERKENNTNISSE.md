@@ -353,6 +353,11 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
   [MEXC News](https://www.mexc.com/news/908357) gefunden). Eine Studie im Minutentakt gibt es nicht, die
   Börsen-Schnittstellen waren von der Testumgebung aus gesperrt. Nicht gebaut; ein Kandidat für später, mit eigenen
   Messungen.
+- **Marktlage:** Auf breiter Basis (239 passende Einstiege, Solana) lagen Einstiege bei fallendem Meme-Markt
+  (Median unter −2 %/h) nach 10 min im Schnitt bei −7,2 % (17 Einstiege), bei stark steigendem Markt (über +2 %/h)
+  bei +6,6 % (8 Einstiege), dazwischen um null. Das stützt die Marktampel (rot = kein Kaufsignal). Ob sich ein
+  strengerer Filter lohnt, zeigen erst mehr Daten – stark steigende Märkte waren an diesen zwei Tagen selten.
+  Relative Stärke (Coin steigt stärker als der Markt) zeigte keinen Zusammenhang.
 - **Tageszeit:** Der Abend (17:30–20:00 UTC) war mit Abstand am schlechtesten (9 % Rugs gegenüber 0–4 %). Das ist
   eine einzige Messung und reicht nicht für eine Regel.
 - **Datenmenge:** 10 Stunden an einem Tag sind wenig. Jede Regel hier kann sich mit mehr Daten noch ändern.
