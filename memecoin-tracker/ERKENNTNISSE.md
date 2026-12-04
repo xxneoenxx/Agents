@@ -239,6 +239,13 @@ kommen.
   das echte Ergebnis nach Fomo-Gebühr (exakt, wenn der Erlös eingetragen wird) und schickt die Ausstiegsmeldungen ab
   dem echten Kaufkurs. Die Tagesbilanz zeigt die eigenen Trades.
 - **Kauf-Frist in der Push und Countdown in der App** (siehe Abschnitt 4).
+- **Ehrlichere Bilanz:** Jede Kauf-Push zählt als eigener Trade, und Rugs fallen nicht mehr heraus, wenn
+  GeckoTerminal nach dem Rug keine Minutenkerzen mehr liefert (nach einem Rug wird nicht mehr gehandelt; vorher
+  wäre so ein Signal als „keine Daten“ aussortiert worden – die Bilanz hätte zu gut ausgesehen).
+- **Bisherige Bilanz in der Kauf-Push** („Bisher nach Plan: N Trades, Ø …“) und ein **Lernprotokoll**
+  (`lerndaten/lernprotokoll.csv`), das jeden Abend den Regel-Check festhält.
+- **Neustart-fest:** Nach einem Neustart laufen die Ausstiegsmeldungen für laufende Kaufsignale und offene
+  Tagebuch-Käufe weiter.
 - **Dauerbetrieb über Wochen:** Der Server lief vorher mit jedem Tag voller, weil er jede API-Antwort behielt (im
   Papiertest rund +42 MB pro Stunde, in einer Simulation 98 MB nach 2 Stunden). Jetzt bleibt der Speicher konstant
   (Simulation: 1 MB), abgeschlossene Lerntage werden komprimiert, alte gelöscht.
