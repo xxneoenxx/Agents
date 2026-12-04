@@ -94,6 +94,12 @@ gelaufen waren oder in den letzten 5 Minuten fielen, haben danach meist verloren
 **Warum mindestens 25.000 $ Liquidität?** Die schlimmsten Abstürze im Papiertest (−27 % bis −44 % in
 10 Minuten) kamen aus dünnen Pools. Dort kostet auch jeder Kauf und Verkauf mehr Slippage.
 
+**Warum kein Kaufsignal bei sehr gleichmäßiger Verteilung (⛔ FLAT)?** Hält der größte Wallet weniger als 2 % und
+halten die Top-10 zusammen weniger als 15 % (bei Coins unter 1 Mio. $ Market Cap), hat sehr wahrscheinlich jemand
+seinen Bestand auf viele Wallets verteilt, damit alle Prüfungen grün sind. Im Papiertest folgte dann in 20,7 % der
+Fälle binnen 30 Minuten ein Rug, sonst in 1,6 %. Die drei Rugs vom 3. Dezember sahen so aus: Liquidität verbrannt,
+Sicherheit 100 und trotzdem binnen einer halben Stunde ausgeräumt. Mehr dazu in [`ERKENNTNISSE.md`](ERKENNTNISSE.md).
+
 **Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
 15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nur innerhalb von 60 Sekunden nach dem Signal kaufen**,
 **Ziel +50 %**, **spätestens nach 10 Minuten verkaufen**, Stop-Loss −25 % nur als Notbremse. Wer erst nach
@@ -102,6 +108,13 @@ Papiertest hielt das Momentum älterer Coins nur kurz: 10 Minuten halten war bes
 Take-Profit (+20 % oder +30 %) hat mehr gekostet als gebracht. Der Plan steht im Dashboard, in der App, in der
 Push-Nachricht und bei Telegram. Weil der Einstieg schnell gehen muss, gilt: Push kommt → innerhalb von einer
 Minute kaufen oder auslassen.
+
+**Ausstiegsmeldungen:** Fomo bietet für Memecoins nach unserem Stand (Dez. 2026) nur Marktorders an, also kein
+automatisches Kursziel und keinen Stop-Loss. Deshalb meldet der Bot jeden Ausstieg selbst, per Push und Telegram, je Signal einmal:
+„🎯 Ziel +50 % erreicht“, „🛑 Notbremse −25 %“, „🚨 Rug-Alarm“ (Liquidität seit dem Signal um 40 % gefallen oder
+Pool leer) und „⏱️ 10 Minuten um“. Schnell verkaufen lohnt sich: Im Backtest brachte Verkauf 60 statt 30 Sekunden
+nach dem Auslöser aus 100 € nur 47,65 € statt 67,78 €. Abschaltbar mit `exit_alerts` in `trade_plan`, die
+Rug-Schwelle mit `rug_alert_liq_drop_pct`.
 
 **Kursziel +50 %:** Steigt ein Coin innerhalb der 10 Minuten um 50 % über den Kurs beim Signal, schickt der Bot
 eine eigene Nachricht „🎯 Ziel +50 % erreicht“ (Push und Telegram). Laut Plan wird dann verkauft. Was darüber

@@ -150,7 +150,7 @@ def dispatch_signals(evaluations: Iterable[Evaluation], cfg: Dict[str, Any], sta
 class TargetWatch:
     """Begleitet frische Kaufsignale durch den Handelsplan und meldet, wann laut Plan verkauft wird.
 
-    Fomo kennt für Memecoins nur Marktorders, also kein automatisches Kursziel und keinen Stop-Loss. Deshalb meldet
+    Fomo bietet für Memecoins offenbar nur Marktorders, also kein automatisches Kursziel und keinen Stop-Loss. Deshalb meldet
     der Bot jeden Ausstieg selbst, je Signal genau einmal:
 
     - ``ziel``: Kursziel erreicht (z. B. +50 %)

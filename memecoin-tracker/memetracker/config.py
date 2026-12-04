@@ -122,7 +122,7 @@ DEFAULTS: Dict[str, Any] = {
         "stop_loss_pct": 25,          # Notbremse
         "max_hold_minutes": 10,       # dann verkaufen
         "max_entry_delay_seconds": 60,  # später als 60 s nach dem Signal nicht mehr einsteigen (Papiertest)
-        # Fomo kennt für Memecoins nur Marktorders (kein automatisches Ziel, kein Stop-Loss). Deshalb meldet der Bot
+        # Fomo bietet für Memecoins offenbar nur Marktorders (kein automatisches Ziel, kein Stop-Loss). Deshalb meldet der Bot
         # jeden Ausstieg per Push/Telegram: Ziel, Notbremse, Rug-Alarm und "Zeit um". Papiertest: Wer 60 s statt
         # 30 s nach dem Auslöser verkauft, verliert deutlich mehr (v4: 47,65 € statt 67,78 € aus 100 €).
         "exit_alerts": True,

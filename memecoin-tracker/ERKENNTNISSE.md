@@ -1,0 +1,138 @@
+# Erkenntnisse: Worauf es bei Memecoins wirklich ankommt
+
+Stand: 4. Dezember 2026. Grundlage: fünf Live-Papiertests vom 3. Dezember (10 Stunden, rund 9.800 verfolgte Coins,
+17.456 tief geprüfte Entscheidungspunkte), eine Untersuchung der drei Rugs vom 3. Dezember auf Wallet-Ebene und
+aktuelle Forschung zu Solana-Rugs. Der sechste Papiertest (4. Dezember, 06:30–13:00 Uhr) dient als Test auf neuen
+Daten, sein Ergebnis steht am Ende.
+
+Dieses Dokument ist das Gedächtnis des Bots: Was hier steht, wurde gemessen, nicht vermutet. Wo die Datenbasis
+dünn ist, steht das dabei.
+
+## Kurzfassung
+
+1. **Rugs lassen sich teilweise vorhersagen, Gewinne kaum.** Ein Modell, das auf vier Phasen lernt und auf der
+   fünften testet, erkennt Rugs gut (AUC 0,90–0,97 in drei von vier Phasen). Für „wird dieser Trade die Gebühr
+   schlagen?“ liegt dasselbe Modell bei AUC 0,50–0,58, kaum besser als Münzwurf.
+2. **Das stärkste Rug-Warnzeichen ist eine zu gleichmäßige Verteilung**, nicht eine zu starke Konzentration.
+   Größter Wallet unter 2 % und Top-10 unter 15 %: Dann folgte in 20,7 % der Fälle binnen 30 Minuten ein Rug,
+   sonst in 1,6 %. 9 von 16 solcher Coins wurden ausgeräumt. Das widerspricht gängigen Checklisten
+   („Top-10 unter 25 % ist gut“).
+3. **Die Gebühr entscheidet.** Die Trades der besten Regel liegen vor Gebühren leicht im Plus. Fomo-Gebühr plus
+   Slippage kosten bei 15 € Einsatz rund 4,2 % pro Trade, mehr als die Regel im Schnitt verdient.
+4. **Schnelligkeit zählt beim Kaufen und beim Verkaufen.** Kauf später als 60 s nach dem Signal und Verkauf erst
+   60 s nach dem Kursziel kosten jeweils deutlich.
+
+## 1. Wie Rugs heute ablaufen
+
+**Die alten Rug-Arten erkennt der Bot zuverlässig:** aktive Mint- oder Freeze-Authority, hohe Steuern, nicht
+gesperrte Liquidität, Honeypots. Solche Coins bekommen „Meiden“ oder werden gar nicht erst gezeigt.
+
+**Die neue Rug-Art läuft an allen Prüfungen vorbei.** Die Liquidität ist verbrannt, Mint und Freeze sind aus, es
+gibt keine Steuer und keine erkennbaren Insider. Der Betreiber hält trotzdem einen großen Teil des Bestands,
+verteilt auf viele Wallets, und verkauft koordiniert. Beispiele vom 3. Dezember:
+
+- **$QFUD:** Um 19:09:48 UTC verkauften 20 verschiedene Wallets im selben Solana-Block. Die Liquidität fiel in
+  30 Sekunden von 26.000 $ auf 1.600 $, der Kurs um 99 %. Eine Wallet, die vorher regelmäßig für je ~135 $ gekauft
+  hatte (Aktivität vortäuschen), war der größte Verkäufer im Abverkaufs-Block.
+- **$QLM:** 57 % aller Verkäufe über 100 $ waren fast exakt 335 $ groß, typisch für ein Verkaufsprogramm. Elf
+  Mal kaufte eine Wallet für ~130 $ und verkaufte Sekunden später für ~330 $: Sie hatte die Tokens schon vorher.
+- **$QMEOW:** Mehrere Verkäufe verschiedener Wallets im selben Block, schon Minuten vor dem endgültigen Abzug.
+
+Alle drei hatten laut RugCheck verschiedene Ersteller. Eine Sperrliste nach Ersteller hätte nicht geholfen.
+
+**Forschung bestätigt das Muster:** Rugs auf Solana laufen heute überwiegend über Liquiditäts-Manipulation und
+soziale Dynamik, kaum noch über Hintertüren im Code ([Catching the Rug, 2026](https://arxiv.org/abs/2608.20271)).
+Koordinierte Bundle-Wallets halten im Schnitt 36,5 % des Bestands, riskante Starts haben weniger Käufer, aber
+größere Käufe pro Käufer ([MemeTrans, 2026](https://arxiv.org/abs/2602.13480)). Frühe Erkennung gelingt der
+Forschung vor allem mit Wallet- und Transferdaten aus den ersten Minuten
+([Early Rug Pull Detection on Solana](https://arxiv.org/abs/2611.13342)).
+
+## 2. Kriterien, die nachweislich zählen
+
+Alle tief geprüften Coins ab 15 Minuten Alter und 10.000 $ Liquidität, je Coin höchstens eine Entscheidung pro
+5 Minuten (1.937 Entscheidungen, 71 Coins, 5 Phasen). Rug = binnen 30 Minuten ausgeräumt.
+
+| Warnzeichen | Rug-Rate mit Warnzeichen | Rug-Rate ohne | In wie vielen Phasen bestätigt |
+|---|---|---|---|
+| Verteilung zu gleichmäßig (größter Wallet < 2 % und Top-10 < 15 %) | **20,7 %** | 1,6 % | 4 von 4 Phasen mit Rugs |
+| Mehr als 2,8 Käufe pro Käufer in der letzten Stunde | 11,1 % | 1,6 % | 4 von 4 |
+| Umschlag über 4× Liquidität pro Stunde | 10,6 % | 2,1 % | 3 von 4 |
+| Käuferanteil über 60 % | 9,3 % | 2,3 % | 3 von 4 |
+| Jünger als 2 Stunden | 9,0 % | 2,6 % | 4 von 4 |
+| Momentum ≥ 70 | 8,7 % | 2,9 % | 4 von 4 |
+| Weniger als 1.000 Holder | 7,6 % | 2,7 % | 4 von 4 |
+
+Was die Zahlen bedeuten:
+
+- **Gleichmäßige Verteilung ist verdächtig, nicht gut.** Natürlich gewachsene Coins haben ein paar größere
+  Wallets. Wenn neun der Top-10-Wallets fast exakt gleich viel halten (z. B. je 1,24 %), hat sehr wahrscheinlich
+  jemand mit vielen Wallets gleichzeitig gekauft. Der Bot warnt seit heute davor (Prüfung „FLAT“, siehe unten).
+- **Ein hoher Sicherheitswert schützt nicht vor der neuen Rug-Art.** Die ausgeräumten Coins hatten im Median
+  Sicherheit 90, die anderen 80. Die Betreiber bestehen die Prüfungen absichtlich.
+- **Viele Käufe pro Käufer, hoher Umschlag und ein sehr hoher Käuferanteil** deuten auf Bots, die Aktivität
+  vortäuschen.
+- Die Merkmale überschneiden sich. Ein Modell mit allen zusammen war kaum besser als die einfache
+  Verteilungsregel allein. Deshalb nutzt der Bot die einfache, erklärbare Regel.
+
+## 3. Was die Rendite bestimmt
+
+- **Kein einzelnes Merkmal hebt den durchschnittlichen 10-Minuten-Ertrag über etwa +0,5 % vor Gebühren.** Bei
+  4,2 % Kosten pro Trade reicht das nicht.
+- **Zerlegung der Verluste** (alle 5 Phasen, 15 € Einsatz, Fomo-Gebühr):
+
+| Regel | Trades | Gebühr + Slippage | Rugs | übrige Trades | netto je Trade | 100 € werden zu |
+|---|---|---|---|---|---|---|
+| v4 mit Ziel +50 % | 39 | −4,2 % | −2,5 % | +1,2 % | −5,5 % | 68,20 € |
+| v5 = v4 + Verteilungs-Warnung | 24 | −4,1 % | −4,1 % (ein Rug) | +4,0 % | −4,3 % | 85,13 € |
+
+  Ohne den einen Rug ($QFUD, nicht gleichmäßig verteilt: größter Wallet 2,4 %, Top-10 17 %) wäre v5 nach
+  Gebühren etwa bei null gewesen. Das sind aber nur 24 Trades.
+
+## 4. Gebühren und Ausführung
+
+- **Fomo-Staffel:** unter 47,50 USDC 2 % pro Seite, bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %. Bei 15 € sind
+  das rund 4 % für Kauf und Verkauf, plus Slippage.
+- **Andere Solana-Apps** verlangen laut Vergleichsseiten 0,5–1 % pro Seite (z. B.
+  [Moby-Vergleich, Nov. 2026](https://moby.win/best/memecoin-trading-apps-2026/),
+  [SolanaTools](https://solanatools-io.pages.dev/blog/solana-trading-bot-fees-compared)). Mit denselben Trades
+  wären aus 100 € mit v4 bei 1 % pro Seite 79,60 € geworden, bei 0,5 % 85,30 €, mit Fomo 68,20 €. Auch das wäre
+  noch ein Verlust gewesen.
+- **Größere Einsätze helfen kaum:** Ab 47,50 USDC sinkt die Fomo-Gebühr in Prozent, aber in Pools mit 25.000 $
+  Liquidität steigt die Slippage fast im gleichen Maß.
+- **Fomo hat für Memecoins vermutlich nur Marktorders.** Eine Vergleichsseite auf fomo.family nennt keine Limit-,
+  Stop-Loss- oder Take-Profit-Orders für Spot-Trades (von hier aus nicht selbst prüfbar). Das heißt: Jeder
+  Ausstieg muss von Hand passieren. Im Backtest kostete ein Verkauf 60 s statt 30 s nach dem Auslöser viel
+  (v4: 47,65 € statt 67,78 € aus 100 €), weil Spitzen in Sekunden wieder abbröckeln. Deshalb schickt der Bot jetzt
+  zu jedem Ausstieg eine Push-Nachricht.
+
+## 5. Was getestet wurde und nicht funktioniert
+
+| Idee | Ergebnis |
+|---|---|
+| Sniping ganz neuer Coins (7.232 Coins, Kauf 60 s nach dem ersten Sehen) | Ø −5 % vor, rund −12 % nach Gebühren. 2–25 % erreichen zwischendurch +50 %, die vielen Rohrkrepierer und Rugs fressen das auf. |
+| Einbrüche kaufen (−20 % in 10 min, nur Coins ohne Warnzeichen) | 41 Trades, nach Gebühren −0,3 % pro Trade, in Phase 4 −13,7 %. Knapp, aber kein Vorteil. |
+| Enge Kursziele (+20 %, +30 %) | schneiden die wenigen großen Gewinner ab, schlechter als +50 % |
+| Länger halten (15–60 min) | schlechter als 10 min: Das Momentum älterer Coins hält nur kurz |
+| Später einsteigen (90–120 s nach dem Signal) | deutlich schlechter |
+| „Rug-Welle“ als Marktampel | Unter neuen Coins gibt es ständig 25–75 Rugs pro Stunde, das unterscheidet nichts |
+| Coins mit „Q“ im Namen meiden (die drei Rugs vom 3.12.) | kein Betreiber-Muster, sondern ein Thema (Quantum): 9 von 20 solcher Coins wurden ausgeräumt, bei allen anderen tief geprüften Coins 83 von 170 |
+
+## 6. Was der Bot seit heute anders macht
+
+- **Prüfung „FLAT“ (⛔ Gefahr):** Größter Wallet unter 2 % und Top-10 unter 15 % bei Coins unter 1 Mio. $ Market
+  Cap blockieren das Kaufsignal. Schwellen in `safety.flat_max_top1_pct`, `flat_max_top10_pct`,
+  `flat_max_mcap_usd` (null schaltet ab). In der Auswertung heißt die Regel v5.
+- **Ausstiegsmeldungen:** Push und Telegram bei Ziel +50 %, Notbremse −25 %, Rug-Alarm (Liquidität seit dem Signal
+  um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`.
+- **Realistischere Auswertung:** Der Papiertest-Bericht rechnet zusätzlich mit Verkauf 30 s nach der Nachricht und
+  zeigt Tabellen zur Holder-Verteilung.
+
+## 7. Offene Fragen
+
+- **Wallet-Daten:** Gleichblock-Verkäufe und gleich große Verkäufe waren bei den Rugs vom 3.12. deutlich zu sehen.
+  Ob das vorher verlässlich warnt, wird gerade mit Trade-Daten aus dem sechsten Papiertest geprüft.
+- **Gleich große Top-Wallets** (Top-10 fast 10× der größte Wallet): In den Phasen 4 und 5 ein starkes
+  Rug-Zeichen, in den Phasen 1–3 nicht. Noch nicht stabil genug für eine Regel.
+- **Tageszeit:** Der Abend (17:30–20:00 UTC) war mit Abstand am schlechtesten (9 % Rugs gegenüber 0–4 %). Das ist
+  eine einzige Messung und reicht nicht für eine Regel.
+- **Datenmenge:** 10 Stunden an einem Tag sind wenig. Jede Regel hier kann sich mit mehr Daten noch ändern.
