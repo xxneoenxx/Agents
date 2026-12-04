@@ -78,6 +78,7 @@ storm weather health care school schools students family families life lives hom
 money cash pay pays paid cost costs tax taxes billions millions trillions value worth funding raises raise raised
 upgrade upgrades plan plans protections protection quantum-safe resistant safe cyber encryption cryptography crypto's
 digital assets asset network networks protocol protocols wallet wallets miner miners mining treasury reserve
+coinbase binance kraken bybit okx bitget kucoin wrapped bridged stablecoin stablecoins usdc usdt tether circle
 """.split())
 # Kurze Begriffe, die trotzdem zählen
 SHORT_OK: Set[str] = {"ai", "agi", "ufo", "uap", "nft", "cat", "dog", "ape", "elon", "x"}

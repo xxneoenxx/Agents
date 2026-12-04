@@ -90,6 +90,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(words("NSA urges post-quantum encryption upgrade"), ["quantum"])
         self.assertIn("ai", words("AI firms haven't broken RSA"))
         self.assertNotIn("bitcoin", words("Bitcoin falls below $56K"))
+        self.assertEqual(words("Coinbase Wrapped ZEC"), [])  # Börsen und Wrapped-Token sind kein Meme-Thema
 
     def test_spike_from_search(self):
         recent, ratio = spike_from_search(parse_rss(SEARCH_QUANTUM, "g", "s"), NOW)
