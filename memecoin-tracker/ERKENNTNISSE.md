@@ -134,7 +134,9 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   über 500.000 $ bzw. 1 Mio. $ Market Cap, Volumen-Beschleunigung, wachsende Liquidität, gleichmäßiger Trend und
   „ohne Abendstunden“ – entwickelt auf dem 3.12., geprüft auf Phase 6: Alle Varianten lagen auf den neuen Daten im
   Minus (−2 % bis −12 % je Trade bei 3–6 Trades), auch die, die am 3.12. stark aussahen (z. B. Market Cap ≥ 500.000 $:
-  +13,7 % auf 3 Trades, dann −3,5 %). Nichts davon wurde eingebaut.
+  +13,7 % auf 3 Trades, dann −3,5 %). Strengere Rug-Regeln (mindestens 3.000 Holder, Top-10 immer ab 15 %) verbessern
+  den 3.12. deutlich (v5 +23,6 % auf 6 Trades), ändern auf den neuen Daten aber nichts, weil deren Kaufsignale die
+  Bedingungen ohnehin erfüllten – kein Nachweis. Nichts davon wurde eingebaut.
 - **Die Stärke einer Bewegung lässt sich vorhersagen, die Richtung nicht.** Ob ein Coin in den nächsten 10 Minuten
   um mindestens 20 % steigt, sagt ein Modell mit AUC 0,69–0,83 voraus. Ob er um mindestens 20 % fällt, ebenso gut
   (AUC 0,76–0,83). Es sind dieselben Merkmale: Schwankung der letzten 10 Minuten, Umschlag im Verhältnis zur
