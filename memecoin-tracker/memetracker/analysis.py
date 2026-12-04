@@ -63,7 +63,8 @@ def features(row: Dict[str, Any]) -> Dict[str, Any]:
     buyers, sellers = (m.get("buyers") or {}).get("h1"), (m.get("sellers") or {}).get("h1")
     buys, sells = (m.get("buys") or {}).get("h1", 0), (m.get("sells") or {}).get("h1", 0)
     safety = row.get("safety") or {}
-    holders = (safety.get("details") or {}).get("holders")
+    details = safety.get("details") or {}
+    holders = details.get("holders")
     flags = safety.get("flags") or []
     created = m.get("created_at_ms")
     age = (row["ts"] * 1000 - created) / 60000 if created else None
@@ -85,6 +86,7 @@ def features(row: Dict[str, Any]) -> Dict[str, Any]:
         "fatal": any(f["level"] == "fatal" for f in flags), "failed": row.get("failed") or [],
         "dex": m.get("dex"), "sources": m.get("sources") or [],
         "scan": row.get("scan"), "market_h1": row.get("market_h1"),
+        "top1": details.get("top1_pct"), "top10": details.get("top10_pct"), "insider_pct": details.get("insider_pct"),
     }
 
 
@@ -113,8 +115,12 @@ def _tradable(liq: Optional[float]) -> bool:
 
 def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_signal: float, *, delay: float = 60,
              horizon_min: float = 30, cost: float = 0.02, tp: Optional[float] = None,
-             sl: Optional[float] = None) -> Optional[Dict[str, Any]]:
-    """Simuliert einen Trade. Gibt None zurück, wenn kein Einstieg möglich oder das Fenster noch nicht vorbei ist."""
+             sl: Optional[float] = None, exit_delay: float = 0) -> Optional[Dict[str, Any]]:
+    """Simuliert einen Trade. Gibt None zurück, wenn kein Einstieg möglich oder das Fenster noch nicht vorbei ist.
+
+    ``exit_delay``: Verkauf erst so viele Sekunden nach dem Auslöser (Ziel, Stop, Zeit) zum dann gültigen Kurs –
+    so wie bei Fomo, wo man nach der Push-Nachricht von Hand verkauft. 0 = sofort zum Auslöse-Kurs.
+    """
     if not series:
         return None
     times = [s[0] for s in series]
@@ -127,7 +133,7 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
         return None
     entry_ts, entry, entry_liq = series[i]
     end_ts = entry_ts + horizon_min * 60
-    if times[-1] < end_ts - 45:
+    if times[-1] < end_ts + exit_delay - 45:
         return None  # Beobachtungsfenster noch nicht abgeschlossen
     rets_at: Dict[int, Optional[float]] = {}
     max_ret, min_ret = 0.0, 0.0
@@ -169,11 +175,36 @@ def simulate(series: List[Tuple[float, Optional[float], Optional[float]]], t_sig
             break
     if exit_ret is None:
         exit_ret = last_ret
+    if exit_delay > 0 and exit_reason != "rug":
+        exit_ret, exit_reason, exit_ts = _delayed_exit(series, times, i, entry, entry_liq, exit_ts + exit_delay,
+                                                       exit_ret, exit_reason)
     for h in HORIZONS:
         rets_at.setdefault(h, exit_ret)
     return {"entry_ts": entry_ts, "exit_ts": exit_ts, "entry": entry, "entry_liq": entry_liq,
             "gross": exit_ret, "net": exit_ret - cost, "exit": exit_reason,
             "max": max_ret, "min": min_ret, **{f"r{h}": rets_at[h] for h in HORIZONS}}
+
+
+def _delayed_exit(series, times, i_entry: int, entry: float, entry_liq: Optional[float], t_exec: float,
+                  fallback: float, reason: str) -> Tuple[float, str, float]:
+    """Kurs beim verspäteten Verkauf. Wird der Pool vorher ausgeräumt, ist es ein Rug."""
+    k = max(bisect.bisect_left(times, t_exec), i_entry + 1)
+    while k < len(series) and series[k][1] is None:
+        k += 1
+    if k >= len(series):
+        return fallback, reason, t_exec
+    for ts, price, liq in series[i_entry + 1:k + 1]:
+        pulled = liq is not None and ((entry_liq and liq < 0.25 * entry_liq) or liq < MIN_TRADABLE_LIQ)
+        if pulled or (price is not None and price / entry - 1 < -0.8):
+            return -0.9, "rug", ts
+    return series[k][1] / entry - 1, reason, series[k][0]
+
+
+def is_flat(f: Dict[str, Any], max_top1: float = 2.0, max_top10: float = 15.0, max_mcap: float = 1_000_000) -> bool:
+    """Verdächtig gleichmäßige Verteilung (größter Wallet < 2 %, Top-10 < 15 %) bei kleinen Coins – Rug-Muster."""
+    t1, t10 = f.get("top1"), f.get("top10")
+    return (t1 is not None and t10 is not None and t1 < max_top1 and t10 < max_top10
+            and (f.get("mcap") is None or f["mcap"] < max_mcap))
 
 
 # ---------------------------------------------------------------------------
@@ -190,10 +221,13 @@ V2_BUY_RULE = {**V1_BUY_RULE, "min_buyers": 200, "max_h1": 200, "min_age": 60, "
 # v3 (nach Phase 2): stärkeres Momentum, höchstens +100 %/h, kein Rücksetzer in den letzten 5 min;
 # 200 Käufer haben in Phase 2 nichts gebracht -> wieder 100
 V3_BUY_RULE = {**V2_BUY_RULE, "min_momentum": 70, "min_buyers": 100, "max_h1": 100, "min_m5": -5}
-# Aktuelle Kaufregel des Bots (v4, nach Phase 3): dazu mindestens 25.000 $ Liquidität (dünne Pools stürzten am
+# v4 (nach Phase 3): dazu mindestens 25.000 $ Liquidität (dünne Pools stürzten am
 # stärksten ab und kosten mehr Slippage)
-CURRENT_BUY_RULE = {**V3_BUY_RULE, "min_liq": 25_000}
-RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", CURRENT_BUY_RULE))
+V4_BUY_RULE = {**V3_BUY_RULE, "min_liq": 25_000}
+# v5 (nach Phase 5): dazu keine verdächtig flache Verteilung (größter Wallet < 2 % und Top-10 < 15 %). Im Bot ist
+# das die Sicherheitsprüfung FLAT (Gefahr ⛔); hier wird sie aus den gespeicherten Holder-Daten nachgerechnet.
+CURRENT_BUY_RULE = {**V4_BUY_RULE, "no_flat": True}
+RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", V4_BUY_RULE), ("v5", CURRENT_BUY_RULE))
 
 
 def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
@@ -213,7 +247,8 @@ def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
             and ge(f["age"], rule.get("min_age")) and le(f["age"], rule.get("max_age"))
             and ge(f["liq"], rule.get("min_liq"))
             and le(f["mcap"], rule.get("max_mcap"))
-            and (f.get("market_h1") is None or ge(f["market_h1"], rule.get("min_market"))))
+            and (f.get("market_h1") is None or ge(f["market_h1"], rule.get("min_market")))
+            and not (rule.get("no_flat") and is_flat(f)))
 
 
 def first_hits(rows: Iterable[Dict[str, Any]], predicate) -> List[Dict[str, Any]]:
@@ -461,7 +496,8 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     add("## Kaufregeln im Vergleich\n")
     add("v1 = vor dem Papiertest · v2 = nach Phase 1 (ab 60 min Alter, Marktampel nicht rot, ≥ 200 Käufer/h, "
         "höchstens +200 %/h) · v3 = nach Phase 2 (dazu Momentum ≥ 70, höchstens +100 %/h, in den letzten 5 min nicht "
-        "gefallen, ≥ 100 Käufer/h) · v4 = nach Phase 3 (dazu ≥ 25.000 $ Liquidität). "
+        "gefallen, ≥ 100 Käufer/h) · v4 = nach Phase 3 (dazu ≥ 25.000 $ Liquidität) · v5 = nach Phase 5 (dazu keine "
+        "verdächtig gleichmäßige Verteilung: größter Wallet < 2 % und Top-10 < 15 %). "
         f"Ausstieg nach Handelsplan – {plan_text(plan)}. "
         "„Wiedereinstieg“: Ein Coin darf nach dem Verkauf erneut gekauft werden, wenn er noch alle Punkte erfüllt.\n")
     add("| Regel | Daten | Trades | Ø netto | Median | Gewinnquote | Rugs | Trades mit Wiedereinstieg | Ø netto | "
@@ -494,7 +530,8 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
                                ("buyers", [100, 300, 1000], "Käufer 1h"), ("upb", [15, 25, 60], "$ pro Käufer"),
                                ("h1", [0, 30, 100, 300], "Kurs 1h (%)"), ("m5", [-10, 0, 10], "Kurs 5 min (%)"),
                                ("age", [30, 60, 180, 720], "Alter (min)"), ("mcap", [100_000, 300_000, 1_000_000], "Market Cap ($)"),
-                               ("buy_ratio", [0.5, 0.55, 0.6], "Käuferanteil 1h")):
+                               ("buy_ratio", [0.5, 0.55, 0.6], "Käuferanteil 1h"),
+                               ("top10", [12, 15, 25], "Top-10-Wallets (%)"), ("top1", [2, 3, 5], "Größter Wallet (%)")):
         add(f"### {label}\n")
         lines.extend(bucket_table(deep, prices, feat, edges, label, **kw))
         add("")
@@ -535,7 +572,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     # 4) Ausstieg für die aktuelle Regel
     cur_pred = (lambda f: matches(f, CURRENT_BUY_RULE))
     grid = exit_grid(rows, cur_pred, prices, cost=cost, delay=delay)
-    add("## 4. Bester Ausstieg für die aktuelle Regel (v4)\n")
+    add("## 4. Bester Ausstieg für die aktuelle Regel (v5)\n")
     add("Mit Wiedereinstieg, alle Daten, mindestens 8 Trades.\n")
     add("| Haltedauer | Take-Profit | Stop-Loss | Trades | Ø netto | Median | Gewinnquote |\n|---|---|---|---|---|---|---|")
     for g in grid[:8]:
@@ -547,7 +584,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
 
     # 5) Startbudget mit dem Handelsplan
     add(f"## 5. Mit {eur(budget)} Startbudget\n")
-    add(f"Aktuelle Regel (v4) mit Wiedereinstieg, Ausstieg nach Handelsplan – {plan_text(plan)}. Kosten je Trade: "
+    add(f"Aktuelle Regel (v5) mit Wiedereinstieg, Ausstieg nach Handelsplan – {plan_text(plan)}. Kosten je Trade: "
         + (f"Fomo-Gebühr {fee * 100:.1f} % pro Kauf und Verkauf" if fee is not None else
            "Fomo-Gebühr nach Ordergröße (unter 47,50 USDC 2 %, bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %; "
            f"1 € = {EUR_USD} $)") + " plus Slippage passend zur Ordergröße und Liquidität.\n")
@@ -573,6 +610,11 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         pf = portfolio(tr, budget=budget, stake=stake_plan, max_positions=plan["max_positions"], fee=fee)
         others.append(f"{rname}: {pf['taken']} Trades, Endkapital {eur(pf['final'])} ({eur(pf['profit'])})")
     add("\nZum Vergleich mit gleichem Plan (alle Daten): " + " · ".join(others) + "\n")
+    late = run_trades(reentry_hits(rows, cur_pred, hold_min), prices, **{**gross_kw, "exit_delay": 30})
+    pf_late = portfolio(late, budget=budget, stake=stake_plan, max_positions=plan["max_positions"], fee=fee)
+    add(f"Realistischer mit Verkauf 30 s nach der Nachricht (Fomo kennt nur Marktorders, verkauft wird von Hand): "
+        f"{pf_late['taken']} Trades, Endkapital {eur(pf_late['final'])} ({eur(pf_late['profit'])}).\n")
+    result["budget_late_exit"] = pf_late
     result["budget"] = {"rows": budget_rows, "plan": plan}
 
     # 6) Frühester Einstieg
@@ -589,7 +631,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
             rockets.append((f, t, buy, new))
     rockets.sort(key=lambda x: x[1]["max"], reverse=True)
     add(f"{len(rockets)} Coins stiegen innerhalb von 30 min nach dem ersten Auftauchen um mind. +50 %.\n")
-    add("| Coin | Hoch | Zuerst gesehen als | Alter | Holder | Kaufsignal (live) | Kaufsignal (v4) |")
+    add("| Coin | Hoch | Zuerst gesehen als | Alter | Holder | Kaufsignal (live) | Kaufsignal (v5) |")
     add("|---|---|---|---|---|---|---|")
     for f, t, buy, new in rockets[:15]:
         seen_as = f["signal"] if f["stage"] != "rejected" else f"aussortiert: {f['reason']}"

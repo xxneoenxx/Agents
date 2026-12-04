@@ -7,8 +7,8 @@ import tempfile
 import time
 import unittest
 
-from memetracker.analysis import (CURRENT_BUY_RULE, V1_BUY_RULE, V2_BUY_RULE, V3_BUY_RULE, exit_grid, first_hits, matches,
-                                  portfolio, reentry_hits, report, simulate, trade_cost)
+from memetracker.analysis import (CURRENT_BUY_RULE, V1_BUY_RULE, V2_BUY_RULE, V3_BUY_RULE, V4_BUY_RULE, exit_grid,
+                                  first_hits, is_flat, matches, portfolio, reentry_hits, report, simulate, trade_cost)
 from memetracker.fees import fee_rate
 from memetracker.forwardtest import market_from_dict, market_to_dict, safety_from_dict, safety_to_dict
 from memetracker.models import SafetyReport
@@ -44,6 +44,17 @@ class SimulateTest(unittest.TestCase):
         t = simulate(down, 0, delay=60, tp=0.25, sl=0.15)
         self.assertEqual(t["exit"], "sl")
         self.assertAlmostEqual(t["gross"], -0.3)  # Kurs rutscht durch den Stop
+
+    def test_late_exit_after_push(self):
+        # Ziel +25 % wird erreicht, 30 s später (Verkauf von Hand) ist der Kurs schon wieder bei +10 %
+        s = series(0, [1.0] * 3 + [1.1, 1.3, 1.1, 1.05] + [1.0] * 60)
+        t = simulate(s, 0, delay=60, tp=0.25, sl=0.15, exit_delay=30)
+        self.assertEqual(t["exit"], "tp")
+        self.assertAlmostEqual(t["gross"], 0.1)
+        self.assertAlmostEqual(simulate(s, 0, delay=60, tp=0.25, sl=0.15)["gross"], 0.25)
+        # Wird der Pool in der Wartezeit ausgeräumt, ist es ein Rug
+        r = series(0, [1.0] * 3 + [1.1, 1.3, (0.5, 2_000)] + [(0.5, 2_000)] * 60)
+        self.assertEqual(simulate(r, 0, delay=60, tp=0.25, exit_delay=30)["exit"], "rug")
 
     def test_rug_by_liquidity_and_missing_prices(self):
         s = series(0, [1.0] * 3 + [(0.9, 50_000), (0.5, 5_000)] + [0.5] * 60)
@@ -106,6 +117,15 @@ class RuleTest(unittest.TestCase):
         thin = self.feature(momentum=75, liq=15_000)
         self.assertTrue(matches(thin, V3_BUY_RULE))
         self.assertFalse(matches(thin, CURRENT_BUY_RULE))  # v4: dünner Pool
+
+    def test_v5_blocks_suspiciously_flat_distribution(self):
+        f = self.feature(momentum=75, top1=1.2, top10=9.0)
+        self.assertTrue(is_flat(f))
+        self.assertTrue(matches(f, V4_BUY_RULE))
+        self.assertFalse(matches(f, CURRENT_BUY_RULE))
+        self.assertTrue(matches(self.feature(momentum=75, top1=3.5, top10=22.0), CURRENT_BUY_RULE))
+        self.assertTrue(matches(self.feature(momentum=75), CURRENT_BUY_RULE))  # ohne Holder-Daten nicht blockieren
+        self.assertFalse(is_flat(self.feature(top1=1.0, top10=8.0, mcap=5_000_000)))  # große Coins sind natürlich breit
 
     def test_reentry_after_trade_is_over(self):
         rows = [self.feature(ts=t) for t in (0, 300, 660, 700)] + [self.feature(key="solana:B", ts=60)]
