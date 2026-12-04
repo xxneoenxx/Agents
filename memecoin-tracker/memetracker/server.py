@@ -10,6 +10,7 @@ Für Push auf dem iPhone muss die App über HTTPS erreichbar sein (z. B. mit Tai
 from __future__ import annotations
 
 import hmac
+import html
 import json
 import mimetypes
 import os
@@ -22,7 +23,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, webpush
-from .alerts import AlertState, TargetWatch, compute_bilanz, dispatch_signals, dispatch_targets
+from .alerts import (AlertState, TargetWatch, compute_bilanz, daily_summary, dispatch_signals, dispatch_targets,
+                     send_telegram)
 from .config import CHAINS
 from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import count, pct, plan_text, usd
@@ -275,6 +277,37 @@ class AppContext:
         return data
 
 
+def daily_report_due(state: AlertState, cfg: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
+    """Tag (JJJJ-MM-TT), für den die Tagesbilanz jetzt fällig ist, sonst None. Merkt sich den Tag im Alarm-Gedächtnis."""
+    hour = cfg.get("daily_report_hour")
+    if hour is None:
+        return None
+    now = time.time() if now is None else now
+    lt = time.localtime(now)
+    day = time.strftime("%Y-%m-%d", lt)
+    if lt.tm_hour < int(hour) or (state.data.get("__tagesbilanz__") or {}).get("day") == day:
+        return None
+    state.data["__tagesbilanz__"] = {"ts": now, "signal": "NEUTRAL", "day": day}
+    state.save()
+    return day
+
+
+def send_daily_report(ctx: "AppContext", day: str, telegram: bool, say: Callable[[str, bool], None]) -> None:
+    data = compute_bilanz(ctx.cfg, ctx.scanner.dex, limit=100, gecko=ctx.scanner.gecko, max_new=20)
+    msg = daily_summary(data, ctx.cfg.get("trade_plan") or {}, day)
+    if msg is None:
+        return
+    say(f"{msg['title']} – {msg['body']}", False)
+    if telegram:
+        tg = ctx.cfg["telegram"]
+        err = send_telegram(ctx.scanner.http, tg["bot_token"], tg["chat_id"], f"<b>{html.escape(msg['title'])}</b>\n"
+                            f"{html.escape(msg['body'])}")
+        if err:
+            say(f"Telegram-Fehler: {err}", True)
+    ctx.push.notify_payload({"title": msg["title"], "body": msg["body"], "url": "/#/bilanz", "tag": f"tagesbilanz:{day}",
+                             "signal": "BUY"}, "STRONG_BUY")
+
+
 def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult], None],
               say: Callable[[str, bool], None]) -> None:
     state = AlertState(ctx.cfg["state_file"])
@@ -295,6 +328,9 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
                              say=say)
             watch.add(sent)
             ctx.set_positions(watch.snapshot())
+            day = daily_report_due(state, ctx.cfg)
+            if day:
+                send_daily_report(ctx, day, telegram, say)
         except Exception as exc:  # Netzwerkprobleme dürfen den Server nicht beenden
             with ctx.lock:
                 ctx.last_error = str(exc)[:300]

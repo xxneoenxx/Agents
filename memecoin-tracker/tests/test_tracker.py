@@ -724,6 +724,35 @@ class BilanzPlanTest(unittest.TestCase):
             self.assertIsNone(compute_bilanz(cfg, dex)["plan_summary"])  # ohne Kursquelle kein Plan-Ergebnis
 
 
+class DailyReportTest(unittest.TestCase):
+    def test_summary_of_todays_signals(self):
+        from memetracker.alerts import daily_summary
+        data = {"rows": [
+            {"time": "2026-12-04 10:01:00", "plan": {"exit": "ziel", "net_pct": 45.8}},
+            {"time": "2026-12-04 12:30:00", "plan": {"exit": "notbremse", "net_pct": -30.0}},
+            {"time": "2026-12-04 20:55:00", "plan": {"exit": "laeuft", "net_pct": None}},
+            {"time": "2026-12-03 18:00:00", "plan": {"exit": "rug", "net_pct": -94.0}}]}
+        msg = daily_summary(data, {"stake_eur": 15}, "2026-12-04")
+        self.assertEqual(msg["title"], "📊 Tagesbilanz: 3 Kaufsignale")
+        self.assertIn("🎯 Ziel 1", msg["body"])
+        self.assertIn("🛑 Notbremse 1", msg["body"])
+        self.assertNotIn("Rug", msg["body"])
+        self.assertIn("+2,37 €", msg["body"])
+        self.assertIn("1 noch offen", msg["body"])
+        self.assertIsNone(daily_summary(data, {"stake_eur": 15}, "2026-12-05"))
+
+    def test_daily_report_once_per_day_after_hour(self):
+        from memetracker.server import daily_report_due
+        with tempfile.TemporaryDirectory() as tmp:
+            state = AlertState(os.path.join(tmp, "state.json"))
+            cfg = {"daily_report_hour": 21}
+            evening = time.mktime((2026, 12, 4, 21, 5, 0, 0, 0, -1))
+            self.assertIsNone(daily_report_due(state, cfg, now=evening - 3600))
+            self.assertEqual(daily_report_due(state, cfg, now=evening), "2026-12-04")
+            self.assertIsNone(daily_report_due(state, cfg, now=evening + 600))
+            self.assertIsNone(daily_report_due(state, {"daily_report_hour": None}, now=evening + 86400))
+
+
 class AlertTest(unittest.TestCase):
     def test_cooldown_and_upgrade(self):
         with tempfile.TemporaryDirectory() as tmp:

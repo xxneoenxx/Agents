@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+from collections import Counter
 import html
 import json
 import os
@@ -551,6 +552,35 @@ def _attach_plan(cfg: Dict[str, Any], rows: List[Dict[str, Any]], first: Dict[st
             os.replace(tmp, path)
         except OSError:
             pass
+
+
+def daily_summary(data: Dict[str, Any], plan: Dict[str, Any], day: str) -> Optional[Dict[str, str]]:
+    """Tagesbilanz aus ``compute_bilanz``: Kaufsignale des Tages (``day`` = JJJJ-MM-TT) und ihr Ergebnis nach Plan.
+
+    Gibt Titel und Text zurück oder None, wenn es heute keine Kaufsignale gab.
+    """
+    rows = [r for r in data.get("rows") or [] if str(r.get("time", "")).startswith(day)]
+    if not rows:
+        return None
+    done = [r["plan"] for r in rows if r.get("plan") and r["plan"].get("net_pct") is not None]
+    running = sum(1 for r in rows if (r.get("plan") or {}).get("exit") == "laeuft")
+    stake = float(plan.get("stake_eur") or 15)
+    n = len(rows)
+    title = f"📊 Tagesbilanz: {n} Kaufsignal{'e' if n != 1 else ''}"
+    if not done:
+        return {"title": title, "body": "Ergebnis nach Plan noch offen (Kurse werden nachgeladen)."}
+    count = Counter(d["exit"] for d in done)
+    eur_total = sum(d["net_pct"] / 100 * stake for d in done)
+    parts = [f"🎯 Ziel {count.get('ziel', 0)}", f"🛑 Notbremse {count.get('notbremse', 0)}",
+             f"⏱️ Zeit {count.get('zeit', 0)}"]
+    if count.get("rug"):
+        parts.append(f"🚨 Rug {count['rug']}")
+    sign = "+" if eur_total >= 0 else "−"
+    eur_text = f"{abs(eur_total):.2f}".replace(".", ",")
+    body = f"Nach Plan: {' · '.join(parts)}\nMit {stake:g} € je Trade: {sign}{eur_text} € (Fomo-Gebühr eingerechnet)"
+    if running:
+        body += f"\n{running} noch offen"
+    return {"title": title, "body": body}
 
 
 def _float(value: Any) -> Optional[float]:

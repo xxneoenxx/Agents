@@ -150,6 +150,8 @@ DEFAULTS: Dict[str, Any] = {
         "alerts_per_hour": 3,
     },
     "news_state_file": ".memetracker_news.json",
+    # Tagesbilanz der Kaufsignale nach Handelsplan per Push/Telegram, einmal täglich ab dieser Uhrzeit (None = aus)
+    "daily_report_hour": 21,
 
     # --- Ausgabe / Alarme ---
     # Papiertest: Einstieg bis 60 s nach dem Signal war gut, ab 90-120 s deutlich schlechter -> alle 30 s scannen

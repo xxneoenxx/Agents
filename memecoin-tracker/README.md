@@ -128,6 +128,11 @@ nach dem Auslöser aus 100 € nur 47,65 € statt 67,78 €. Abschaltbar mit `e
 Rug-Schwelle mit `rug_alert_liq_drop_pct`. In der App stehen laufende Kaufsignale oben unter „⏱️ Laufende
 Kaufsignale nach Plan“: seit wann, Stand seit dem Signal und wie lange noch bis zum Verkauf.
 
+**Tagesbilanz:** Jeden Abend ab 21 Uhr kommt eine Nachricht, wie die Kaufsignale des Tages nach Handelsplan
+ausgegangen wären, z. B. „📊 Tagesbilanz: 3 Kaufsignale · Nach Plan: 🎯 Ziel 1 · 🛑 Notbremse 1 · ⏱️ Zeit 1 · Mit
+15 € je Trade: +2,37 €“, mit Fomo-Gebühr. So siehst du über Wochen ehrlich, ob die Signale etwas taugen. Uhrzeit
+mit `daily_report_hour`, `null` schaltet sie ab.
+
 **Kursziel +50 %:** Steigt ein Coin innerhalb der 10 Minuten um 50 % über den Kurs beim Signal, schickt der Bot
 eine eigene Nachricht „🎯 Ziel +50 % erreicht“ (Push und Telegram). Laut Plan wird dann verkauft. Was darüber
 geht, entscheidest du selbst, z. B. einen Teil laufen lassen. Im Papiertest wurde das Ziel selten erreicht, hat dann

@@ -109,6 +109,7 @@
     "alert_repeat_hours": 12,
     "alerts_per_hour": 3
   },
+  "daily_report_hour": 21,
   "watch_interval_seconds": 30,
   "html_report": "signale.html",
   "state_file": ".memetracker_state.json",
