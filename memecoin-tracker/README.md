@@ -34,8 +34,10 @@ Was gemessen wurde und was nicht funktioniert hat, steht in [`ERKENNTNISSE.md`](
    die Kaufregel gegen Kandidaten.
 2. Jeden Abend die Tagesbilanz lesen (Push um 21 Uhr): Wichtig ist die Zeile „📈 Nachweis: N von 370 … → Urteil“.
    Solange dort „zu wenig Daten“ oder „noch offen“ steht, ist nichts bewiesen – weder Gewinn noch Verlust.
-3. Wenn du handelst: höchstens 15 € pro Trade, nach der Push innerhalb der Frist kaufen, nach den
-   Ausstiegsmeldungen verkaufen und beides im Tagebuch eintragen (am besten mit dem Erlös aus Fomo).
+3. Wenn du handelst: bis zum Urteil „Vorteil nachgewiesen“ höchstens 5 € pro Trade (bei 15 € wäre das Budget in
+   einer Simulation mit dem zuletzt gemessenen Vorteil von −3 % je Trade in 91 % der Fälle vor dem Nachweis weg, bei
+   5 € in 9 %), nach der Push innerhalb der Frist kaufen, nach den Ausstiegsmeldungen verkaufen und beides im
+   Tagebuch eintragen (am besten mit dem Erlös aus Fomo). Den Einsatz stellst du in `trade_plan.stake_eur` ein.
 4. Die Kaufregel nur ändern, wenn der Lern-Check „Umstellung prüfen“ meldet (Kandidat auf mindestens 200 neuen
    Trades sicher besser). Nicht nach ein paar guten oder schlechten Tagen nachschärfen – das hat in den Tests auf neuen
    Daten nie zuverlässig geholfen.

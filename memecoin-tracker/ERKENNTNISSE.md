@@ -390,7 +390,12 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
 4. **Die eigene Ausführung messen:** Das Trade-Tagebuch zeigt, ob du wirklich in 60 s kaufst und was nach allen
    Kosten bei dir ankommt. Liegt dein Ergebnis klar unter der Bilanz nach Plan, liegt es an der Ausführung, nicht an
    den Signalen.
-5. **Risiko klein halten:** 15 € pro Trade, bis die Bilanz über viele Signale im Plus ist. Rug-Filter (FLAT,
+5. **Risiko klein halten – lieber 5 € als 15 €:** Simulation von 370 Trades mit 100 € Budget und der gemessenen
+   Streuung (rund 27 % je Trade): Bei 15 € Einsatz ist das Budget vor dem Nachweis aufgebraucht in 91 % der Fälle,
+   wenn der wahre Vorteil −3 % je Trade beträgt (so etwa lag er auf den neuen Daten), und selbst bei einem Vorteil
+   von 0 % in 27 % der Fälle – nur durch die Schwankung. Mit 5 € Einsatz sind es 9 % bzw. 0 %; die Fomo-Gebühr ist
+   bei 5 € prozentual gleich hoch. Empfehlung: bis die Bilanz „Vorteil nachgewiesen“ zeigt, nur beobachten oder
+   höchstens 5 € pro Trade. Erst danach den Einsatz erhöhen (`trade_plan.stake_eur`). Rug-Filter (FLAT,
    Holder ≥ 1.000) und schnelle Ausstiegsmeldungen begrenzen die großen Verluste.
 6. **Nicht mehr nachschärfen auf wenigen Trades:** Neue Schwellen erst, wenn sie sich auf neuen Daten mit
    genügend Trades bestätigen.
