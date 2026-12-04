@@ -115,6 +115,7 @@ class TempDirTest(unittest.TestCase):
             "server_secrets": os.path.join(d, "secret.json"),
             "state_file": os.path.join(d, "state.json"),
             "signal_log": os.path.join(d, "log.csv"),
+            "journal_file": os.path.join(d, "journal.json"),
         })
         self.secret = load_secrets(self.cfg["server_secrets"])
 

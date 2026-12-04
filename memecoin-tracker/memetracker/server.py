@@ -14,6 +14,7 @@ import html
 import json
 import mimetypes
 import os
+import queue
 import re
 import secrets
 import threading
@@ -31,6 +32,7 @@ from .output import count, pct, plan_text, usd
 from .scanner import Scanner, ScanResult
 from .news import NewsTracker, dispatch_news, update_news
 from .forwardtest import LiveRecorder
+from .journal import Journal
 from .wallets import WalletRadar
 from .scoring import RUG_WARNING_PREFIX
 
@@ -233,6 +235,12 @@ class AppContext:
         self.news = NewsTracker(cfg, scanner.http)
         self.wallets = WalletRadar(cfg, scanner.http, scanner.dex)
         self.recorder = LiveRecorder(cfg, scanner.dex)
+        self.state = AlertState(cfg.get("state_file") or "")
+        self.watch = TargetWatch(cfg.get("trade_plan"))
+        self.journal = Journal(cfg.get("journal_file") or "", cfg.get("trade_plan"))
+        # Tagebuch-Tipps kommen aus dem HTTP-Thread, die Ausstiegs-Prüfung läuft im Scan-Thread: Änderungen an den
+        # beobachteten Positionen werden deshalb hier gesammelt und vom Scan-Thread übernommen.
+        self._watch_ops: "queue.Queue[Tuple[str, Any]]" = queue.Queue()
         report = cfg.get("json_report")
         if report and os.path.exists(report):
             try:
@@ -248,6 +256,76 @@ class AppContext:
                         "next_scan_at": self.next_scan_at, "interval": self.interval,
                         "server_time": time.time(), "version": __version__})
             return out
+
+    # ------------------------------------------------------------------ Trade-Tagebuch
+    def apply_watch_ops(self) -> int:
+        """Gekauft/Verkauft aus dem Tagebuch in die Ausstiegs-Prüfung übernehmen (nur im Scan-Thread aufrufen)."""
+        n = 0
+        while True:
+            try:
+                op, arg = self._watch_ops.get_nowait()
+            except queue.Empty:
+                return n
+            if op == "buy":
+                self.watch.add_manual(arg)
+            elif op == "sell":
+                self.watch.remove(arg)
+            n += 1
+
+    def _market_now(self, chain: str, address: str) -> Any:
+        try:
+            found = self.scanner.dex.best_markets(chain, [address])
+        except Exception:  # Kurs nicht abrufbar: Eintrag trotzdem speichern
+            return None
+        return found.get(address.lower()) or next(iter(found.values()), None)
+
+    def _signal_ts(self, chain: str, address: str) -> Optional[float]:
+        for key in (f"{chain}:{address}", f"{chain}:{address}".lower()):
+            prev = self.state.data.get(key)
+            if prev and prev.get("ts"):
+                return float(prev["ts"])
+        return None
+
+    def journal_buy(self, chain: str, address: str, symbol: str = "", stake_eur: Optional[float] = None,
+                    now: Optional[float] = None) -> Dict[str, Any]:
+        now = time.time() if now is None else now
+        m = self._market_now(chain, address)
+        trade = self.journal.buy(chain, address, (m.symbol if m else symbol) or symbol,
+                                 m.price_usd if m else None, m.liquidity_usd if m else None, now=now,
+                                 stake_eur=stake_eur, signal_ts=self._signal_ts(chain, address))
+        if trade.get("buy_price"):
+            self._watch_ops.put(("buy", {"key": trade["key"], "ts": trade["buy_ts"], "price": trade["buy_price"],
+                                         "liq": trade.get("buy_liq"), "symbol": trade["symbol"], "chain": chain,
+                                         "address": address, "url": m.url if m else None}))
+        return self.journal.result(trade)
+
+    def journal_sell(self, chain: str, address: str, proceeds_eur: Optional[float] = None,
+                     now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+        now = time.time() if now is None else now
+        if self.journal.open_trade(chain, address) is None:
+            return None
+        m = self._market_now(chain, address)
+        trade = self.journal.sell(chain, address, m.price_usd if m else None, m.liquidity_usd if m else None,
+                                  now=now, proceeds_eur=proceeds_eur)
+        if trade is None:
+            return None
+        self._watch_ops.put(("sell", trade["key"]))
+        return self.journal.result(trade)
+
+    def journal_summary(self) -> Dict[str, Any]:
+        """Tagebuch für die App, offene Käufe mit aktuellem Stand aus dem letzten Scan."""
+        prices: Dict[str, float] = {}
+        with self.lock:
+            tokens = list(self.payload.get("tokens") or [])
+            positions = list(self.payload.get("positions") or [])
+        for t in tokens:
+            price = t.get("price_usd")
+            if price and t.get("chain") and t.get("address"):
+                prices[f"{t['chain']}:{t['address']}".lower()] = price
+        for p in positions:  # die Ausstiegs-Prüfung kennt den letzten Kurs auch für Coins außerhalb des Scans
+            if p.get("price_now") and p.get("chain") and p.get("address"):
+                prices[f"{p['chain']}:{p['address']}".lower()] = p["price_now"]
+        return self.journal.summary(prices)
 
     def set_positions(self, positions: List[Dict[str, Any]]) -> None:
         """Laufende Signale (Countdown bis zum Verkauf laut Plan) in die App-Daten übernehmen."""
@@ -355,8 +433,8 @@ def send_daily_report(ctx: "AppContext", day: str, telegram: bool, say: Callable
 
 def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult], None],
               say: Callable[[str, bool], None]) -> None:
-    state = AlertState(ctx.cfg["state_file"])
-    watch = TargetWatch(ctx.cfg.get("trade_plan"))
+    state = ctx.state
+    watch = ctx.watch
     while not ctx.stop.is_set():
         started = time.time()
         with ctx.lock:
@@ -372,9 +450,11 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             sent = dispatch_signals(result.evaluations, ctx.cfg, state, ctx.scanner.http, telegram=telegram,
                                     push=ctx.push, say=say)
             dispatch_news(ctx.news, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push, say=say)
+            ctx.apply_watch_ops()
             dispatch_targets(watch, ctx.scanner.dex, ctx.cfg, ctx.scanner.http, telegram=telegram, push=ctx.push,
                              say=say)
             watch.add(sent)
+            ctx.apply_watch_ops()
             ctx.set_positions(watch.snapshot())
             day = daily_report_due(state, ctx.cfg)
             if day:
@@ -513,6 +593,8 @@ def make_handler(ctx: AppContext):
                 self.send_json(200, ctx.news.to_dict())
             elif path == "/api/bilanz":
                 self.send_json(200, ctx.bilanz())
+            elif path == "/api/journal":
+                self.send_json(200, ctx.journal_summary())
             elif path == "/api/push/key":
                 self.send_json(200, {"available": ctx.push.available, "reason": ctx.push.reason,
                                      "publicKey": ctx.push.public_key})
@@ -529,6 +611,9 @@ def make_handler(ctx: AppContext):
                 body = self.read_json()
             except (ValueError, UnicodeDecodeError):
                 self.send_json(400, {"error": "Ungültige Anfrage"})
+                return
+            if path.startswith("/api/journal/"):
+                self.journal_post(path, body)
                 return
             push = ctx.push
             endpoint = str(body.get("endpoint") or (body.get("subscription") or {}).get("endpoint") or "")
@@ -560,6 +645,45 @@ def make_handler(ctx: AppContext):
                 ok = 200 <= status < 300
                 self.send_json(200 if ok else 502, {"ok": ok, "status": status,
                                                      "error": None if ok else f"Push-Dienst: {status} {text}"})
+            else:
+                self.send_json(404, {"error": "Unbekannter Endpunkt"})
+
+        def journal_post(self, path: str, body: Dict[str, Any]) -> None:
+            """Trade-Tagebuch: /api/journal/buy, /sell (chain, address, eur optional) und /undo (id)."""
+            if path == "/api/journal/undo":
+                undone = ctx.journal.undo(str(body.get("id") or ""))
+                if undone is None:
+                    self.send_json(404, {"error": "Eintrag nicht gefunden"})
+                else:
+                    self.send_json(200, {"ok": True, "undone": undone})
+                return
+            chain, address = str(body.get("chain") or ""), str(body.get("address") or "").strip()
+            if chain not in CHAINS or not re.fullmatch(r"[A-Za-z0-9]{20,64}", address):
+                self.send_json(400, {"error": "Ungültige Chain oder Adresse"})
+                return
+            eur = body.get("eur")
+            if eur in ("", None):
+                eur = None
+            else:
+                try:
+                    eur = float(str(eur).replace(",", "."))
+                except ValueError:
+                    eur = -1.0
+                if not 0 <= eur <= 1_000_000:
+                    self.send_json(400, {"error": "Betrag in € ungültig"})
+                    return
+            if path == "/api/journal/buy":
+                if eur == 0:
+                    self.send_json(400, {"error": "Einsatz muss größer als 0 sein"})
+                    return
+                trade = ctx.journal_buy(chain, address, str(body.get("symbol") or "")[:40], eur)
+                self.send_json(200, {"ok": True, "trade": trade})
+            elif path == "/api/journal/sell":
+                trade = ctx.journal_sell(chain, address, eur)
+                if trade is None:
+                    self.send_json(404, {"error": "Kein offener Kauf für diesen Coin im Tagebuch"})
+                else:
+                    self.send_json(200, {"ok": True, "trade": trade})
             else:
                 self.send_json(404, {"error": "Unbekannter Endpunkt"})
 

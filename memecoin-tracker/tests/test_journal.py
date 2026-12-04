@@ -1,0 +1,209 @@
+"""Tests für das Trade-Tagebuch (echte Käufe/Verkäufe aus der App)."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+from memetracker.alerts import TargetWatch, exit_push_payload, exit_telegram_text
+from memetracker.analysis import trade_cost
+from memetracker.config import DEFAULTS
+from memetracker.fees import EUR_USD
+from memetracker.journal import Journal
+from memetracker.server import AppContext, PushManager, create_server
+
+from tests.test_recorder import FakeDex
+from tests.test_server import StubScanner, TempDirTest
+from tests.test_tracker import make_market
+
+PLAN = DEFAULTS["trade_plan"]
+ADDR = "So1anaTokenAddress1111111111111111111111111"
+
+
+class JournalTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "journal.json")
+        self.j = Journal(self.path, PLAN)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_buy_sell_with_fomo_proceeds_is_exact(self):
+        t0 = 1_796_400_000
+        t = self.j.buy("solana", ADDR, "PEPE", 0.001, 50_000, now=t0, stake_eur=15, signal_ts=t0 - 40)
+        self.assertIs(self.j.buy("solana", ADDR, "PEPE", 0.002, 50_000, now=t0 + 5), t)  # Doppeltipp
+        self.j.sell("solana", ADDR, 0.0012, 48_000, now=t0 + 600, proceeds_eur=16.5)
+        r = self.j.summary()["trades"][0]
+        self.assertTrue(r["exact"])
+        self.assertAlmostEqual(r["net"], 0.10)
+        self.assertEqual(r["eur"], 1.5)
+        self.assertEqual(r["delay_s"], 40)
+        self.assertEqual(r["hold_s"], 600)
+
+    def test_estimate_from_prices_includes_fomo_cost(self):
+        t0 = 1_796_400_000
+        self.j.buy("solana", ADDR, "PEPE", 0.001, 50_000, now=t0)
+        self.j.sell("solana", ADDR, 0.0011, 50_000, now=t0 + 300)
+        r = self.j.summary()["trades"][0]
+        self.assertFalse(r["exact"])
+        self.assertAlmostEqual(r["net"], 0.10 - trade_cost(15 * EUR_USD, 50_000))
+        self.assertNotIn("delay_s", r)  # kein Signal vorher
+
+    def test_old_signal_is_not_counted_as_delay(self):
+        t0 = 1_796_400_000
+        t = self.j.buy("solana", ADDR, "PEPE", 0.001, 50_000, now=t0, signal_ts=t0 - 3 * 3600)
+        self.assertIsNone(t["signal_ts"])
+
+    def test_undo_and_persistence(self):
+        t0 = 1_796_400_000
+        t = self.j.buy("solana", ADDR, "PEPE", 0.001, 50_000, now=t0)
+        self.j.sell("solana", ADDR, 0.0009, 50_000, now=t0 + 100)
+        self.assertEqual(self.j.undo(t["id"]), "sell")
+        self.assertIsNotNone(self.j.open_trade("solana", ADDR))
+        again = Journal(self.path, PLAN)  # gespeichert
+        self.assertEqual(len(again.trades), 1)
+        self.assertIsNone(again.trades[0]["sell_ts"])
+        self.assertEqual(self.j.undo(t["id"]), "buy")
+        self.assertEqual(self.j.trades, [])
+        self.assertIsNone(self.j.undo("gibtsnicht"))
+        self.assertIsNone(self.j.sell("solana", ADDR, 0.001, 1, now=t0))  # nichts offen
+
+    def test_summary(self):
+        t0 = 1_796_400_000
+        for i, (sig_delay, proceeds) in enumerate(((30, 18.0), (95, 12.0), (50, 15.6))):
+            addr = f"Coin{i}" + "1" * 30
+            self.j.buy("solana", addr, f"C{i}", 0.001, 50_000, now=t0 + i * 1000, signal_ts=t0 + i * 1000 - sig_delay)
+            self.j.sell("solana", addr, 0.001, 50_000, now=t0 + i * 1000 + 400, proceeds_eur=proceeds)
+        self.j.buy("solana", ADDR, "OPEN", 0.001, 50_000, now=t0 + 5000)
+        s = self.j.summary({"solana:" + ADDR.lower(): 0.0012})
+        self.assertEqual(s["closed"], 3)
+        self.assertEqual(s["wins"], 2)
+        self.assertAlmostEqual(s["sum_eur"], 0.6)
+        self.assertAlmostEqual(s["avg_net"], (0.2 - 0.2 + 0.04) / 3)
+        self.assertEqual(s["median_delay_s"], 50)
+        self.assertEqual(s["late_buys"], 1)          # 95 s > 60 s laut Plan
+        self.assertEqual(len(s["open"]), 1)
+        self.assertAlmostEqual(s["open"][0]["gain_now"], 0.2)
+        self.assertEqual(s["trades"][0]["symbol"], "OPEN")  # neueste zuerst
+
+
+class ManualWatchTest(unittest.TestCase):
+    def test_manual_position_replaces_signal_and_is_removed_after_sell(self):
+        w = TargetWatch(PLAN)
+        key = f"solana:{ADDR}".lower()
+        now = time.time()
+        w.open[key] = {"ts": now - 300, "price": 1.0, "liq": 50_000, "symbol": "PEPE", "chain": "solana",
+                       "address": ADDR, "signal": "BUY", "url": "https://dexscreener.com/x"}
+        w.add_manual({"key": key, "ts": now - 60, "price": 1.2, "liq": None, "symbol": "PEPE", "chain": "solana",
+                      "address": ADDR})
+        pos = w.open[key]
+        self.assertTrue(pos["manual"])
+        self.assertEqual(pos["price"], 1.2)          # ab deinem Kaufkurs
+        self.assertEqual(pos["liq"], 50_000)         # Liquidität vom Signal übernommen
+        self.assertEqual(pos["url"], "https://dexscreener.com/x")
+        self.assertTrue(w.snapshot(now)[0]["manual"])
+        m = make_market(address=ADDR, price_usd=1.8, liquidity_usd=50_000)
+        hits = w.check({key: m}, now=now)
+        self.assertEqual(hits[0]["kind"], "ziel")    # +50 % ab 1,2
+        self.assertIn("seit deinem Kauf", exit_push_payload(hits[0], w)["body"])
+        self.assertIn("seit deinem Kauf", exit_telegram_text(hits[0], w))
+        w.add_manual({"key": key, "ts": now, "price": 1.0, "chain": "solana", "address": ADDR})
+        self.assertTrue(w.remove(key))
+        self.assertEqual(w.check({key: m}, now=now + 1), [])
+
+
+class JournalServerTest(TempDirTest):
+    def setUp(self):
+        super().setUp()
+        self.cfg["journal_file"] = os.path.join(self.tmp.name, "journal.json")
+        self.ctx = AppContext(self.cfg, StubScanner(self.cfg), PushManager(self.cfg, self.secret),
+                              self.secret["access_key"], 90)
+        self.market = make_market(address=ADDR, price_usd=0.002, liquidity_usd=60_000)
+        self.ctx.scanner.dex = FakeDex([self.market])
+
+    def test_buy_measures_delay_and_feeds_exit_watch(self):
+        now = time.time()
+        self.ctx.state.data[self.market.key] = {"ts": now - 45, "signal": "BUY"}
+        trade = self.ctx.journal_buy("solana", ADDR, stake_eur=20, now=now)
+        self.assertEqual(trade["buy_price"], 0.002)
+        self.assertEqual(trade["stake_eur"], 20)
+        self.assertAlmostEqual(trade["delay_s"], 45, delta=1)
+        self.assertEqual(self.ctx.apply_watch_ops(), 1)
+        pos = self.ctx.watch.open[self.market.key.lower()]
+        self.assertTrue(pos["manual"])
+        self.ctx.journal_sell("solana", ADDR, proceeds_eur=22, now=now + 300)
+        self.ctx.apply_watch_ops()
+        self.assertEqual(self.ctx.watch.open, {})
+        self.assertIsNone(self.ctx.journal_sell("solana", ADDR))
+        s = self.ctx.journal_summary()
+        self.assertEqual(s["closed"], 1)
+        self.assertAlmostEqual(s["avg_net"], 0.1)
+
+    def test_open_trade_shows_current_gain_from_last_scan(self):
+        self.ctx.journal_buy("solana", ADDR)
+        self.ctx.set_payload({"generated_at": time.time(), "stats": {},
+                              "tokens": [{"chain": "solana", "address": ADDR, "price_usd": 0.0025}]})
+        s = self.ctx.journal_summary()
+        self.assertAlmostEqual(s["open"][0]["gain_now"], 0.25)
+
+    def test_buy_without_price_is_still_recorded(self):
+        self.ctx.scanner.dex = None  # DexScreener nicht erreichbar
+        trade = self.ctx.journal_buy("solana", ADDR, symbol="PEPE")
+        self.assertIsNone(trade["buy_price"])
+        self.assertEqual(self.ctx.apply_watch_ops(), 0)  # ohne Kurs keine Ausstiegsmeldungen
+        self.assertEqual(len(self.ctx.journal.trades), 1)
+
+
+class JournalHttpTest(JournalServerTest):
+    def setUp(self):
+        super().setUp()
+        self.httpd = create_server(self.ctx, "127.0.0.1", 0)
+        self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        super().tearDown()
+
+    def call(self, path, body=None, key=True):
+        headers = {"X-Access-Key": self.secret["access_key"]} if key else {}
+        data = json.dumps(body).encode() if body is not None else None
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(self.base + path, data=data, headers=headers)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open(req, timeout=10) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read() or b"{}")
+
+    def test_endpoints(self):
+        self.assertEqual(self.call("/api/journal/buy", {"chain": "solana", "address": ADDR}, key=False)[0], 401)
+        self.assertEqual(self.call("/api/journal/buy", {"chain": "mars", "address": ADDR})[0], 400)
+        self.assertEqual(self.call("/api/journal/buy", {"chain": "solana", "address": "kurz"})[0], 400)
+        self.assertEqual(self.call("/api/journal/buy", {"chain": "solana", "address": ADDR, "eur": "abc"})[0], 400)
+        self.assertEqual(self.call("/api/journal/sell", {"chain": "solana", "address": ADDR})[0], 404)
+        status, out = self.call("/api/journal/buy", {"chain": "solana", "address": ADDR, "eur": "12,5"})
+        self.assertEqual(status, 200)
+        self.assertEqual(out["trade"]["stake_eur"], 12.5)
+        status, out = self.call("/api/journal/sell", {"chain": "solana", "address": ADDR, "eur": ""})
+        self.assertEqual(status, 200)
+        self.assertFalse(out["trade"]["exact"])      # aus dem Kurs geschätzt
+        status, summary = self.call("/api/journal")
+        self.assertEqual(status, 200)
+        self.assertEqual(summary["closed"], 1)
+        tid = summary["trades"][0]["id"]
+        self.assertEqual(self.call("/api/journal/undo", {"id": tid})[1]["undone"], "sell")
+        self.assertEqual(self.call("/api/journal/undo", {"id": "nix"})[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -210,6 +210,23 @@ class TargetWatch:
             self.open[key] = {"ts": now, "price": m.price_usd, "liq": m.liquidity_usd, "symbol": m.symbol,
                               "chain": m.chain, "address": m.address, "signal": ev.signal, "url": m.url}
 
+    def add_manual(self, pos: Dict[str, Any]) -> None:
+        """Echter Kauf aus dem Trade-Tagebuch: Ausstiegsmeldungen ab deinem Kaufkurs und Kaufzeitpunkt.
+
+        ``pos``: key (klein geschrieben), ts, price, liq, symbol, chain, address, url (optional). Läuft für den Coin
+        schon ein Signal, wird es durch deinen Kauf ersetzt (Haltedauer und Ziel zählen ab deinem Kauf)."""
+        if not self.active or not pos.get("price"):
+            return
+        prev = self.open.get(pos["key"]) or {}
+        self.open[pos["key"]] = {"ts": pos["ts"], "price": pos["price"], "liq": pos.get("liq") or prev.get("liq"),
+                                 "symbol": pos.get("symbol") or prev.get("symbol") or "?", "chain": pos["chain"],
+                                 "address": pos["address"], "signal": "STRONG_BUY",  # an alle Geräte melden
+                                 "url": pos.get("url") or prev.get("url"), "manual": True}
+
+    def remove(self, key: str) -> bool:
+        """Verkauft: für diesen Coin nichts mehr melden."""
+        return self.open.pop(key, None) is not None
+
     def snapshot(self, now: Optional[float] = None) -> List[Dict[str, Any]]:
         """Laufende Signale für die App: seit wann, aktueller Stand, Restzeit bis zum Verkauf laut Plan."""
         now = time.time() if now is None else now
@@ -224,7 +241,8 @@ class TargetWatch:
                         "remaining_s": max(0, int(self.hold - age)),
                         "gain_pct": round((last / pos["price"] - 1) * 100, 1) if last else None,
                         "target_pct": round(self.target * 100) if self.target else None,
-                        "stop_pct": round(self.stop * 100) if self.stop else None, "url": pos.get("url")})
+                        "stop_pct": round(self.stop * 100) if self.stop else None, "url": pos.get("url"),
+                        "manual": bool(pos.get("manual")), "price_now": last})
         return out
 
     def by_chain(self) -> Dict[str, List[str]]:
@@ -281,7 +299,7 @@ def target_telegram_text(hit: Dict[str, Any], target_pct: float) -> str:
     label = CHAINS.get(hit["chain"], {}).get("label", hit["chain"])
     lines = [
         f"🎯 <b>Ziel +{target_pct:g} % erreicht: ${e(hit['symbol'])}</b> ({e(label)})",
-        f"{pct(hit['gain'] * 100)} seit dem Kaufsignal vor {hit['minutes']:.0f} min "
+        f"{pct(hit['gain'] * 100)} {_since_word(hit)} vor {hit['minutes']:.0f} min "
         f"({price(hit['price'])} → {price(hit['price_now'])})",
         "Laut Plan jetzt verkaufen. Was darüber geht, entscheidest du selbst.",
         f"\nAdresse:\n<code>{e(hit['address'])}</code>",
@@ -294,7 +312,7 @@ def target_telegram_text(hit: Dict[str, Any], target_pct: float) -> str:
 def target_push_payload(hit: Dict[str, Any], target_pct: float) -> Dict[str, Any]:
     return {
         "title": f"🎯 Ziel +{target_pct:g} % erreicht: ${hit['symbol']}",
-        "body": f"{pct(hit['gain'] * 100)} seit dem Kaufsignal vor {hit['minutes']:.0f} min · laut Plan jetzt "
+        "body": f"{pct(hit['gain'] * 100)} {_since_word(hit)} vor {hit['minutes']:.0f} min · laut Plan jetzt "
                 "verkaufen, was darüber geht, entscheidest du",
         "url": f"/#/token/{hit['chain']}/{urllib.parse.quote(hit['address'])}",
         "tag": f"{hit['chain']}:{hit['address']}:ziel",
@@ -302,10 +320,14 @@ def target_push_payload(hit: Dict[str, Any], target_pct: float) -> Dict[str, Any
     }
 
 
+def _since_word(hit: Dict[str, Any]) -> str:
+    return "seit deinem Kauf" if hit.get("manual") else "seit dem Kaufsignal"
+
+
 def _exit_head(hit: Dict[str, Any], watch: TargetWatch) -> Tuple[str, str]:
     """Titel und Kernaussage einer Ausstiegsmeldung."""
     sym = f"${hit['symbol']}"
-    since = f" seit dem Kaufsignal vor {hit['minutes']:.0f} min"
+    since = f" {_since_word(hit)} vor {hit['minutes']:.0f} min"
     gain = f"{pct(hit['gain'] * 100)}{since}" if hit.get("gain") is not None else f"Kurs gerade nicht abrufbar ({since.strip()})"
     kind = hit["kind"]
     if kind == "notbremse":
@@ -313,7 +335,8 @@ def _exit_head(hit: Dict[str, Any], watch: TargetWatch) -> Tuple[str, str]:
     if kind == "zeit":
         return f"⏱️ {watch.hold / 60:g} Minuten um: {sym}", f"{gain} · laut Plan jetzt verkaufen"
     if kind == "rug":
-        liq = (f"Liquidität {pct(hit['liq_change'] * 100)} seit dem Signal" if hit.get("liq_change") is not None
+        liq = (f"Liquidität {pct(hit['liq_change'] * 100)} {'seit deinem Kauf' if hit.get('manual') else 'seit dem Signal'}"
+               if hit.get("liq_change") is not None
                else "Pool fast leer")
         return f"🚨 Rug-Alarm: {sym}", f"{liq} ({gain}) · sofort verkaufen, falls noch möglich"
     return (f"🎯 Ziel +{watch.target * 100:g} % erreicht: {sym}",

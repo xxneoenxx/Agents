@@ -9,6 +9,8 @@ meme-radar.log
 .memetracker_state.json
 .memetracker_news.json
 .memetracker_wallets.json
+# Trade-Tagebuch (deine echten Käufe und Verkäufe)
+.memetracker_journal.json
 # Lerndaten des Servers (Dauer-Lernen)
 lerndaten/
 *.json.tmp

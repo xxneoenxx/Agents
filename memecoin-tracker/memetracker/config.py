@@ -182,6 +182,8 @@ DEFAULTS: Dict[str, Any] = {
     "watch_interval_seconds": 30,
     "html_report": "signale.html",
     "state_file": ".memetracker_state.json",
+    # Trade-Tagebuch: deine echten Käufe/Verkäufe aus der App (Verzögerung zum Signal, echtes Ergebnis nach Gebühren)
+    "journal_file": ".memetracker_journal.json",
     "signal_log": "signal_log.csv",
     "alert_min_signal": "BUY",        # STRONG_BUY oder BUY
     # Pro Coin höchstens ein Kauf-Alarm in 2 h (auch keine Extra-Push bei Hochstufung). Papiertest: Wiedereinstiege

@@ -26,6 +26,7 @@ const store = {
 const S = {
   data: null, error: null, loading: false, filter: store.get('filter', 'buy'),
   tokenCache: {}, tokenLoading: {}, newsOpen: false, bilanz: null, bilanzAt: 0, bilanzLoading: false,
+  journal: null, journalAt: 0, journalBusy: false,
   check: { address: '', chain: '', loading: false, result: null, error: null },
   push: { key: null, state: null, busy: false },
 };
@@ -265,12 +266,12 @@ function positionsBox(positions) {
   const rows = list.map((p) => {
     const left = p.remaining_s > 0 ? `noch ca. ${Math.ceil(p.remaining_s / 60)} min` : 'jetzt verkaufen';
     return `<a class="pos-row" href="${tokenHref(p)}">
-      <div class="name"><b>$${esc(p.symbol)}</b><small>seit ${esc(String(p.minutes).replace('.', ','))} min · ${esc(left)}${p.target_pct ? ` · Ziel +${esc(p.target_pct)} %` : ''}${p.stop_pct ? ` · Notbremse −${esc(p.stop_pct)} %` : ''}</small></div>
+      <div class="name"><b>$${esc(p.symbol)}</b>${p.manual ? ' <span class="mine">dein Kauf</span>' : ''}<small>seit ${esc(String(p.minutes).replace('.', ','))} min · ${esc(left)}${p.target_pct ? ` · Ziel +${esc(p.target_pct)} %` : ''}${p.stop_pct ? ` · Notbremse −${esc(p.stop_pct)} %` : ''}</small></div>
       <div class="chg ${cls(p.gain_pct)}">${p.gain_pct == null ? '–' : pct(p.gain_pct)}</div>
     </a>`;
   }).join('');
   return `<div class="posbox"><div class="posbox-head">⏱️ Laufende Kaufsignale nach Plan</div>${rows}
-    <p class="note">Stand seit dem Signal. Der Bot meldet per Push, wann laut Plan verkauft wird.</p></div>`;
+    <p class="note">Stand seit dem Signal (bei „dein Kauf“ seit deinem Kauf). Der Bot meldet per Push, wann laut Plan verkauft wird.</p></div>`;
 }
 
 function newsBox(news) {
@@ -389,6 +390,7 @@ function detail(t, { refreshable = true } = {}) {
       ${refreshable ? `<button class="btn secondary" data-recheck="${esc(t.chain)}|${esc(t.address)}" ${loading ? 'disabled' : ''}>${loading ? 'Prüfe …' : 'Neu prüfen'}</button>` : ''}
     </div>
     <p class="note">Kopieren, in Fomo die Suche öffnen und einfügen. Prüfe dort, dass Name, Chain und Market Cap übereinstimmen.</p>
+    ${journalButtons(t)}
   </div>
   ${(t.signal === 'BUY' || t.signal === 'STRONG_BUY') && S.data && S.data.stats && S.data.stats.plan
     ? `<div class="callout info"><b>🎯 Handelsplan</b><br>${esc(planText(S.data.stats.plan))}</div>` : ''}
@@ -516,12 +518,114 @@ function learningBox(l) {
   </div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Trade-Tagebuch: deine echten Käufe und Verkäufe
+// ---------------------------------------------------------------------------
+function secs(s) {
+  if (s == null) return '–';
+  const v = Math.round(s);
+  return v < 120 ? `${v} s` : `${Math.round(v / 60)} min`;
+}
+
+function openTrade(t) {
+  const j = S.journal;
+  if (!j) return null;
+  return (j.open || []).find((x) => x.chain === t.chain && x.address === t.address) || null;
+}
+
+function journalButtons(t) {
+  if (!t || !t.address) return '';
+  if (!S.journal && Date.now() - S.journalAt > 30000 && !S.journalBusy) setTimeout(loadJournal, 0);
+  const o = openTrade(t);
+  const data = `data-chain="${esc(t.chain)}" data-address="${esc(t.address)}" data-symbol="${esc(t.symbol)}"`;
+  if (o) {
+    const mins = Math.max(0, Math.round((Date.now() / 1000 - o.buy_ts) / 60));
+    const now = o.gain_now != null ? ` · jetzt <span class="${cls(o.gain_now * 100)}">${pct(o.gain_now * 100)}</span>` : '';
+    return `<div class="journal-row">
+      <span>📓 Gekauft vor ${esc(mins)} min${o.delay_s != null ? ` (${esc(secs(o.delay_s))} nach der Push)` : ''}${now}</span>
+      <button class="btn danger" data-action="j-sell" ${data} ${S.journalBusy ? 'disabled' : ''}>💰 Verkauft</button>
+    </div>`;
+  }
+  return `<button class="btn secondary block" style="margin-top:8px" data-action="j-buy" ${data} ${S.journalBusy ? 'disabled' : ''}>✅ Gekauft – ins Tagebuch</button>
+    <p class="note">Tippe direkt nach dem Kauf in Fomo. Dann kommen die Ausstiegsmeldungen ab deinem Kaufkurs, und der Bot misst, was bei dir wirklich ankommt.</p>`;
+}
+
+async function loadJournal() {
+  S.journalBusy = true;
+  try {
+    S.journal = await api('/api/journal');
+    S.journalAt = Date.now();
+  } catch (e) {
+    if (!handleError(e)) toast(e.message);
+  } finally {
+    S.journalBusy = false;
+    const r = route().name;
+    if (r === 'bilanz' || r === 'token') render();
+  }
+}
+
+async function journalAction(kind, el) {
+  const body = { chain: el.dataset.chain, address: el.dataset.address, symbol: el.dataset.symbol };
+  if (kind === 'buy') {
+    const stake = prompt('Einsatz in € (wie in Fomo gekauft)', '15');
+    if (stake === null) return;
+    body.eur = stake.trim();
+  } else if (kind === 'sell') {
+    const got = prompt('Erlös in € laut Fomo (leer lassen = aus dem Kurs schätzen)', '');
+    if (got === null) return;
+    body.eur = got.trim();
+  }
+  S.journalBusy = true;
+  render();
+  try {
+    if (kind === 'undo') await api('/api/journal/undo', { method: 'POST', body: { id: el.dataset.id } });
+    else await api(`/api/journal/${kind}`, { method: 'POST', body });
+    toast(kind === 'buy' ? 'Kauf eingetragen – Ausstiegsmeldungen ab deinem Kauf'
+      : kind === 'sell' ? 'Verkauf eingetragen' : 'Zurückgenommen');
+  } catch (e) {
+    if (!handleError(e)) toast(e.message);
+  } finally {
+    S.journalBusy = false;
+  }
+  await loadJournal();
+}
+
+function journalBox(j) {
+  if (!j || !j.trades || !j.trades.length) {
+    return `<h3 class="section-title">📓 Dein Tagebuch</h3>
+    <div class="panel"><p class="note">Noch keine eigenen Trades. Tippe im Coin-Detail nach dem Kauf in Fomo auf „Gekauft“ und nach dem Verkauf auf „Verkauft“. Dann siehst du hier, wie schnell du nach der Push kaufst und was nach Gebühren wirklich übrig bleibt.</p></div>`;
+  }
+  const plan = j.plan || {};
+  const late = j.with_signal ? `${j.late_buys} von ${j.with_signal} später als ${secs(plan.max_entry_delay_s)}` : '–';
+  const tiles = `<div class="grid3" style="margin-top:0">
+    <div class="tile"><span>Abgeschlossen</span><b>${num(j.closed)}</b></div>
+    <div class="tile"><span>Ø netto</span><b class="${cls(j.avg_net == null ? null : j.avg_net * 100)}">${j.avg_net == null ? '–' : pct(j.avg_net * 100)}</b></div>
+    <div class="tile"><span>Ergebnis</span><b class="${cls(j.sum_eur)}">${j.sum_eur >= 0 ? '+' : '−'}${Math.abs(j.sum_eur || 0).toFixed(2).replace('.', ',')} €</b></div>
+    <div class="tile"><span>Kauf nach Push</span><b>${esc(secs(j.median_delay_s))}</b></div>
+    <div class="tile"><span>Haltedauer</span><b>${esc(secs(j.median_hold_s))}</b></div>
+    <div class="tile"><span>Im Plus</span><b>${j.closed ? `${num(j.wins)}/${num(j.closed)}` : '–'}</b></div>
+  </div>`;
+  const EXIT = (r) => (r.sell_ts ? (r.net == null ? 'verkauft · Kurs fehlte' : `${r.exact ? 'Erlös aus Fomo' : 'geschätzt'} · ${secs(r.hold_s)} gehalten`) : 'offen');
+  const rows = j.trades.slice(0, 15).map((r, i) => `
+    <div class="bil-row">
+      <div class="name"><b>$${esc(r.symbol)}</b><small>${esc(new Date(r.buy_ts * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))} · ${esc(String(r.stake_eur).replace('.', ','))} € · ${esc(EXIT(r))}${r.delay_s != null ? ` · ${esc(secs(r.delay_s))} nach Push` : ''}</small>
+      ${i === 0 ? `<button class="linkbtn" data-action="j-undo" data-id="${esc(r.id)}">${r.sell_ts ? 'Verkauf' : 'Kauf'} zurücknehmen</button>` : ''}</div>
+      <div class="chg ${cls(r.net == null ? (r.gain_now == null ? null : r.gain_now * 100) : r.net * 100)}">${r.net != null ? pct(r.net * 100) : r.gain_now != null ? pct(r.gain_now * 100) : '–'}</div>
+    </div>`).join('');
+  return `<h3 class="section-title">📓 Dein Tagebuch</h3>
+  ${tiles}
+  <div class="panel">${rows}
+    <p class="note">Plan: kaufen bis ${esc(secs(plan.max_entry_delay_s))} nach der Push (${esc(late)}), spätestens nach ${esc(secs(plan.max_hold_s))} verkaufen. „Erlös aus Fomo“ ist exakt, „geschätzt“ rechnet mit den Kursen beim Tippen plus Fomo-Gebühr und Slippage.</p>
+  </div>`;
+}
+
 function viewBilanz() {
   if (Date.now() - S.bilanzAt > 60000 && !S.bilanzLoading) setTimeout(loadBilanz, 0);
+  if (Date.now() - S.journalAt > 30000 && !S.journalBusy) setTimeout(loadJournal, 0);
   const b = S.bilanz;
-  if (!b) return '<div class="list"><div class="skeleton"></div></div>';
+  if (!b) return `${S.journal ? journalBox(S.journal) : ''}<div class="list"><div class="skeleton"></div></div>`;
   if (!b.rows.length) {
-    return `${learningBox(b.learning)}<div class="empty">Noch keine Kaufsignale im Logbuch.<br>Sobald der Radar ein Kaufsignal findet, siehst du hier, wie es sich entwickelt.</div>`;
+    return `${journalBox(S.journal)}${learningBox(b.learning)}<div class="empty">Noch keine Kaufsignale im Logbuch.<br>Sobald der Radar ein Kaufsignal findet, siehst du hier, wie es sich entwickelt.</div>`;
   }
   const s = b.summary;
   const tiles = s ? `
@@ -556,7 +660,7 @@ function viewBilanz() {
       <div class="name"><b>$${esc(r.symbol)}</b><small>${esc(r.time.slice(5, 16))} · ${esc(r.chain_label)} · ${esc(SHORT[r.signal] || r.signal)}</small>${planLine(r.plan)}</div>
       <div class="chg ${cls(r.change_pct)}">${r.change_pct == null ? '–' : pct(r.change_pct)}</div>
     </a>`).join('');
-  return `${planTiles}${p ? '<h3 class="section-title">Seit dem Signal</h3>' : ''}${tiles}
+  return `${journalBox(S.journal)}${planTiles}${p ? '<h3 class="section-title">Seit dem Signal</h3>' : ''}${tiles}
     <h3 class="section-title">Signale</h3>
     <div class="panel">${rows}</div>
     ${learningBox(b.learning)}
@@ -819,7 +923,10 @@ document.addEventListener('click', (e) => {
     else if (a === 'paste') {
       navigator.clipboard.readText().then((t) => { $('#check-addr').value = (t || '').trim(); })
         .catch(() => toast('Einfügen nicht erlaubt – lange ins Feld tippen und „Einfügen“ wählen'));
-    } else if (a === 'push-on') enablePush();
+    } else if (a === 'j-buy') journalAction('buy', el);
+    else if (a === 'j-sell') journalAction('sell', el);
+    else if (a === 'j-undo') journalAction('undo', el);
+    else if (a === 'push-on') enablePush();
     else if (a === 'push-off') disablePush();
     else if (a === 'push-test') testPush();
     else if (a === 'logout') {

@@ -244,14 +244,41 @@ python3 -m memetracker auswertung --ordner lerndaten/2026-12-05
 ```
 
 Der Bericht zeigt dann zum Beispiel, wie die Kaufregeln „wie die Pushs“ abgeschnitten haben, ob Coins mit
-News-Thema besser liefen und wie Holder-Verteilung und Rugs zusammenhängen. Etwa 30 MB pro Tag, Tagesordner älter
-als 60 Tage werden gelöscht. Einstellungen unter `learning` (`enabled: false` schaltet es ab).
+News-Thema besser liefen und wie Holder-Verteilung und Rugs zusammenhängen. Etwa 30 MB pro Tag. Abgeschlossene Tage
+werden stündlich komprimiert (gzip, rund 4–5 MB pro Tag), Tagesordner älter als 60 Tage gelöscht – auch ohne
+Neustart. Die Auswertung liest die komprimierten Tage direkt. Einstellungen unter `learning` (`enabled: false`
+schaltet es ab).
+
+**Für den Dauerbetrieb über Wochen** hält der Server seinen Speicher klein: Zwischengespeicherte API-Antworten
+werden jede Minute aufgeräumt (vorher blieb jede Antwort im Speicher, über Tage wäre der Server vollgelaufen), und
+der Wallet-Radar vergisst die Trade-Listen von Coins, die er seit 6 Stunden nicht mehr abgefragt hat. Das
+Wallet-Gedächtnis selbst bleibt.
 
 **Lernkreislauf:** Jeden Abend vergleicht der Bot mit den Lerndaten der letzten 14 Tage die aktuelle Kaufregel (v5)
 mit Kandidaten (zurzeit „v6?“: v3 ohne Rug-Risiko „hoch“), so gerechnet, wie die Pushs kommen. Das Ergebnis steht
 mit 95-%-Spanne in der Tagesbilanz. Ein Kandidat gilt erst als besser, wenn er auf mindestens 200 neuen Trades sicher
 vorne liegt. Dann meldet der Bot „Umstellung prüfen“, entscheiden tust du. Von Hand: `python3 -m memetracker
 lerncheck`. In der App zeigt die Bilanz unter „🧠 Was der Bot lernt“, wie weit der Bot auf dem Weg zum Nachweis ist.
+
+## Trade-Tagebuch: Was bei dir wirklich ankommt
+
+Der Backtest nimmt an, dass du 60 Sekunden nach der Push kaufst und 30 Sekunden nach der Ausstiegsmeldung verkaufst.
+Wie schnell du wirklich bist und was nach Fomo-Gebühr und Slippage übrig bleibt, misst das Tagebuch in der App:
+
+1. Nach dem Kauf in Fomo im Coin-Detail auf **„✅ Gekauft – ins Tagebuch“** tippen und den Einsatz bestätigen
+   (Standard 15 €). Der Bot holt den aktuellen Kurs. Ab jetzt kommen die Ausstiegsmeldungen (Ziel +50 %,
+   Notbremse −25 %, Rug-Alarm, 10 Minuten um) passend zu **deinem** Kaufkurs und Kaufzeitpunkt, auch für Coins
+   ohne Kaufsignal und an alle angemeldeten Geräte.
+2. Nach dem Verkauf auf **„💰 Verkauft“** tippen. Am genauesten ist es, wenn du den Erlös in € aus Fomo einträgst:
+   Dann sind alle Kosten exakt drin. Lässt du das Feld leer, schätzt der Bot das Ergebnis aus den Kursen beim Tippen
+   plus Fomo-Gebühr und Slippage. Danach kommen für den Coin keine Ausstiegsmeldungen mehr.
+3. In der **Bilanz** zeigt „📓 Dein Tagebuch“: abgeschlossene Trades, Ø Ergebnis netto, Summe in €, wie viele
+   Sekunden nach der Push du im Median gekauft hast (und wie oft später als 60 s), Haltedauer und Trefferquote.
+   Vertippt? Der neueste Eintrag lässt sich zurücknehmen.
+
+Warum das wichtig ist: Im Papiertest kostete schon ein Kauf 90 statt 60 Sekunden nach dem Signal deutlich (v5:
+109 € statt 117 € aus 100 €). Erst das Tagebuch zeigt, ob der Plan bei dir so funktioniert wie im Backtest. Die
+Einträge liegen in `.memetracker_journal.json` (bleibt auf deinem Rechner).
 
 ## iPhone-App mit Push-Benachrichtigungen
 
@@ -418,7 +445,8 @@ Häufige Anpassungen:
 | `signal_log_plan.json` | Gespeicherte Ergebnisse der Bilanz nach Handelsplan (je Signal einmal berechnet) |
 | `.memetracker_news.json` | Merkt sich, welche News-Themen schon gemeldet wurden |
 | `.memetracker_wallets.json` | Gedächtnis des Wallet-Radars (bewertete Käufe je Wallet) |
-| `lerndaten/` | Lerndaten des Servers, ein Ordner pro Tag (für `auswertung --ordner lerndaten`) |
+| `.memetracker_journal.json` | Dein Trade-Tagebuch (echte Käufe und Verkäufe aus der App) |
+| `lerndaten/` | Lerndaten des Servers, ein Ordner pro Tag, abgeschlossene Tage komprimiert (`.jsonl.gz`) |
 | `signale.json` | Letzter Scan für die App, damit nach einem Neustart sofort Daten da sind |
 | `.memetracker_server.json` | **Geheim:** Zugangsschlüssel und Push-Schlüssel des Servers. Nicht weitergeben. |
 | `push_subscriptions.json` | Für Push angemeldete Geräte |
