@@ -260,13 +260,39 @@ function topicFacts(tp) {
   return bits.join(' · ');
 }
 
+// Kauf-Fenster: laut Plan nur bis 60 s nach dem Signal kaufen (später war es im Papiertest deutlich schlechter)
+function buyWindowS() {
+  const plan = (S.data && S.data.stats && S.data.stats.plan) || {};
+  return Number(plan.max_entry_delay_seconds || 60);
+}
+
+function buyWindowLine(p) {
+  if (!p || p.manual || !p.since) return '';
+  const until = p.since + buyWindowS();
+  if (Date.now() / 1000 > until + 120) return '';
+  return `<span class="buywin" data-buy-until="${esc(until)}">${esc(buyWindowText(until))}</span>`;
+}
+
+function buyWindowText(until) {
+  const left = Math.round(until - Date.now() / 1000);
+  return left > 0 ? `🟢 Kauf-Fenster: noch ${left} s` : '⛔ Kauf-Fenster vorbei – laut Plan nicht mehr kaufen';
+}
+
+function tickBuyWindows() {
+  document.querySelectorAll('[data-buy-until]').forEach((el) => {
+    const until = Number(el.dataset.buyUntil);
+    el.textContent = buyWindowText(until);
+    el.classList.toggle('over', Date.now() / 1000 > until);
+  });
+}
+
 function positionsBox(positions) {
   const list = positions || [];
   if (!list.length) return '';
   const rows = list.map((p) => {
     const left = p.remaining_s > 0 ? `noch ca. ${Math.ceil(p.remaining_s / 60)} min` : 'jetzt verkaufen';
     return `<a class="pos-row" href="${tokenHref(p)}">
-      <div class="name"><b>$${esc(p.symbol)}</b>${p.manual ? ' <span class="mine">dein Kauf</span>' : ''}<small>seit ${esc(String(p.minutes).replace('.', ','))} min · ${esc(left)}${p.target_pct ? ` · Ziel +${esc(p.target_pct)} %` : ''}${p.stop_pct ? ` · Notbremse −${esc(p.stop_pct)} %` : ''}</small></div>
+      <div class="name"><b>$${esc(p.symbol)}</b>${p.manual ? ' <span class="mine">dein Kauf</span>' : ''}${buyWindowLine(p)}<small>seit ${esc(String(p.minutes).replace('.', ','))} min · ${esc(left)}${p.target_pct ? ` · Ziel +${esc(p.target_pct)} %` : ''}${p.stop_pct ? ` · Notbremse −${esc(p.stop_pct)} %` : ''}</small></div>
       <div class="chg ${cls(p.gain_pct)}">${p.gain_pct == null ? '–' : pct(p.gain_pct)}</div>
     </a>`;
   }).join('');
@@ -384,6 +410,7 @@ function detail(t, { refreshable = true } = {}) {
     <div class="scores four">
       ${score('Chance', t.chance)}${score('Momentum', t.momentum)}${score('Sicherheit', t.safety)}${score('Aufmerksamkeit', t.attention)}
     </div>
+    ${buyWindowLine(((S.data && S.data.positions) || []).find((p) => p.chain === t.chain && p.address === t.address && !p.manual))}
     <div class="addr"><code>${esc(t.address)}</code></div>
     <div class="inline" style="margin-top:8px">
       <button class="btn green block" data-copy="${esc(t.address)}">Adresse kopieren</button>
@@ -975,4 +1002,4 @@ if ('serviceWorker' in navigator) {
 render();
 loadSignals({ quiet: true });
 setInterval(() => { if (document.visibilityState === 'visible') loadSignals({ quiet: true }); }, 30000);
-setInterval(() => { if (document.visibilityState === 'visible') updateStatus(); }, 1000);
+setInterval(() => { if (document.visibilityState === 'visible') { updateStatus(); tickBuyWindows(); } }, 1000);

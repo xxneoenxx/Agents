@@ -244,3 +244,8 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--safe-bott
 .linkbtn { background: none; border: 0; padding: 4px 0 0; color: var(--muted); font-size: 12px;
   text-decoration: underline; cursor: pointer; text-align: left; }
 
+/* Kauf-Fenster (60 s nach dem Signal) */
+.buywin { display: block; margin: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--green); }
+.buywin.over { color: var(--red); }
+.hero .buywin { margin-top: 10px; font-size: 15px; }
+
