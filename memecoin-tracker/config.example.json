@@ -48,7 +48,7 @@
   "attention": {
     "_kommentar": "Kaufsignale nur für Coins mit echter Aufmerksamkeit (Holder, verschiedene Käufer, echtes Volumen).",
     "hard_min_holders": 150,
-    "min_holders": 500,
+    "min_holders": 1000,
     "min_holders_strong": 1500,
     "min_buyers_h1": 100,
     "min_buyers_h1_strong": 400,

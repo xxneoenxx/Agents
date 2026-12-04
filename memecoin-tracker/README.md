@@ -67,7 +67,7 @@ bei `check` siehst du die Liste mit ✅/❌, also genau, was erfüllt ist und wa
 | Sicherheit | ≥ 65, kein ⛔-Punkt | ≥ 80 |
 | Momentum | ≥ 70 | ≥ 75 |
 | Aufmerksamkeit | ≥ 50 | ≥ 70 |
-| Holder | ≥ 500 | ≥ 1.500 |
+| Holder | ≥ 1.000 | ≥ 1.500 |
 | Verschiedene Käufer in der letzten Stunde | ≥ 100 | ≥ 400 |
 | Volumen (24h) | ≥ 100.000 $ | ≥ 300.000 $ |
 | Echte Käufe statt Bots | ≥ 25 $ pro Käufer | ≥ 25 $ pro Käufer |
@@ -94,6 +94,9 @@ gelaufen waren oder in den letzten 5 Minuten fielen, haben danach meist verloren
 
 **Warum mindestens 25.000 $ Liquidität?** Die schlimmsten Abstürze im Papiertest (−27 % bis −44 % in
 10 Minuten) kamen aus dünnen Pools. Dort kostet auch jeder Kauf und Verkauf mehr Slippage.
+
+**Warum mindestens 1.000 Holder?** Unter 1.000 Holdern folgte im Papiertest in allen vier Phasen mit Rugs etwa
+dreimal so oft binnen 30 Minuten ein Rug (7,6 % statt 2,7 %). Auch $QFUD vom 3. Dezember hatte nur 876 Holder.
 
 **Warum kein Kaufsignal bei sehr gleichmäßiger Verteilung (⛔ FLAT)?** Hält der größte Wallet weniger als 2 % und
 halten die Top-10 zusammen weniger als 15 % (bei Solana-Coins unter 1 Mio. $ Market Cap), hat sehr wahrscheinlich jemand

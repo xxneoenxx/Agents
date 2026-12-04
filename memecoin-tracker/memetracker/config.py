@@ -80,7 +80,9 @@ DEFAULTS: Dict[str, Any] = {
     # --- Aufmerksamkeit: Kaufsignale nur für Coins, die echte Leute kaufen ---
     "attention": {
         "hard_min_holders": 150,          # darunter: taucht gar nicht als Signal auf (NEUTRAL)
-        "min_holders": 500,               # Kaufsignal
+        # Kaufsignal erst ab 1.000 Holdern (vorher 500): Unter 1.000 Holdern folgte im Papiertest in allen 4 Phasen mit
+        # Rugs etwa dreimal so oft ein Rug (7,6 % statt 2,7 % binnen 30 min).
+        "min_holders": 1000,
         "min_holders_strong": 1500,       # starkes Kaufsignal
         "min_buyers_h1": 100,             # verschiedene Käufer-Wallets in der letzten Stunde
         "min_buyers_h1_strong": 400,

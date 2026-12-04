@@ -226,9 +226,10 @@ V3_BUY_RULE = {**V2_BUY_RULE, "min_momentum": 70, "min_buyers": 100, "max_h1": 1
 # v4 (nach Phase 3): dazu mindestens 25.000 $ Liquidität (dünne Pools stürzten am
 # stärksten ab und kosten mehr Slippage)
 V4_BUY_RULE = {**V3_BUY_RULE, "min_liq": 25_000}
-# v5 (nach Phase 5): dazu keine verdächtig flache Verteilung (größter Wallet < 2 % und Top-10 < 15 %). Im Bot ist
-# das die Sicherheitsprüfung FLAT (Gefahr ⛔); hier wird sie aus den gespeicherten Holder-Daten nachgerechnet.
-CURRENT_BUY_RULE = {**V4_BUY_RULE, "no_flat": True}
+# v5 (nach Phase 5): dazu keine verdächtig flache Verteilung (größter Wallet < 2 % und Top-10 < 15 %) und mindestens
+# 1.000 Holder. Im Bot ist die Verteilung die Sicherheitsprüfung FLAT (Gefahr ⛔); hier wird sie aus den
+# gespeicherten Holder-Daten nachgerechnet.
+CURRENT_BUY_RULE = {**V4_BUY_RULE, "no_flat": True, "min_holders": 1000}
 RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", V4_BUY_RULE), ("v5", CURRENT_BUY_RULE))
 
 
@@ -511,7 +512,7 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
     add("v1 = vor dem Papiertest · v2 = nach Phase 1 (ab 60 min Alter, Marktampel nicht rot, ≥ 200 Käufer/h, "
         "höchstens +200 %/h) · v3 = nach Phase 2 (dazu Momentum ≥ 70, höchstens +100 %/h, in den letzten 5 min nicht "
         "gefallen, ≥ 100 Käufer/h) · v4 = nach Phase 3 (dazu ≥ 25.000 $ Liquidität) · v5 = nach Phase 5 (dazu keine "
-        "verdächtig gleichmäßige Verteilung: größter Wallet < 2 % und Top-10 < 15 %). "
+        "verdächtig gleichmäßige Verteilung: größter Wallet < 2 % und Top-10 < 15 %, und mind. 1.000 Holder). "
         f"Ausstieg nach Handelsplan – {plan_text(plan)}. "
         "„Wiedereinstieg“: Ein Coin darf nach dem Verkauf erneut gekauft werden, wenn er noch alle Punkte erfüllt.\n")
     add("| Regel | Daten | Trades | Ø netto | Median | Gewinnquote | Rugs | Trades mit Wiedereinstieg | Ø netto | "
