@@ -70,6 +70,11 @@ def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> str:
     ]
     for r in ev.reasons[:3]:
         lines.append(f"✅ {e(r)}")
+    if ev.risk and ev.risk.get("rug_rate"):
+        rk = ev.risk
+        mark = {"niedrig": "🟢", "mittel": "🟡", "hoch": "🔴"}.get(rk["level"], "")
+        lines.append(f"{mark} Rug-Risiko <b>{e(rk['level'])}</b> (Papiertest: {e(rk['rug_rate'])} Rugs binnen 30 min)"
+                     + (f" – {e(', '.join(rk['reasons'][:2]))}" if rk["level"] != "niedrig" else ""))
     if ev.smart_money:
         sm = ev.smart_money
         lines.append(f"🐋 Smart Money kauft: {sm['wallets']} Wallet(s) mit guter Trefferquote "

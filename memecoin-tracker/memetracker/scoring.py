@@ -348,11 +348,45 @@ def rug_warnings(m: Market, cfg: Dict[str, Any]) -> List[str]:
     return out
 
 
+# Papiertest (6 Phasen, 2.262 Entscheidungen): Rug binnen 30 min bei "hoch" 14,5 %, "mittel" 2,7 %, "niedrig" 0 %.
+RISK_STATS = {"hoch": "14,5 %", "mittel": "2,7 %", "niedrig": "0 %"}
+
+
+def risk_rating(safety: Optional[SafetyReport], cautions: List[str], cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Risiko-Ampel aus den Merkmalen, die im Papiertest Rugs vorhersagten (kein Ertrags-Versprechen).
+
+    hoch: Gefahr-Punkt der Sicherheitsprüfung (z. B. verdächtig gleichmäßige Verteilung) oder ≥ 3 Rug-Warnzeichen
+    mittel: 1–2 Rug-Warnzeichen oder weniger als 1.000 Holder
+    niedrig: nichts davon
+    """
+    if safety is None:
+        return {"level": "unbekannt", "reasons": ["nicht tief geprüft"], "rug_rate": None}
+    reasons: List[str] = []
+    dangers = [f for f in safety.flags if f.level in ("danger", "fatal")]
+    warns = [c[len(RUG_WARNING_PREFIX):] for c in cautions if c.startswith(RUG_WARNING_PREFIX)]
+    holders = safety.details.get("holders")
+    min_h = (cfg.get("attention") or {}).get("min_holders", 1000)
+    if dangers or len(warns) >= 3:
+        level = "hoch"
+        reasons += [f.text for f in dangers[:2]] + warns[:3]
+    elif warns or (isinstance(holders, (int, float)) and 0 < holders < min_h):
+        level = "mittel"
+        reasons += warns[:2]
+        if isinstance(holders, (int, float)) and 0 < holders < min_h:
+            reasons.append(f"nur {de_int(holders)} Holder")
+    else:
+        level = "niedrig"
+        reasons.append("keine Rug-Warnzeichen, Verteilung unauffällig")
+    return {"level": level, "reasons": reasons, "rug_rate": RISK_STATS[level]}
+
+
 def evaluate(m: Market, safety: Optional[SafetyReport], cfg: Dict[str, Any],
              regime: Optional[Dict[str, Any]] = None) -> Evaluation:
     mom, parts, reasons, cautions = momentum(m)
     att, facts, att_reasons, att_cautions = attention(m, safety, cfg)
     signal, chance, note, extra, checklist = decide(m, mom, parts, att, facts, safety, cfg, regime)
+    all_cautions = rug_warnings(m, cfg) + att_cautions + cautions + extra
     return Evaluation(market=m, momentum=mom, momentum_parts=parts, reasons=att_reasons + reasons,
-                      cautions=rug_warnings(m, cfg) + att_cautions + cautions + extra, safety=safety, chance=chance,
-                      signal=signal, signal_note=note, attention=att, attention_facts=facts, checklist=checklist)
+                      cautions=all_cautions, safety=safety, chance=chance,
+                      signal=signal, signal_note=note, attention=att, attention_facts=facts, checklist=checklist,
+                      risk=risk_rating(safety, all_cautions, cfg))

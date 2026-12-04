@@ -105,6 +105,13 @@ seinen Bestand auf viele Wallets verteilt, damit alle Prüfungen grün sind. Im 
 Fälle binnen 30 Minuten ein Rug, sonst in 1,6 %. Die drei Rugs vom 3. Dezember sahen so aus: Liquidität verbrannt,
 Sicherheit 100 und trotzdem binnen einer halben Stunde ausgeräumt. Mehr dazu in [`ERKENNTNISSE.md`](ERKENNTNISSE.md).
 
+**Rug-Risiko-Ampel 🟢🟡🔴:** Jeder tief geprüfte Coin bekommt eine Einschätzung, wie wahrscheinlich ein Rug ist,
+in der App, im Telegram-Alarm und in der Push-Nachricht. **Hoch:** ein ⛔-Punkt der Sicherheitsprüfung (z. B.
+FLAT) oder 3 und mehr Rug-Warnzeichen. **Mittel:** 1–2 Warnzeichen oder unter 1.000 Holder. **Niedrig:** nichts
+davon. Im Papiertest (6 Phasen, 2.262 Messpunkte) folgte binnen 30 Minuten ein Rug bei „hoch“ in 14,5 % der Fälle,
+bei „mittel“ in 2,7 %, bei „niedrig“ nie, und das in allen sechs Phasen. Die Ampel sagt etwas über das Risiko,
+nicht über den Gewinn: Auch „niedrig“ lag im Schnitt nach Gebühren nicht im Plus.
+
 **Rug-Warnzeichen (Hinweis, kein Verbot):** Mehr als 2,8 Käufe pro Käufer in der letzten Stunde, über 60 % Käufer,
 ein Stundenvolumen über dem Vierfachen der Liquidität oder ein Alter unter 2 Stunden. Bei diesen Merkmalen folgte im
 Papiertest 4- bis 5-mal so oft ein Rug (9–11 % statt rund 2 %). Sie stehen in der App unter „Markt-Warnungen“.

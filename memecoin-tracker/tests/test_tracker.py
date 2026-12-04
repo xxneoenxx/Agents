@@ -651,6 +651,31 @@ class RugWarningTest(unittest.TestCase):
         self.assertNotIn("Rug-Warnzeichen", push_payload(many, CFG["trade_plan"])["body"])
 
 
+class RiskRatingTest(unittest.TestCase):
+    def test_levels(self):
+        low = evaluate(make_market(), clean_report(holders=5000), CFG, GREEN)
+        self.assertEqual(low.risk["level"], "niedrig")
+        self.assertEqual(low.to_dict()["risk"]["rug_rate"], "0 %")
+        few = evaluate(make_market(), clean_report(holders=600), CFG, GREEN)
+        self.assertEqual(few.risk["level"], "mittel")
+        self.assertIn("nur 600 Holder", few.risk["reasons"])
+        rep = clean_report(holders=5000)
+        rep.add("danger", "FLAT", "Verdächtig gleichmäßig verteilt", 20)
+        self.assertEqual(evaluate(make_market(), rep, CFG, GREEN).risk["level"], "hoch")
+        many = evaluate(make_market(buys={"m5": 60, "h1": 1500, "h6": 1, "h24": 1}, sellers={"m5": 10, "h1": 150},
+                                    volume={"m5": 12_000, "h1": 300_000, "h6": 1, "h24": 1}),
+                        clean_report(holders=5000), CFG, GREEN)
+        self.assertEqual(many.risk["level"], "hoch")  # 3 Rug-Warnzeichen
+        self.assertEqual(evaluate(make_market(), None, CFG, GREEN).risk["level"], "unbekannt")
+
+    def test_push_and_telegram_show_risk(self):
+        from memetracker.server import push_payload
+        ev = evaluate(make_market(), clean_report(holders=600), CFG, GREEN)
+        ev.signal = "BUY"
+        self.assertIn("🟡 Rug-Risiko mittel", push_payload(ev, CFG["trade_plan"])["body"])
+        self.assertIn("Rug-Risiko <b>mittel</b>", telegram_text(ev, CFG["trade_plan"]))
+
+
 class PlanOutcomeTest(unittest.TestCase):
     PLAN = {**CFG["trade_plan"], "stake_eur": 15}
 

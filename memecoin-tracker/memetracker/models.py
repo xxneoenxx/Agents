@@ -152,6 +152,7 @@ class Evaluation:
     checklist: List[Dict[str, Any]] = field(default_factory=list)
     news: Optional[Dict[str, Any]] = None   # passendes News-Thema (siehe news.py), nur Indikator
     smart_money: Optional[Dict[str, Any]] = None  # Smart-Money-Käufer (siehe wallets.py), nur Indikator
+    risk: Optional[Dict[str, Any]] = None   # Risiko-Ampel: niedrig / mittel / hoch (siehe scoring.risk_rating)
 
     @property
     def safety_score(self) -> Optional[int]:
@@ -166,6 +167,7 @@ class Evaluation:
             "signal_note": self.signal_note,
             "news": self.news,
             "smart_money": self.smart_money,
+            "risk": self.risk,
             "chance": self.chance,
             "momentum": self.momentum,
             "safety": s.score if s else None,

@@ -232,6 +232,7 @@ function card(t) {
       <div class="name"><b>$${esc(t.symbol)}</b><small>${esc(t.name)} · ${esc(t.chain_label)}</small></div>
       <span class="badge">${esc(SHORT[t.signal] || t.signal)}</span>
     </div>
+    ${t.risk && t.risk.rug_rate ? `<div class="risk r-${esc(t.risk.level)}">Rug-Risiko ${esc(t.risk.level)}</div>` : ''}
     <div class="scores">
       ${score('Momentum', t.momentum)}${score('Sicherheit', t.safety)}${score('Aufmerksamkeit', t.attention)}
     </div>
@@ -391,6 +392,10 @@ function detail(t, { refreshable = true } = {}) {
   </div>
   ${(t.signal === 'BUY' || t.signal === 'STRONG_BUY') && S.data && S.data.stats && S.data.stats.plan
     ? `<div class="callout info"><b>🎯 Handelsplan</b><br>${esc(planText(S.data.stats.plan))}</div>` : ''}
+
+  ${t.risk && t.risk.rug_rate ? `<h3 class="section-title">Rug-Risiko</h3>
+    <div class="panel"><p><span class="risk r-${esc(t.risk.level)}">${esc(t.risk.level)}</span> ${esc((t.risk.reasons || []).join(' · '))}</p>
+    <p class="note">Im Papiertest wurde bei „${esc(t.risk.level)}“ in ${esc(t.risk.rug_rate)} der Fälle binnen 30 Minuten ausgeräumt (hoch 14,5 % · mittel 2,7 % · niedrig 0 %). Das sagt etwas über das Risiko, nicht über den Gewinn.</p></div>` : ''}
 
   ${(t.checklist || []).length ? `<h3 class="section-title">Signal-Check</h3>
     <div class="panel"><ul class="items">${t.checklist.map((c) => `<li class="${c.ok ? 'ok' : 'no'}">${esc(c.label)}: <b>${esc(c.value)}</b> <small>(nötig ${esc(c.need)})</small></li>`).join('')}</ul></div>` : ''}

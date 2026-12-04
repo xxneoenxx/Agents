@@ -162,6 +162,8 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   `flat_max_mcap_usd` (null schaltet ab). In der Auswertung heißt die Regel v5.
 - **Ausstiegsmeldungen:** Push und Telegram bei Ziel +50 %, Notbremse −25 %, Rug-Alarm (Liquidität seit dem Signal
   um 40 % gefallen oder Pool leer) und „10 Minuten um“. Abschaltbar mit `trade_plan.exit_alerts`.
+- **Rug-Risiko-Ampel:** hoch (⛔ oder ≥ 3 Warnzeichen) / mittel (1–2 Warnzeichen oder < 1.000 Holder) / niedrig.
+  Rug binnen 30 min: 14,5 % / 2,7 % / 0 % (6 Phasen, 2.262 Messpunkte, „niedrig“ in allen Phasen ohne Rug).
 - **Rug-Warnzeichen als Hinweis:** viele Käufe pro Käufer, sehr hoher Käuferanteil, hoher Umschlag, jünger als
   2 Stunden. In der App unter „Markt-Warnungen“, in der Push-Nachricht ab 3 Warnzeichen.
 - **News-Radar:** erkennt Themen mit Meme-Potenzial in Google News, Krypto-News, Wikipedia- und CoinGecko-Trends,
