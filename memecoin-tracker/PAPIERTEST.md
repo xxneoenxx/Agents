@@ -410,7 +410,8 @@ Zwei Annahmen der bisherigen Backtests passten nicht zur Wirklichkeit:
   zusätzlichen Wiedereinstiege verloren im Schnitt 5–7 % (v4: 24 Stück, nur 6 im Plus).
 - **Verkauf:** Fomo hat für Memecoins offenbar nur Marktorders. Verkauft wird von Hand nach der Push-Nachricht,
   also einige Sekunden nach dem Auslöser. Mit 30 s Verzögerung ändert sich wenig, mit 60 s viel (v4: 47,65 € statt
-  67,78 €), weil Spitzen in Sekunden wieder abbröckeln.
+  67,78 €), weil Spitzen in Sekunden wieder abbröckeln. (Nachtrag: Über 211 passende Einstiege aller Phasen war der
+  Unterschied zwischen 30 und 60 s nicht messbar; er hängt an den wenigen Trades mit Kursspitzen, siehe Abschnitt 5.)
 
 **Sperrzeit pro Coin** (wie die Pushs kommen, 5 Phasen, 100 € Startbudget):
 
@@ -437,7 +438,8 @@ Erstes Signal je Coin in 2 h, Verkauf 30 s nach der Meldung:
 | v5 mit mind. 1.000 Holdern (jetzt im Bot) | 7 | +16,2 % | 116,97 € |
 
 Unter diesen Bedingungen bleibt der Handelsplan am besten (10 min halten, Ziel +50 %, Notbremse −25 %: kürzer,
-länger, anderes Ziel oder kein Ziel schneiden schlechter ab), ebenso Momentum ≥ 70 und die Marktampel bei −2.
+länger, anderes Ziel oder kein Ziel schneiden auf diesen Trades schlechter ab), ebenso Momentum ≥ 70 und die
+Marktampel bei −2. Auf breiter Basis sind die Ausstiegsvarianten allerdings gleichauf (Abschnitt 5).
 
 **Ehrlich:** Das sind 7–9 Trades. Die 95-%-Spanne für v5 reicht von etwa −30 % bis +28 % pro Trade. Der Sprung von
 104 € auf 117 € kommt von einem einzigen Trade ($QFUD, 876 Holder, Rug). Die Holder-Grenze ist trotzdem eingebaut,
@@ -453,3 +455,24 @@ folgte (7,6 % statt 2,7 %).
 - **Einbrüche kaufen:** knapp unter null nach Gebühren, nicht stabil.
 - **News-Themen rückwirkend:** Coins mit News-Thema (fast alle „Quantum“) schwankten stärker, wurden dreimal so oft
   ausgeräumt und lagen im Schnitt nicht besser. Der neue News-Radar ist deshalb ein Hinweis, kein Kaufsignal.
+
+### 4. Phase 6: der Test auf neuen Daten
+
+PLATZHALTER_PHASE6
+
+### 5. Ausstieg und Einstieg auf breiter Basis
+
+Die Regel-Trades sind zu wenige, um Ausstiegsregeln sicher zu vergleichen. Deshalb derselbe Vergleich auf allen
+211 passenden Einstiegen der sechs Phasen (Solana, ab 60 min Alter, 25.000 $ Liquidität, 1.000 Holder, keine
+FLAT-Verteilung, je Coin höchstens ein Einstieg pro 30 min), gepaart je Einstieg, 95-%-Spanne über Coins:
+
+- **Ausstieg:** 196 von 211 Trades enden durch die 10-Minuten-Grenze, 10 an der Notbremse, 3 am Ziel, 2 als Rug.
+  Engeres Ziel (+20 %, +30 %), engere Notbremse (−15 %), 5 oder 15 min, nachziehender Stop, „in einen Sprung
+  verkaufen“ (≥ +10 % in 60 s) und Verkauf 60 statt 30 s nach dem Auslöser liegen alle zwischen −0,2 und +0,6 %
+  vom Plan entfernt, keine Spanne schließt null aus.
+- **Einstieg:** Kauf 30, 90 oder 120 s nach dem Signal statt 60 s: kein messbarer Unterschied. Erst nach 3 min wurde
+  es bei Coins mit Momentum ≥ 70 tendenziell schlechter (−1,7 %, nicht sicher).
+
+→ Der Plan bleibt, aber nicht weil er nachweislich der beste ist, sondern weil keine Alternative besser war. Ein
+Vorteil muss aus der Auswahl der Coins oder aus niedrigeren Kosten kommen.
+
