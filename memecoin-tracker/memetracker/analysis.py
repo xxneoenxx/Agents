@@ -368,6 +368,37 @@ def run_trades(hits: List[Dict[str, Any]], prices, **kw) -> List[Dict[str, Any]]
     return trades
 
 
+def same_time_baseline(rows: List[Dict[str, Any]], prices, trades: List[Dict[str, Any]], window_s: float = 300,
+                       min_peers: int = 3, **sim_kw) -> List[Tuple[float, float, int]]:
+    """Zufall zur selben Zeit: je Trade der Bruttoertrag aller anderen handelbaren Coins (tief geprüft, ab 60 min
+    Alter, ab 25.000 $ Liquidität, kein K.-o.), die im Fenster ±``window_s`` um das Signal geprüft wurden, mit
+    demselben Ausstieg. Der Unterschied ist der Vorsprung der Auswahl – unabhängig davon, ob der ganze Markt gerade
+    steigt oder fällt. Liefert je Trade (Regel brutto, Schnitt der Vergleichs-Coins brutto, Anzahl Vergleichs-Coins)."""
+    base = sorted((f for f in rows if f.get("stage") == "deep" and not f.get("fatal")
+                   and (f.get("age") or 0) >= 60 and (f.get("liq") or 0) >= 25_000), key=lambda f: f["ts"])
+    base_ts = [f["ts"] for f in base]
+    cache: Dict[Tuple[str, float], Optional[float]] = {}
+    out = []
+    for t in trades:
+        lo, hi = bisect.bisect_left(base_ts, t["ts"] - window_s), bisect.bisect_right(base_ts, t["ts"] + window_s)
+        nearest: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+        for f in base[lo:hi]:
+            d = abs(f["ts"] - t["ts"])
+            if f["key"] != t["key"] and (f["key"] not in nearest or d < nearest[f["key"]][0]):
+                nearest[f["key"]] = (d, f)
+        peers = []
+        for _d, f in nearest.values():
+            ck = (f["key"], f["ts"])
+            if ck not in cache:
+                sim = simulate(prices.get(f["key"].lower(), []), f["ts"], **sim_kw)
+                cache[ck] = sim["gross"] if sim else None
+            if cache[ck] is not None:
+                peers.append(cache[ck])
+        if len(peers) >= min_peers:
+            out.append((t["gross"], statistics.mean(peers), len(peers)))
+    return out
+
+
 def summarize(trades: List[Dict[str, Any]]) -> Dict[str, Any]:
     if not trades:
         return {"n": 0}
@@ -602,12 +633,17 @@ def report(outdir: str, cost: float = 0.052, delay: float = 60, train_until: Opt
         periods += [("vor dem Split", [f for f in rows if f["ts"] < train_until]),
                     ("nach dem Split (Test)", [f for f in rows if f["ts"] >= train_until])]
     compare: Dict[str, Any] = {}
+    pushed_all: Dict[str, List[Dict[str, Any]]] = {}
+    push_kw = {**plan_kw, "exit_delay": 30}
     for rname, rule in RULES + CANDIDATE_RULES:
         for pname, prow in periods:
             pred = (lambda f, rule=rule: matches(f, rule))
             once = summarize(run_trades(first_hits(prow, pred), prices, **plan_kw))
             again = summarize(run_trades(reentry_hits(prow, pred, hold_min), prices, **plan_kw))
-            pushed = summarize(run_trades(cooldown_hits(prow, pred, cd_min), prices, **{**plan_kw, "exit_delay": 30}))
+            pushed_trades = run_trades(cooldown_hits(prow, pred, cd_min), prices, **push_kw)
+            if pname == "alle":
+                pushed_all[rname] = pushed_trades
+            pushed = summarize(pushed_trades)
             compare[f"{rname}/{pname}"] = {"once": once, "reentry": again, "pushed": pushed}
             if not once["n"]:
                 add(f"| {rname} | {pname} | 0 | – | – | – | – | 0 | – | – | 0 | – |")
@@ -615,6 +651,29 @@ def report(outdir: str, cost: float = 0.052, delay: float = 60, train_until: Opt
             add(f"| {rname} | {pname} | {once['n']} | {fmt_pct(once['avg'])} | {fmt_pct(once['median'])} | "
                 f"{once['win'] * 100:.0f} % | {once['rugs']} | {again['n']} | {fmt_pct(again['avg'])} | "
                 f"{again['win'] * 100:.0f} % | {pushed['n']} | {fmt_pct(pushed.get('avg'))} |")
+    add("")
+
+    # 1c) Auswahl gegen Zufall zur selben Zeit (nimmt die Marktlage heraus)
+    add("### Wählt die Regel besser als der Zufall zur selben Zeit?\n")
+    add("Je Trade wie die Pushs: Bruttoertrag gegen den Schnitt aller anderen handelbaren Coins (tief geprüft, ab "
+        "60 min Alter, ab 25.000 $ Liquidität, kein K.-o.), die im selben 10-Minuten-Fenster geprüft wurden, mit "
+        "demselben Ausstieg. Der Vorsprung zeigt, ob die Auswahl etwas taugt, auch wenn der ganze Markt gerade fällt. "
+        "Gewinn bringt eine Regel aber erst, wenn ihr Bruttoertrag die Kosten (rund 5 % je Trade) übersteigt.\n")
+    add("| Regel | Trades mit Vergleich | Regel brutto | Zufall brutto | Vorsprung | 95-%-Spanne |")
+    add("|---|---|---|---|---|---|")
+    same_time: Dict[str, Any] = {}
+    for rname, _rule in RULES + CANDIDATE_RULES:
+        pairs = same_time_baseline(rows, prices, pushed_all.get(rname) or [], **push_kw)
+        if len(pairs) < 5:
+            add(f"| {rname} | {len(pairs)} | – | – | – | zu wenig Trades |")
+            continue
+        diffs = [a - b for a, b, _n in pairs]
+        ci = _boot_ci(diffs)
+        avg_rule, avg_peer = statistics.mean(a for a, _b, _n in pairs), statistics.mean(b for _a, b, _n in pairs)
+        same_time[rname] = {"n": len(pairs), "rule": avg_rule, "peers": avg_peer,
+                            "edge": statistics.mean(diffs), "ci": ci}
+        add(f"| {rname} | {len(pairs)} | {fmt_pct(avg_rule)} | {fmt_pct(avg_peer)} | {fmt_pct(statistics.mean(diffs))} | "
+            f"{fmt_pct(ci[0])} bis {fmt_pct(ci[1])} |")
     add("")
 
     # 2) Kennzahlen
@@ -677,7 +736,8 @@ def report(outdir: str, cost: float = 0.052, delay: float = 60, train_until: Opt
     add(f"Ergebnis: {best_sum.get('n', 0)} Trades, Ø {fmt_pct(best_sum.get('avg'))} "
         f"(gedeckelt {fmt_pct(best_sum.get('capped'))}), Median {fmt_pct(best_sum.get('median'))}, "
         f"Gewinnquote {(best_sum.get('win') or 0) * 100:.0f} %, Ø Hoch {fmt_pct(best_sum.get('avg_max'))}.\n")
-    result: Dict[str, Any] = {"rule": best_rule, "train": best_sum, "current": cur, "compare": compare}
+    result: Dict[str, Any] = {"rule": best_rule, "train": best_sum, "current": cur, "compare": compare,
+                              "same_time": same_time}
     if test:
         t_cur = summarize(run_trades(reentry_hits(test, lambda f: matches(f, start_rule), hold_min), prices, **plan_kw))
         t_new = summarize(run_trades(reentry_hits(test, lambda f: matches(f, best_rule), hold_min), prices, **plan_kw))

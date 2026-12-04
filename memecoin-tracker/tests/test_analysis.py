@@ -282,6 +282,24 @@ class RoundtripTest(unittest.TestCase):
         self.assertIn("v5:", rule_check_text(check))
         self.assertNotIn("nicht wertbar", rule_check_text(check))
 
+    def test_same_time_baseline_compares_with_other_coins_in_the_same_window(self):
+        from memetracker.analysis import same_time_baseline
+        t0 = 1_796_400_000
+        rising = [(t0 + i * 30, 1.0 + (0.1 if i >= 4 else 0.0), 50_000) for i in range(80)]
+        flat = [(t0 + i * 30, 1.0, 50_000) for i in range(80)]
+        prices = {"solana:a": rising, "solana:b": flat, "solana:c": flat, "solana:d": flat, "solana:e": rising}
+        row = {"stage": "deep", "fatal": False, "age": 120, "liq": 50_000}
+        rows = [{**row, "key": k, "ts": t0 + 20} for k in ("solana:A", "solana:B", "solana:C", "solana:D")]
+        rows += [{**row, "key": "solana:E", "ts": t0 + 2000},              # anderes Zeitfenster: zählt nicht
+                 {**row, "key": "solana:F", "ts": t0, "age": 10}]           # zu jung: zählt nicht
+        trade = {"key": "solana:A", "ts": t0, "gross": 0.1}
+        pairs = same_time_baseline(rows, prices, [trade], delay=60, horizon_min=10, cost=0.0)
+        self.assertEqual(len(pairs), 1)
+        rule, peers, n = pairs[0]
+        self.assertEqual((rule, n), (0.1, 3))
+        self.assertAlmostEqual(peers, 0.0)
+        self.assertEqual(same_time_baseline(rows, prices, [trade], min_peers=4, delay=60, horizon_min=10), [])
+
     def test_rule_check_counts_signals_with_data_gap(self):
         """Ein Kaufsignal, dessen Kursverlauf eine Lücke hat, zählt nicht als Trade, wird aber offen genannt."""
         from memetracker.analysis import rule_check, rule_check_text
