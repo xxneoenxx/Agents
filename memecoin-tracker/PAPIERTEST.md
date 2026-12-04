@@ -395,3 +395,61 @@ vor Gebühren nicht mehr. Ein einziger Rug kostet den ganzen Einsatz, auch wenn 
 **Empfehlung:** Die Regel bleibt v4 mit Ziel +50 %. Nach einem schlechten Abend die Schwellen zu verschärfen, hieße
 wieder dem Zufall hinterherzulaufen. Die Signale sind ein Radar und ein Filter gegen die schlimmsten Fehler, keine
 Gewinnmaschine. Echtes Geld höchstens in Beträgen, deren Totalverlust du verkraftest.
+
+## Lerntag 4. Dezember: alle Versionen neu getestet
+
+Grundlage: die fünf Phasen vom 3. Dezember (10 Stunden), dazu ab 06:30 Uhr ein sechster Papiertest als Test auf
+neuen Daten. Alle Zahlen mit 15 € Einsatz, Fomo-Gebühr und Slippage.
+
+### 1. Realistischer simulieren
+
+Zwei Annahmen der bisherigen Backtests passten nicht zur Wirklichkeit:
+
+- **Wiedereinstiege:** Der Backtest kaufte einen Coin nach jedem 10-Minuten-Trade erneut, solange er die Regel
+  erfüllte (KAZUNON: 13 Trades). Der Bot schickt aber pro Coin nur eine Push-Nachricht je Sperrzeit. Die
+  zusätzlichen Wiedereinstiege verloren im Schnitt 5–7 % (v4: 24 Stück, nur 6 im Plus).
+- **Verkauf:** Fomo hat für Memecoins offenbar nur Marktorders. Verkauft wird von Hand nach der Push-Nachricht,
+  also einige Sekunden nach dem Auslöser. Mit 30 s Verzögerung ändert sich wenig, mit 60 s viel (v4: 47,65 € statt
+  67,78 €), weil Spitzen in Sekunden wieder abbröckeln.
+
+**Sperrzeit pro Coin** (wie die Pushs kommen, 5 Phasen, 100 € Startbudget):
+
+| Regel | 11 min | 30 min | 60 min | 120 min | 240 min | 360 min |
+|---|---|---|---|---|---|---|
+| v3 | 30,75 € | 70,97 € | 81,54 € | **93,29 €** | 90,57 € | 83,68 € |
+| v4 | 68,20 € | 77,44 € | 90,70 € | **93,24 €** | 90,22 € | 83,33 € |
+| v5 (v4 + FLAT) | 85,13 € | 93,14 € | 101,51 € | **101,76 €** | 99,95 € | 93,06 € |
+
+→ Die Push-Sperre ist jetzt 2 h statt 6 h, und die Hochstufung „Kauf → Stark“ schickt keine zweite Kauf-Push mehr
+(S-CLAUDIA: Hochstufung 18 min nach dem Kaufsignal, danach −52 %).
+
+### 2. Alle Versionen live-nah
+
+Erstes Signal je Coin in 2 h, Verkauf 30 s nach der Meldung:
+
+| Regel | Trades | netto je Trade | 100 € werden zu |
+|---|---|---|---|
+| v1 | 40 | −5,3 % | 68,09 € |
+| v2 | 28 | −6,0 % | 75,01 € |
+| v3 | 21 | ±0,0 % | 99,97 € |
+| v4 | 13 | −1,6 % | 97,28 € |
+| v5 = v4 + FLAT-Prüfung | 9 | +2,8 % | 104,22 € |
+| v5 mit mind. 1.000 Holdern (jetzt im Bot) | 7 | +16,2 % | 116,97 € |
+
+Unter diesen Bedingungen bleibt der Handelsplan am besten (10 min halten, Ziel +50 %, Notbremse −25 %: kürzer,
+länger, anderes Ziel oder kein Ziel schneiden schlechter ab), ebenso Momentum ≥ 70 und die Marktampel bei −2.
+
+**Ehrlich:** Das sind 7–9 Trades. Die 95-%-Spanne für v5 reicht von etwa −30 % bis +28 % pro Trade. Der Sprung von
+104 € auf 117 € kommt von einem einzigen Trade ($QFUD, 876 Holder, Rug). Die Holder-Grenze ist trotzdem eingebaut,
+weil unter 1.000 Holdern über alle beobachteten Coins in allen vier Phasen mit Rugs etwa dreimal so oft ein Rug
+folgte (7,6 % statt 2,7 %).
+
+### 3. Weitere Tests
+
+- **Neue Rug-Warnung FLAT:** größter Wallet < 2 % und Top-10 < 15 % (Solana, Market Cap < 1 Mio. $): 20,7 % Rugs
+  binnen 30 min statt 1,6 %, bestätigt in allen 4 Phasen mit Rugs. Details in [`ERKENNTNISSE.md`](ERKENNTNISSE.md).
+- **Ausstiegsvarianten:** nachziehender Stop, Stop auf Einstand, engere oder weitere Notbremse: nicht besser.
+- **Sniping neuer Coins:** 7.232 Coins, Ø −5 % vor und rund −12 % nach Gebühren.
+- **Einbrüche kaufen:** knapp unter null nach Gebühren, nicht stabil.
+- **News-Themen rückwirkend:** Coins mit News-Thema (fast alle „Quantum“) schwankten stärker, wurden dreimal so oft
+  ausgeräumt und lagen im Schnitt nicht besser. Der neue News-Radar ist deshalb ein Hinweis, kein Kaufsignal.
