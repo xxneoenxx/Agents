@@ -617,14 +617,19 @@ class RugWarningTest(unittest.TestCase):
         ev = evaluate(m, clean_report(holders=5000), CFG, GREEN)
         self.assertEqual(ev.cautions[:4], warns)
 
-    def test_push_mentions_rug_warnings_for_buy_signals(self):
+    def test_push_mentions_many_rug_warnings_for_buy_signals(self):
         from memetracker.server import push_payload
-        m = make_market(buys={"m5": 60, "h1": 1500, "h6": 2500, "h24": 3000})
-        ev = evaluate(m, clean_report(holders=5000), CFG, GREEN)
-        ev.signal = "BUY"
-        self.assertIn("⚠️ 1 Rug-Warnzeichen", push_payload(ev, CFG["trade_plan"])["body"])
-        ev.signal = "WATCH"
-        self.assertNotIn("Rug-Warnzeichen", push_payload(ev, CFG["trade_plan"])["body"])
+        one = evaluate(make_market(buys={"m5": 60, "h1": 1500, "h6": 2500, "h24": 3000}), clean_report(holders=5000),
+                       CFG, GREEN)
+        one.signal = "BUY"
+        self.assertNotIn("Rug-Warnzeichen", push_payload(one, CFG["trade_plan"])["body"])  # einzelne: kein Rauschen
+        many = evaluate(make_market(buys={"m5": 60, "h1": 1500, "h6": 2500, "h24": 3000}, sellers={"m5": 10, "h1": 150},
+                                    volume={"m5": 12_000, "h1": 300_000, "h6": 1, "h24": 1}),
+                        clean_report(holders=5000), CFG, GREEN)
+        many.signal = "BUY"
+        self.assertIn("⚠️ 3 Rug-Warnzeichen", push_payload(many, CFG["trade_plan"])["body"])
+        many.signal = "WATCH"
+        self.assertNotIn("Rug-Warnzeichen", push_payload(many, CFG["trade_plan"])["body"])
 
 
 class PlanOutcomeTest(unittest.TestCase):

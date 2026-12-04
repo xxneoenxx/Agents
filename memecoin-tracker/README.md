@@ -102,8 +102,10 @@ Sicherheit 100 und trotzdem binnen einer halben Stunde ausgeräumt. Mehr dazu in
 
 **Rug-Warnzeichen (Hinweis, kein Verbot):** Mehr als 2,8 Käufe pro Käufer in der letzten Stunde, über 60 % Käufer,
 ein Stundenvolumen über dem Vierfachen der Liquidität oder ein Alter unter 2 Stunden. Bei diesen Merkmalen folgte im
-Papiertest 4- bis 5-mal so oft ein Rug (9–11 % statt rund 2 %). Sie stehen in der App unter „Markt-Warnungen“, und
-die Push-Nachricht eines Kaufsignals sagt z. B. „⚠️ 2 Rug-Warnzeichen“. Ob du trotzdem kaufst, entscheidest du.
+Papiertest 4- bis 5-mal so oft ein Rug (9–11 % statt rund 2 %). Sie stehen in der App unter „Markt-Warnungen“.
+Einzelne Warnzeichen hat fast jedes Kaufsignal (ein hoher Käuferanteil gehört zum Momentum). Erst ab 3 Warnzeichen
+steht ein Hinweis in der Push-Nachricht, solche Kaufsignale liefen im Backtest am schlechtesten (−12,8 %, nur 3 Fälle).
+Ob du trotzdem kaufst, entscheidest du.
 
 **Handelsplan bei jedem Kaufsignal** (für 100 € Startbudget, in `trade_plan` einstellbar):
 15 € Einsatz pro Trade, höchstens 4 gleichzeitig, **nur innerhalb von 60 Sekunden nach dem Signal kaufen**,

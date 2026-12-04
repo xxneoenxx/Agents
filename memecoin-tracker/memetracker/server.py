@@ -78,6 +78,11 @@ def load_secrets(path: str) -> Dict[str, str]:
 # ---------------------------------------------------------------------------
 # Push-Verwaltung
 # ---------------------------------------------------------------------------
+# Ab so vielen Rug-Warnzeichen steht ein Hinweis in der Kaufsignal-Push. Einzelne Warnzeichen hat fast jedes
+# Kaufsignal (hoher Käuferanteil gehört zum Momentum); mit 3 und mehr liefen Kaufsignale im Papiertest am schlechtesten.
+RUG_WARNINGS_IN_PUSH = 3
+
+
 def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     m = ev.market
     first_reason = ev.reasons[0] if ev.reasons else ""
@@ -86,7 +91,7 @@ def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None) -> Dict[
     if plan and ev.signal in ("BUY", "STRONG_BUY"):
         body += f"\n{plan_text(plan, short=True)}"
         warn = sum(1 for c in ev.cautions if c.startswith(RUG_WARNING_PREFIX))
-        if warn:
+        if warn >= RUG_WARNINGS_IN_PUSH:
             body += f"\n⚠️ {warn} Rug-Warnzeichen – Details in der App"
     elif first_reason:
         body += f"\n{first_reason}"
