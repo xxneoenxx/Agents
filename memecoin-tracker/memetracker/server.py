@@ -244,6 +244,7 @@ class AppContext:
         # Tagebuch-Tipps kommen aus dem HTTP-Thread, die Ausstiegs-Prüfung läuft im Scan-Thread: Änderungen an den
         # beobachteten Positionen werden deshalb hier gesammelt und vom Scan-Thread übernommen.
         self._watch_ops: "queue.Queue[Tuple[str, Any]]" = queue.Queue()
+        self._resume_open_trades()
         report = cfg.get("json_report")
         if report and os.path.exists(report):
             try:
@@ -274,6 +275,19 @@ class AppContext:
             elif op == "sell":
                 self.watch.remove(arg)
             n += 1
+
+    def _resume_open_trades(self, now: Optional[float] = None) -> int:
+        """Nach einem Neustart: Ausstiegsmeldungen für offene Tagebuch-Käufe weiterführen, solange ihre Haltedauer
+        läuft (sonst wären sie mit dem Neustart verloren)."""
+        now = time.time() if now is None else now
+        n = 0
+        for t in self.journal.summary().get("open") or []:
+            if t.get("buy_price") and now - t["buy_ts"] <= self.watch.window:
+                self._watch_ops.put(("buy", {"key": t["key"], "ts": t["buy_ts"], "price": t["buy_price"],
+                                             "liq": t.get("buy_liq"), "symbol": t["symbol"], "chain": t["chain"],
+                                             "address": t["address"]}))
+                n += 1
+        return n
 
     def _market_now(self, chain: str, address: str) -> Any:
         try:

@@ -230,6 +230,17 @@ class JournalServerTest(TempDirTest):
         self.assertIn("📈 Nachweis: 42 von 370 Kaufsignalen nach Plan bewertet, bisher Ø netto −1,2 %".replace("−", "-"),
                       body.replace("−", "-"))
 
+    def test_open_trades_survive_a_restart(self):
+        now = time.time()
+        self.ctx.journal_buy("solana", ADDR, now=now - 120)              # vor 2 min gekauft
+        self.ctx.journal.buy("solana", "Alt" + "1" * 32, "ALT", 1.0, 50_000, now=now - 3600)   # vor 1 h: vorbei
+        again = AppContext(self.cfg, StubScanner(self.cfg), PushManager(self.cfg, self.secret),
+                           self.secret["access_key"], 90)                 # Neustart des Servers
+        self.assertEqual(again.apply_watch_ops(), 1)
+        pos = again.watch.open[self.market.key.lower()]
+        self.assertTrue(pos["manual"])
+        self.assertAlmostEqual(pos["ts"], now - 120, delta=1)
+
     def test_buy_without_price_is_still_recorded(self):
         self.ctx.scanner.dex = None  # DexScreener nicht erreichbar
         trade = self.ctx.journal_buy("solana", ADDR, symbol="PEPE")
