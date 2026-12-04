@@ -193,7 +193,9 @@ aber Spitzen gesichert, die sonst in den 10 Minuten wieder abbröckelten (v4 üb
 
 **Gebühren bei Fomo:** Auf Solana kostet eine Order zwischen 5 und 47,50 USDC laut CryptoSlate (Stand Okt. 2026)
 2 % Gebühr, von 47,50 bis 190 USDC pauschal 0,95 USDC, darüber 0,5 %. Bei 15 € Einsatz sind das zusammen etwa
-4 % für Kauf und Verkauf. Ein Trade muss also über 4 % steigen, bevor er Gewinn bringt. Größere Einsätze senken
+4 % für Kauf und Verkauf. Dazu kommt die Gebühr der Börse im Pool: PumpSwap staffelt sie nach Market Cap von 1,25 %
+bis 0,30 % je Kauf bzw. Verkauf; gemessen lag der Kaufpreis im selben Block im Median 1,05 % über dem Verkaufspreis.
+Zusammen mit der Slippage kostet ein Trade bei 15 € also rund 5 %. So viel muss er steigen, bevor er Gewinn bringt. Größere Einsätze senken
 die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
 > **Stand 4. Dezember abends (sechs Papiertests, gut 14 Stunden):** So simuliert, wie es live läuft (erstes
@@ -324,7 +326,7 @@ Wie schnell du wirklich bist und was nach Fomo-Gebühr und Slippage übrig bleib
    ohne Kaufsignal und an alle angemeldeten Geräte.
 2. Nach dem Verkauf auf **„💰 Verkauft“** tippen. Am genauesten ist es, wenn du den Erlös in € aus Fomo einträgst:
    Dann sind alle Kosten exakt drin. Lässt du das Feld leer, schätzt der Bot das Ergebnis aus den Kursen beim Tippen
-   plus Fomo-Gebühr und Slippage. Danach kommen für den Coin keine Ausstiegsmeldungen mehr.
+   plus Fomo-Gebühr, Pool-Gebühr der Börse und Slippage. Danach kommen für den Coin keine Ausstiegsmeldungen mehr.
 3. In der **Bilanz** zeigt „📓 Dein Tagebuch“: abgeschlossene Trades, Ø Ergebnis netto, Summe in €, wie viele
    Sekunden nach der Push du im Median gekauft hast (und wie oft später als 60 s), Haltedauer und Trefferquote.
    Vertippt? Der neueste Eintrag lässt sich zurücknehmen.

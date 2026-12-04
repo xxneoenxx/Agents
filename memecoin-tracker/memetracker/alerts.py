@@ -708,7 +708,7 @@ def daily_summary(data: Dict[str, Any], plan: Dict[str, Any], day: str) -> Optio
         parts.append(f"🚨 Rug {count['rug']}")
     sign = "+" if eur_total >= 0 else "−"
     eur_text = f"{abs(eur_total):.2f}".replace(".", ",")
-    body = f"Nach Plan: {' · '.join(parts)}\nMit {stake:g} € je Trade: {sign}{eur_text} € (Fomo-Gebühr eingerechnet)"
+    body = f"Nach Plan: {' · '.join(parts)}\nMit {stake:g} € je Trade: {sign}{eur_text} € (Fomo- und Pool-Gebühr eingerechnet)"
     if running:
         body += f"\n{running} noch offen"
     return {"title": title, "body": body}

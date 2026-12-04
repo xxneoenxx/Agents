@@ -142,6 +142,17 @@ Die Unterschiede beruhen auf wenigen Trades (24–66), die Reihenfolge ist aber 
   Über alle 211 Einstiege (fast nur Zeit-Ausstiege) war kein Unterschied messbar. Die Push-Nachricht zu jedem Ausstieg
   hilft also vor allem bei den seltenen Spitzen.
 
+**Nachtrag 4.12. abends – die Börse kassiert zusätzlich:** Neben der Fomo-Gebühr zahlt jeder Kauf und Verkauf die
+Gebühr des Pools. PumpSwap, wo die meisten Solana-Memecoins nach dem Start handeln, staffelt sie nach Market Cap von
+1,25 % bis 0,30 % je Swap (für Coins mit 100.000 $ bis 1 Mio. $ rund 1 %)
+([Darkfibre](https://docs.darkfibre.dev/platforms/pumpswap/), [Coinpaprika](https://coinpaprika.com/education/launchpad-fees/),
+[pumpfunreferral.com](https://pumpfunreferral.com/pumpfun-fees)). In den eigenen Trade-Daten lag der Kaufpreis im selben
+Block im Median 1,05 % über dem Verkaufspreis (PumpSwap, 2.622 Blöcke; Raydium 1,27 %, PancakeSwap 0,56 %). Die
+Kursreihen der Backtests zeigen den Mittelkurs, diese rund 1 % pro Trade fehlten also in allen bisherigen
+Rechnungen. **Alle Netto-Zahlen in diesem Dokument, die vor diesem Nachtrag gerechnet wurden, sind deshalb um rund
+1 Prozentpunkt je Trade zu gut.** Seit heute Abend rechnen Bot und Auswertung mit rund 5,2 % Kosten pro Trade bei
+15 € (statt 4,2 %).
+
 **Auch außerhalb unserer Tests fressen die Gebühren viele Gewinne:** Eine Bitquery-Auswertung von 829.539
 Solana-Wallets, die über Fomo gekauft haben, fand vor Gebühren 15 % der Wallets im Plus, nach den Fomo-Gebühren nur
 noch 10 % – rund ein Drittel der Gewinner wurde zu Verlierern

@@ -711,7 +711,7 @@ function viewBilanz() {
     <div class="panel">${rows}</div>
     ${learningBox(b.learning)}
     <p class="disclaimer">„Nach Handelsplan“: Kauf 60 s nach dem Signal, dann Ziel, Notbremse oder Zeit wie im Plan,
-    aus Minutenkursen, mit Fomo-Gebühr und Slippage. „Seit dem Signal“: Preis beim Signal vs. jetzt, ohne Gebühren.<br>
+    aus Minutenkursen, mit Fomo-Gebühr, Pool-Gebühr der Börse und Slippage. „Seit dem Signal“: Preis beim Signal vs. jetzt, ohne Gebühren.<br>
     Vertraue den Signalen erst, wenn sie sich über Wochen bewährt haben.</p>`;
 }
 

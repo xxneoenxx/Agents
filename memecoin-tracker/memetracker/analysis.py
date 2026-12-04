@@ -20,7 +20,7 @@ import statistics
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from .fees import EUR_USD, fee_rate
+from .fees import DEX_FEE_PER_SIDE, EUR_USD, fee_rate
 
 HORIZONS = (5, 10, 20, 30)
 MIN_TRADABLE_LIQ = 1_000      # darunter ist ein Kurs nicht handelbar (toter oder leergezogener Pool)
@@ -445,14 +445,15 @@ def search(rows, prices, start: Dict[str, Any], min_trades: int = 8, passes: int
 # Portfolio mit Startbudget
 # ---------------------------------------------------------------------------
 def trade_cost(stake_usd: float, liq_usd: Optional[float], fee: Optional[float] = None) -> float:
-    """Kosten eines Trades (Kauf + Verkauf) als Anteil: Gebühr je Seite + Preis-Impact im AMM-Pool.
+    """Kosten eines Trades (Kauf + Verkauf) als Anteil: Gebühr je Seite + Pool-Gebühr der Börse je Seite + Preis-Impact.
 
-    Ohne festen Satz `fee` gilt die Fomo-Staffel nach Ordergröße. Bei x*y=k bewegt ein Kauf über Δ den Preis
-    um ca. 2Δ/Liquidität – einmal beim Kauf, einmal beim Verkauf.
+    Ohne festen Satz `fee` gilt die Fomo-Staffel nach Ordergröße. Die Pool-Gebühr (PumpSwap, Raydium …) steckt nicht
+    in den Kursreihen (Mittelkurs), gemessen rund 0,5 % je Seite (siehe ``fees.DEX_FEE_PER_SIDE``). Bei x*y=k bewegt
+    ein Kauf über Δ den Preis um ca. 2Δ/Liquidität – einmal beim Kauf, einmal beim Verkauf.
     """
     rate = fee if fee is not None else fee_rate(stake_usd)
     impact = min(0.15, 2 * stake_usd / liq_usd) if liq_usd else 0.02
-    return 2 * rate + 2 * impact
+    return 2 * rate + 2 * DEX_FEE_PER_SIDE + 2 * impact
 
 
 def portfolio(trades: List[Dict[str, Any]], budget: float = 100.0, stake: float = 20.0,
@@ -528,7 +529,7 @@ def bucket_table(rows, prices, feature: str, edges: List[float], label: str, **k
     return out
 
 
-def report(outdir: str, cost: float = 0.042, delay: float = 60, train_until: Optional[float] = None,
+def report(outdir: str, cost: float = 0.052, delay: float = 60, train_until: Optional[float] = None,
            rule_file: Optional[str] = None, budget: float = 100.0,
            fee: Optional[float] = None, days: Optional[int] = None) -> Tuple[str, Dict[str, Any]]:
     obs, prices = load(outdir, days)
@@ -550,7 +551,7 @@ def report(outdir: str, cost: float = 0.042, delay: float = 60, train_until: Opt
         f"{len({f['key'] for f in deep})} davon tief geprüft · {sum(len(v) for v in prices.values())} Kurspunkte")
     cost_txt = f"{cost * 100:.1f}".replace(".", ",")
     add(f"Annahmen: Einstieg {delay:.0f} s nach dem Signal, {cost_txt} % Kosten pro Trade (Kauf+Verkauf; "
-        "4,2 % entspricht der Fomo-Gebühr bei 15 € plus Slippage) zuzüglich Token-Steuer, "
+        "5,2 % entspricht Fomo-Gebühr bei 15 €, Pool-Gebühr der Börse und Slippage) zuzüglich Token-Steuer, "
         "Ausstieg nach 30 min (ohne TP/SL, wenn nicht anders angegeben), Rug = Liquidität < 25 % bzw. < 1.000 $ "
         "oder Kurs −80 % (Rug-Ausstieg mit mind. −90 %). Kurse aus Pools ohne Liquidität und Kurssprünge über "
         "das 50-Fache in 30 s zählen nicht.\n")

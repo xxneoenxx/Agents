@@ -179,7 +179,7 @@ class PortfolioTest(unittest.TestCase):
         return {"entry_ts": start, "exit_ts": end, "gross": gross, "entry_liq": liq}
 
     def test_cost_model(self):
-        self.assertAlmostEqual(trade_cost(20, 30_000, fee=0.005), 0.01 + 4 * 20 / 30_000)
+        self.assertAlmostEqual(trade_cost(20, 30_000, fee=0.005), 0.01 + 0.01 + 4 * 20 / 30_000)  # + Pool-Gebühr 2×0,5 %
         self.assertGreater(trade_cost(100, 10_000), trade_cost(10, 10_000))  # größere Order = mehr Slippage
 
     def test_sequential_trades_with_costs(self):
@@ -200,7 +200,7 @@ class PortfolioTest(unittest.TestCase):
         self.assertAlmostEqual(fee_rate(95.0), 0.01)            # pauschal 0,95 USDC
         self.assertAlmostEqual(fee_rate(400.0), 0.005)
         self.assertAlmostEqual(fee_rate(2.0), 0.05)             # 0,10 USDC Mindestgebühr
-        self.assertAlmostEqual(trade_cost(17.25, None), 0.04 + 0.04)  # ohne Liquidität: 2 % Slippage je Seite
+        self.assertAlmostEqual(trade_cost(17.25, None), 0.04 + 0.01 + 0.04)  # Pool-Gebühr + 2 % Slippage je Seite
 
     def test_remaining_cash_is_used(self):
         # nach einem Verlust reicht das Geld nicht mehr für den vollen Einsatz -> Rest wird eingesetzt

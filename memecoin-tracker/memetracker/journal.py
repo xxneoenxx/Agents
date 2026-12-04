@@ -6,7 +6,7 @@ das Tagebuch.
 
 - Kurs und Liquidität werden beim Tipp von DexScreener geholt (so nah wie möglich an deinem echten Kauf/Verkauf).
 - Trägst du beim Verkauf den Erlös aus Fomo ein, ist das Ergebnis exakt (alle Kosten drin). Sonst wird es aus den
-  Kursen geschätzt, mit Fomo-Gebühr und Slippage wie in der Bilanz.
+  Kursen geschätzt, mit Fomo-Gebühr, Pool-Gebühr der Börse und Slippage wie in der Bilanz.
 - Kam für den Coin vorher eine Kauf-Push, misst das Tagebuch die Verzögerung zwischen Push und deinem Kauf.
 - Ab deinem Kauf kommen Ausstiegsmeldungen (Ziel, Notbremse, Rug-Alarm, Zeit) passend zu deinem Kaufkurs, nach dem
   Verkauf keine mehr.

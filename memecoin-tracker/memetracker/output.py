@@ -174,7 +174,7 @@ def plan_text(plan: Optional[Dict[str, Any]], short: bool = False) -> str:
         parts.append(f"Notbremse Stop-Loss −{sl:g} %")
     fee = fee_rate(plan["stake_eur"] * plan.get("eur_usd", EUR_USD))
     fee_txt = f"{2 * fee * 100:.1f}".replace(".", ",")
-    parts.append(f"Fomo-Gebühr bei diesem Einsatz ca. {fee_txt} % für Kauf + Verkauf")
+    parts.append(f"Fomo-Gebühr bei diesem Einsatz ca. {fee_txt} % für Kauf + Verkauf, dazu rund 1 % Börsengebühr im Pool")
     return " · ".join(parts)
 
 

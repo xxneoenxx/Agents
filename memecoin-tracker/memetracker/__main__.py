@@ -429,8 +429,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     aw = sub.add_parser("auswertung", help="Papiertest auswerten und bessere Regeln suchen")
     aw.add_argument("--ordner", default="papiertest")
-    aw.add_argument("--kosten", type=float, default=4.2,
-                    help="Kosten pro Trade in %% (Gebühr + Slippage; 4,2 = Fomo bei 15 € Einsatz)")
+    aw.add_argument("--kosten", type=float, default=5.2,
+                    help="Kosten pro Trade in %% (Fomo-Gebühr + Pool-Gebühr + Slippage; 5,2 = bei 15 € Einsatz)")
     aw.add_argument("--verzoegerung", type=float, default=60, help="Sekunden zwischen Signal und Einstieg")
     aw.add_argument("--split", help="Uhrzeit HH:MM: Regel-Suche nur davor, danach wird getestet")
     aw.add_argument("--regel", help="JSON mit Start-Regel (z. B. aus einer früheren Auswertung)")
