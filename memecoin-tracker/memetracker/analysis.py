@@ -87,6 +87,7 @@ def features(row: Dict[str, Any]) -> Dict[str, Any]:
         "dex": m.get("dex"), "sources": m.get("sources") or [],
         "scan": row.get("scan"), "market_h1": row.get("market_h1"),
         "top1": details.get("top1_pct"), "top10": details.get("top10_pct"), "insider_pct": details.get("insider_pct"),
+        "news": (row.get("news") or {}).get("term"),
     }
 
 
@@ -515,9 +516,12 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
         "verdächtig gleichmäßige Verteilung: größter Wallet < 2 % und Top-10 < 15 %, und mind. 1.000 Holder). "
         f"Ausstieg nach Handelsplan – {plan_text(plan)}. "
         "„Wiedereinstieg“: Ein Coin darf nach dem Verkauf erneut gekauft werden, wenn er noch alle Punkte erfüllt.\n")
+    cd_min = float(DEFAULTS.get("alert_cooldown_hours") or 2) * 60
+    add("„Wie die Pushs“: pro Coin höchstens ein Kaufsignal je Push-Sperre, Verkauf 30 s nach der Meldung – so, wie "
+        "du live handelst.\n")
     add("| Regel | Daten | Trades | Ø netto | Median | Gewinnquote | Rugs | Trades mit Wiedereinstieg | Ø netto | "
-        "Gewinnquote |")
-    add("|---|---|---|---|---|---|---|---|---|---|")
+        "Gewinnquote | Trades wie die Pushs | Ø netto |")
+    add("|---|---|---|---|---|---|---|---|---|---|---|---|")
     periods = [("alle", rows)]
     if train_until:
         periods += [("vor dem Split", [f for f in rows if f["ts"] < train_until]),
@@ -528,13 +532,14 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
             pred = (lambda f, rule=rule: matches(f, rule))
             once = summarize(run_trades(first_hits(prow, pred), prices, **plan_kw))
             again = summarize(run_trades(reentry_hits(prow, pred, hold_min), prices, **plan_kw))
-            compare[f"{rname}/{pname}"] = {"once": once, "reentry": again}
+            pushed = summarize(run_trades(cooldown_hits(prow, pred, cd_min), prices, **{**plan_kw, "exit_delay": 30}))
+            compare[f"{rname}/{pname}"] = {"once": once, "reentry": again, "pushed": pushed}
             if not once["n"]:
-                add(f"| {rname} | {pname} | 0 | – | – | – | – | 0 | – | – |")
+                add(f"| {rname} | {pname} | 0 | – | – | – | – | 0 | – | – | 0 | – |")
                 continue
             add(f"| {rname} | {pname} | {once['n']} | {fmt_pct(once['avg'])} | {fmt_pct(once['median'])} | "
                 f"{once['win'] * 100:.0f} % | {once['rugs']} | {again['n']} | {fmt_pct(again['avg'])} | "
-                f"{again['win'] * 100:.0f} % |")
+                f"{again['win'] * 100:.0f} % | {pushed['n']} | {fmt_pct(pushed.get('avg'))} |")
     add("")
 
     # 2) Kennzahlen
@@ -549,6 +554,17 @@ def report(outdir: str, cost: float = 0.02, delay: float = 60, train_until: Opti
                                ("top10", [12, 15, 25], "Top-10-Wallets (%)"), ("top1", [2, 3, 5], "Größter Wallet (%)")):
         add(f"### {label}\n")
         lines.extend(bucket_table(deep, prices, feat, edges, label, **kw))
+        add("")
+
+    if any(f.get("news") for f in deep):
+        add("### News-Thema (Name passt zu einem heißen Thema in den News)\n")
+        add("| News-Thema | Coins | Ø nach 30 min | Median | Gewinnquote | Ø Hoch | Ø Tief | Rugs |")
+        add("|---|---|---|---|---|---|---|---|")
+        for name, cond in (("ja", lambda f: bool(f.get("news"))), ("nein", lambda f: not f.get("news"))):
+            s = summarize(run_trades(first_hits(deep, cond), prices, **kw))
+            if s["n"]:
+                add(f"| {name} | {s['n']} | {fmt_pct(s['avg'])} | {fmt_pct(s['median'])} | {s['win'] * 100:.0f} % | "
+                    f"{fmt_pct(s['avg_max'])} | {fmt_pct(s['avg_min'])} | {s['rugs']} |")
         add("")
 
     # 3) Regel-Suche (Training) + Test
