@@ -195,7 +195,33 @@ waren sie nicht besser. Das passt zum Befund aus Abschnitt 3: Aufmerksamkeit sag
 voraus, nicht die Richtung. Deshalb ist der News-Indikator ein Hinweis, kein Kaufsignal. Mit nur einem großen Thema
 ist das eine dünne Grundlage; der Papiertest schreibt das News-Thema ab jetzt mit.
 
-## 8. Offene Fragen
+## 8. Lernen über das Lernen: Was trägt, was nicht
+
+Nach jeder 2-Stunden-Phase wurden die Schwellen der Kaufregel nachgeschärft (v1 → v5). Fair ist nur ein Test, bei
+dem jede neue Version auf den Phasen **nach** ihrer Entstehung gegen die Vorgängerin antritt (live-nah: erstes
+Signal je Coin in 2 h, Verkauf 30 s nach der Meldung, Fomo-Gebühr):
+
+| Schritt | getestet auf | alte Version | neue Version | Ergebnis |
+|---|---|---|---|---|
+| v1 → v2 (nach Phase 1) | Phasen 2–6 | 34 Trades, Ø −0,7 % | 25 Trades, Ø −9,3 % | schlechter |
+| v2 → v3 (nach Phase 2) | Phasen 3–6 | 19 Trades, Ø −8,4 % | 13 Trades, Ø −6,4 % | besser |
+| v3 → v4 (nach Phase 3) | Phasen 4–6 | 9 Trades, Ø −2,8 % | 7 Trades, Ø −23,1 % | schlechter |
+| v4 → v5 (nach Phase 5) | Phase 6 (Zwischenstand) | 2 Trades, Ø −7,9 % | 2 Trades, Ø −7,9 % | gleich |
+
+**Folgerung:** Schwellen auf wenigen Trades nachzuschärfen hat auf neuen Daten nicht zuverlässig geholfen. Belastbar
+sind die grundsätzlichen Erkenntnisse, die sich über alle Phasen und Regeln gezeigt haben:
+
+- Gebühren und Slippage kosten bei 15 € rund 4 % pro Trade.
+- Rugs folgen erkennbaren Mustern (zu gleichmäßige Verteilung, wenige Holder, Bot-Aktivität).
+- Schnelle Wiedereinstiege in denselben Coin verlieren.
+- Spitzen bröckeln in Sekunden ab: schnell verkaufen, Kursziel +50 %, nach 10 Minuten raus.
+- Aufmerksamkeit (News, Holder-Wachstum, Volumen) sagt die Stärke der Bewegung voraus, nicht die Richtung.
+
+Für neue Schwellen braucht es künftig deutlich mehr Trades, also Papiertests über mehrere Tage oder Wochen echter
+Signale in der neuen Bilanz nach Handelsplan. Die heute geänderte Holder-Grenze (1.000) ist durch die Rug-Raten über
+alle Coins begründet, steht aber genauso unter Beobachtung.
+
+## 9. Offene Fragen
 
 - **Wallet-Daten:** Gleichblock-Verkäufe und gleich große Verkäufe waren bei den Rugs vom 3.12. deutlich zu sehen.
   Ob das vorher verlässlich warnt, wird gerade mit Trade-Daten aus dem sechsten Papiertest geprüft.
