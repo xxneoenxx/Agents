@@ -26,13 +26,16 @@ dünn ist, steht das dabei.
    10-Minuten-Grenze; keine Ausstiegsregel (engeres Ziel, Nachziehen, in Sprünge verkaufen, 5 oder 15 min) war
    messbar besser als der Plan. Auch die Verzögerung beim Kauf (bis 2 min) und beim Verkauf (30 oder 60 s) machte auf
    breiter Basis keinen messbaren Unterschied. Die früheren Befunde dazu hingen an wenigen Trades mit Kursspitzen.
-5. **Auf neuen Daten hat keine Regel einen Vorteil gezeigt.** Der 4. Dezember (Phase 6 bis 8) war der Test: Jede
-   Version der Kaufregel lag dort nach Kosten im Minus, die ganze 95-%-Spanne unter null (v5 −5,4 % je Trade, die
-   anderen −8 bis −14 %). Verglichen mit den anderen handelbaren Coins zur selben Zeit wählten fast alle Regeln
-   schlechter als der Zufall, v5 nach Phase 8 knapp besser – beides nicht sicher. Momentum, Aufmerksamkeit und
-   Sicherheit sortierten die Coins nicht. Die Gewinne vom 3.12. waren auf diesen Tag zugeschnitten; zwei davon
-   lagen zudem über einer Datenlücke (Abschnitt 8). Über alle acht Phasen: v5 13 Trades, −1,7 % je Trade, aus
-   100 € werden 96,60 €.
+5. **Auf neuen Daten hat keine Regel einen Vorteil gezeigt – v5 liegt bei etwa null.** Maßgeblich ist seit dem
+   5.12. die Nachrechnung mit Minutenkursen der Blockchain (GeckoTerminal) für jedes Push-Signal (Abschnitt 8):
+   Sie kennt keine Datenlücken und keinen Verzug. Auf den neuen Daten vom 4.12. (Phase 6–8) lagen v1 und v2 klar im
+   Minus (−8,6 % und −8,0 % je Trade), v3 bei −4,1 %, v4 bei −2,1 % und **v5 bei −0,1 % (13 Trades, Spanne −6,2 bis
+   +6,4 %)**. Über alle acht Phasen: v5 20 Trades, +2,3 % je Trade, aus 100 € werden 106,79 €. Ein Vorteil ist
+   damit nicht nachgewiesen, ein Verlust aber auch nicht. Die früheren Zahlen aus den 30-s-Kursen von DexScreener
+   (zuletzt „v5 auf neuen Daten −5,4 %, ganze Spanne unter null“) waren in zwei Richtungen verzerrt: DexScreener
+   hinkt rund 45 Sekunden hinterher (der Backtest „kaufte“ zu veralteten, meist günstigeren Kursen), und die wegen
+   Ausfällen verworfenen Signale waren zufällig gute. Momentum, Aufmerksamkeit und Sicherheit sortierten die Coins
+   nicht; die Gewinne vom 3.12. waren auf diesen Tag zugeschnitten.
 
 ## 1. Wie Rugs heute ablaufen
 
@@ -394,7 +397,43 @@ nach Phase 7):
 | v4 → v5 (nach Phase 5) | Phasen 6–7 | 8 Trades, Ø −9,7 % | 6 Trades, Ø −7,6 % | kaum besser |
 
 Jede Version lag auf den Phasen nach ihrer Entstehung deutlich im Minus; das Nachschärfen hat in zwei von vier
-Schritten geschadet und in den anderen beiden nur wenig geändert.
+Schritten geschadet und in den anderen beiden nur wenig geändert. (Diese Tabelle beruht auf den 30-s-Kursen von
+DexScreener; die Nachrechnung mit Minutenkursen der Blockchain unten ersetzt sie.)
+
+**Nachrechnung mit Minutenkursen der Blockchain (5.12.).** Für jedes Push-Signal aller Regeln (115 Signale aus
+8 Phasen, nur eines ohne Kurse) wurden die Minutenkerzen des Pools von GeckoTerminal geholt. Bewertet wird so, wie
+du es erlebst: Kauf 60 s nach dem Signal zum echten Kurs; die Ausstiegsmeldungen beziehen sich wie beim Bot auf den
+DexScreener-Kurs beim Signal und werden alle 30 s mit rund 45 s Verzug geprüft; Verkauf 30 s nach der Meldung zum
+echten Kurs; alle Kosten. Zwei Fehlerquellen der bisherigen Backtests fallen damit weg:
+
+- **DexScreener hinkt hinterher:** Die abgefragten Kurse lagen im Median 45 s hinter den Minutenkursen der
+  Blockchain (41 Signale, 0–75 s). Der Papiertest „kaufte“ 60 s nach dem Signal also zu einem Kurs, der eigentlich
+  rund 15 s nach dem Signal galt. Bei denselben Trades war er dadurch rund 4 Prozentpunkte zu optimistisch.
+  Beispiel S-CLAUDIA (3.12.): DexScreener zeigte zum Kaufzeitpunkt +7 %, die Blockchain schon +23 bis +27 %; aus dem
+  „Ziel +50 %“ im Backtest werden realistisch +17 %.
+- **Keine Datenlücken:** Die Minutenkurse decken auch die Ausfälle der Testumgebung ab. Die 7 v5-Signale, die der
+  Papiertest deshalb nicht werten konnte, lagen im Schnitt bei +16,5 % (z. B. QEPE +25,7 % am Ziel).
+
+| Regel | 3.12. (eingestellt) | neue Daten 4.12. | 95-%-Spanne neu | 100 € werden zu (alle 8 Phasen) |
+|---|---|---|---|---|
+| v1 | 41 Trades, Ø −6,1 % | 33 Trades, Ø −8,6 % | −15,0 bis −2,4 % | 18,79 € |
+| v2 | 29 Trades, Ø −12,4 % | 19 Trades, Ø −8,0 % | −15,5 bis 0,0 % | 26,13 € |
+| v3 | 22 Trades, Ø −6,7 % | 17 Trades, Ø −4,1 % | −12,4 bis +3,5 % | 67,50 € |
+| v4 | 13 Trades, Ø −13,0 % | 16 Trades, Ø −2,1 % | −8,6 bis +4,5 % | 69,65 € |
+| **v5 (im Bot)** | 7 Trades, Ø +6,7 % | 13 Trades, Ø −0,1 % | −6,2 bis +6,4 % | **106,79 €** |
+| v6? (Kandidat) | 14 Trades, Ø −5,0 % | 14 Trades, Ø −2,8 % | −9,9 bis +4,7 % | 83,66 € |
+
+Auf den neuen Daten wurde jede strengere Version besser (v1 −8,6 % → v5 −0,1 %); die Rug-Filter (Liquidität,
+FLAT, Holder, Steuer) wirken also auch auf das Ergebnis. Die Spannen überlappen aber stark, und v5 liegt nach Kosten
+bei null: Brutto bringt ein v5-Trade auf den neuen Daten rund +5 %, genau so viel, wie die Kosten fressen. Das
+Ergebnis hängt kaum am angenommenen Verzug (v5 neu −0,4 % bis +0,5 % bei 0 bis 90 s).
+
+**Die Bilanz der App rechnet richtig.** Sie bewertet echte Kaufsignale ebenfalls aus Minutenkerzen. Über die 43
+echten Kauf-Pushs aller Phasen lag sie im Schnitt bei −10,6 %, das realistische Modell bei −9,5 % und der Papiertest
+(37 wertbare) bei −13,3 %. Je Trade weichen die Verfahren im Mittel um rund 9 Prozentpunkte voneinander ab (vor
+allem wegen Einbrüchen innerhalb einer Minute), im Schnitt aber kaum. Die App ist eher etwas vorsichtig, weil sie
+kurze Ausschläge nach unten als Notbremse zählt, die der Bot mit seinen 30-s-Abfragen nicht gemeldet hätte. Für ein
+Werkzeug, das einen Vorteil nachweisen soll, ist das die richtige Richtung.
 
 **Phase 6 als Test auf neuen Daten (06:29–08:17 und 11:41–14:05 Uhr):** v5 kam wie die Pushs auf 5 Trades mit
 im Schnitt −5,0 % nach Kosten (100 € → 96,36 €; mit Pool-Gebühr −5,9 %), alle durch die 10-Minuten-Grenze beendet.

@@ -592,7 +592,9 @@ def report(outdir: str, cost: float = 0.052, delay: float = 60, train_until: Opt
         "5,2 % entspricht Fomo-Gebühr bei 15 €, Pool-Gebühr der Börse und Slippage) zuzüglich Token-Steuer, "
         "Ausstieg nach 30 min (ohne TP/SL, wenn nicht anders angegeben), Rug = Liquidität < 25 % bzw. < 1.000 $ "
         "oder Kurs −80 % (Rug-Ausstieg mit mind. −90 %). Kurse aus Pools ohne Liquidität und Kurssprünge über "
-        "das 50-Fache in 30 s zählen nicht.\n")
+        "das 50-Fache in 30 s zählen nicht. Achtung: Die Kurse stammen von DexScreener, das der Blockchain rund 45 s "
+        "hinterherhinkt; bei denselben Trades lag diese Rechnung im Papiertest rund 4 Prozentpunkte zu günstig. "
+        "Maßgeblich ist die Bilanz nach Plan in der App (Minutenkurse der Blockchain).\n")
 
     # 1) Live-Signale
     add("## 1. Wie liefen die Signale des Bots?\n")

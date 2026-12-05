@@ -583,3 +583,31 @@ Weil die Testumgebung von 19:00 bis 21:40 Uhr stillstand, lief ein achter Papier
 
 → An der Folgerung ändert Phase 8 nichts: Ein Vorteil der Kaufregel ist nicht belegt, die Rug-Ampel hält, und die
 10-Minuten-Regel schützt vor Rugs, die erst später kommen.
+
+### 8. Nachrechnung mit Minutenkursen der Blockchain (5.12.)
+
+Für jedes Push-Signal aller Regeln (115 Signale aus 8 Phasen) wurden die Minutenkerzen des Pools von GeckoTerminal
+geholt und so bewertet, wie du es erlebst (Kauf 60 s nach dem Signal zum echten Kurs, Ausstiegsmeldungen wie beim
+Bot, Verkauf 30 s danach, alle Kosten). Das ersetzt die bisherigen Tabellen, denn es behebt zwei Fehlerquellen:
+
+- **DexScreener hinkt rund 45 Sekunden hinter der Blockchain her** (Median aus 41 Signalen, 0–75 s). Der
+  Papiertest „kaufte“ dadurch zu veralteten Kursen und war bei denselben Trades rund 4 Prozentpunkte zu optimistisch.
+- **Keine Datenlücken:** Die Minutenkurse decken auch die Ausfälle ab. Die 7 v5-Signale, die der Papiertest
+  deshalb verwarf, lagen im Schnitt bei +16,5 %.
+
+| Regel | 3.12. (eingestellt) | neue Daten 4.12. | 95-%-Spanne neu | 100 € werden zu (alle 8) |
+|---|---|---|---|---|
+| v1 | 41 Trades, Ø −6,1 % | 33 Trades, Ø −8,6 % | −15,0 bis −2,4 % | 18,79 € |
+| v2 | 29 Trades, Ø −12,4 % | 19 Trades, Ø −8,0 % | −15,5 bis 0,0 % | 26,13 € |
+| v3 | 22 Trades, Ø −6,7 % | 17 Trades, Ø −4,1 % | −12,4 bis +3,5 % | 67,50 € |
+| v4 | 13 Trades, Ø −13,0 % | 16 Trades, Ø −2,1 % | −8,6 bis +4,5 % | 69,65 € |
+| **v5 (im Bot)** | 7 Trades, Ø +6,7 % | 13 Trades, Ø −0,1 % | −6,2 bis +6,4 % | **106,79 €** |
+| v6? (Kandidat) | 14 Trades, Ø −5,0 % | 14 Trades, Ø −2,8 % | −9,9 bis +4,7 % | 83,66 € |
+
+- Jede strengere Version schnitt auf den neuen Daten besser ab; v5 liegt nach Kosten bei null.
+- **Die Bilanz der App stimmt:** Über die 43 echten Kauf-Pushs lag sie im Schnitt bei −10,6 %, das realistische
+  Modell bei −9,5 %. Einzelne Trades weichen um rund 9 Prozentpunkte ab, der Durchschnitt kaum.
+- **Der abendliche Lern-Check** lief auf allen 8 Phasen als Lerndaten in 10 Sekunden durch: v5 13 Trades, v6? 22,
+  „noch kein Kandidat sicher besser als v5“, nicht wertbare Signale werden genannt.
+- **Nachkaufen nach einem Anstieg:** Ob der Kurs zwischen Signal und echtem Kauf gestiegen oder gefallen war, machte
+  keinen einheitlichen Unterschied (280 Einstiege). Kein neuer Hinweis in der Push.

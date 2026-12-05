@@ -200,15 +200,14 @@ bis 0,30 % je Kauf bzw. Verkauf; gemessen lag der Kaufpreis im selben Block im M
 Zusammen mit der Slippage kostet ein Trade bei 15 € also rund 5 %. So viel muss er steigen, bevor er Gewinn bringt. Größere Einsätze senken
 die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
-> **Stand 4. Dezember spätabends (acht Papiertests, gut 17 Stunden):** So simuliert, wie es live läuft (erstes
-> Kaufsignal je Coin in 2 Stunden, Verkauf 30 Sekunden nach der Meldung, Fomo-Gebühr, Pool-Gebühr der Börse,
-> Token-Steuer, ohne Trades mit Datenlücke), wurden aus 100 € mit der aktuellen Regel v5 über alle acht Phasen
-> 96,60 € (13 Trades, −1,7 % je Trade). Früher stand hier +6,4 % (111,53 €): Darin steckten zwei Trades, deren
-> 10-Minuten-Fenster über eine Pause zwischen zwei Testphasen ging (Korrektur in [`ERKENNTNISSE.md`](ERKENNTNISSE.md),
-> Abschnitt 8). Auf den wirklich neuen Daten (Phase 6 bis 8) lag jede Regelversion im Minus, v5 mit 8 Trades bei
-> −5,4 % je Trade, die anderen bei −8 bis −14 %, und keine wählte sicher besser als der Zufall zur selben Zeit.
-> **Ein Vorteil ist damit nicht bewiesen**, dafür braucht es rund 370 bewertete Kaufsignale (2–3 Wochen
-> Dauerbetrieb). Gut belegt ist die Rug-Erkennung (Ampel, FLAT, Holder-Grenze) und dass die Kosten (Fomo rund 4 %,
+> **Stand 5. Dezember (acht Papiertests, gut 17 Stunden):** Nachgerechnet mit Minutenkursen der Blockchain für jedes
+> Push-Signal (erstes Kaufsignal je Coin in 2 Stunden, Kauf 60 s und Verkauf 30 s nach der Meldung zum echten Kurs,
+> Fomo-Gebühr, Pool-Gebühr der Börse, Token-Steuer), wurden aus 100 € mit der aktuellen Regel v5 über alle acht
+> Phasen 106,79 € (20 Trades, +2,3 % je Trade). Auf den wirklich neuen Daten vom 4. Dezember lag v5 bei −0,1 % je
+> Trade (13 Trades, Spanne −6,2 bis +6,4 %), die früheren Versionen v1 bis v4 bei −2 bis −9 %. Frühere Zahlen hier
+> beruhten auf den Kursen von DexScreener, die rund 45 Sekunden hinterherhinken, und ließen Signale aus Datenlücken weg
+> (Details in [`ERKENNTNISSE.md`](ERKENNTNISSE.md), Abschnitt 8). **Ein Vorteil ist damit nicht bewiesen**, dafür
+> braucht es rund 370 bewertete Kaufsignale (2–3 Wochen Dauerbetrieb). Gut belegt ist die Rug-Erkennung (Ampel, FLAT, Holder-Grenze) und dass die Kosten (Fomo rund 4 %,
 > Börse rund 1 %, Token-Steuern) die größte Hürde sind.
 > Alles Gemessene steht in [`ERKENNTNISSE.md`](ERKENNTNISSE.md) und [`PAPIERTEST.md`](PAPIERTEST.md).
 
