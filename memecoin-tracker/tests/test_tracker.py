@@ -105,6 +105,21 @@ class RugCheckTest(unittest.TestCase):
         evaluate_rugcheck(report, self.market, rep, CFG["safety"])
         return rep
 
+    def test_token2022_transfer_fee_from_extension_counts_as_tax(self):
+        """RugCheck meldet transferFee 0 %, die Token-2022-Erweiterung aber 500 Basispunkte (so bei BURN am 5.12.)."""
+        import copy
+        report = copy.deepcopy(self.report)
+        report["transferFee"] = {"pct": 0, "maxAmount": 0, "authority": "11111111111111111111111111111111"}
+        report["token_extensions"] = {"transferFeeConfig": {
+            "olderTransferFee": {"epoch": 1105, "maximumFee": 10 ** 15, "transferFeeBasisPoints": 300},
+            "newerTransferFee": {"epoch": 1105, "maximumFee": 10 ** 15, "transferFeeBasisPoints": 500}}}
+        rep = self.run_eval(report)
+        self.assertEqual((rep.details["buy_tax"], rep.details["sell_tax"]), (5.0, 5.0))
+        self.assertIn(next(f.level for f in rep.flags if f.code == "TAX"), ("danger", "fatal"))
+        # ohne Erweiterung bleibt es bei 0 %
+        plain = self.run_eval(self.report)
+        self.assertLess(plain.details["buy_tax"] or 0, 2)
+
     def test_clean_token_passes(self):
         rep = self.run_eval(self.report)
         codes = {f.code: f.level for f in rep.flags}

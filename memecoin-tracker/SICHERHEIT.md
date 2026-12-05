@@ -22,6 +22,7 @@ Ist einer dieser Punkte erfüllt, zeigt der Tracker **🔴 MEIDEN**, egal wie gu
 | **Steuer ≥ 10 %** | alle | Hohe Kauf- oder Verkaufssteuern fressen jeden Gewinn. Oft wird die Steuer nach dem Kauf noch erhöht. |
 | **Closed Source** | EVM | Der Code ist nicht verifiziert. Niemand kann sehen, was der Contract wirklich tut. |
 | **Permanent Delegate / nicht übertragbar** | Solana (Token-2022) | Dritte können Tokens aus deiner Wallet bewegen, oder du kannst sie gar nicht bewegen. |
+| **Transfergebühr** | Solana (Token-2022) | Bei jeder Übertragung geht ein fester Anteil ab, also beim Kauf und beim Verkauf. RugCheck meldet die Gebühr im Feld „transferFee“ manchmal mit 0 %, obwohl die Token-Erweiterung z. B. 5 % festlegt (BURN, 5.12.); der Bot liest deshalb auch die Erweiterung und zählt den höheren Satz als Steuer. |
 | **Owner kann Kontostände ändern** | EVM | Der Owner kann dein Guthaben auf null setzen. |
 | **Als „rugged“ markiert** | Solana | RugCheck hat bereits einen Rug Pull erkannt. |
 

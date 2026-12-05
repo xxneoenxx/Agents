@@ -128,6 +128,15 @@ def evaluate_rugcheck(r: Dict[str, Any], m: Market, rep: SafetyReport, cfg: Dict
         rep.add("fatal", "DEFAULT_FROZEN", "Neue Token-Konten sind standardmäßig eingefroren")
 
     fee = _num((r.get("transferFee") or {}).get("pct")) or 0.0
+    # Token-2022-Transfergebühr: RugCheck meldet in "transferFee" teils 0 %, obwohl die Erweiterung eine Gebühr
+    # festlegt (Papiertest 5.12.: BURN mit 500 Basispunkten = 5 % je Übertragung, also beim Kauf und beim Verkauf).
+    # Maßgeblich ist der höhere Satz aus alter und neuer Gebührenstufe der Erweiterung.
+    tfc = ext.get("transferFeeConfig") or {}
+    if isinstance(tfc, dict):
+        bps = [_num((tfc.get(k) or {}).get("transferFeeBasisPoints")) for k in ("olderTransferFee", "newerTransferFee")]
+        bps = [b for b in bps if b is not None]
+        if bps:
+            fee = max(fee, max(bps) / 100)
     _tax_flags(rep, fee, fee, cfg)
 
     meta = r.get("tokenMeta") or {}
