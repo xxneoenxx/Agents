@@ -190,7 +190,7 @@ class SecretsAndPushManagerTest(TempDirTest):
         ev.signal = "BUY"
         now = time.mktime((2026, 12, 4, 14, 2, 20, 0, 0, -1))
         payload = push_payload(ev, self.cfg["trade_plan"], now=now)
-        self.assertIn("⏱️ Kaufen nur bis 14:03:20 (60 s)", payload["body"])  # Uhrzeit: Push kann verspätet ankommen
+        self.assertIn("⏱️ Möglichst sofort kaufen, spätestens bis 14:03:20 (60 s)", payload["body"])  # Uhrzeit: Push kann verspätet ankommen
         self.assertIn("nach 10 min raus", payload["body"])
         self.assertIn("SL −25 %", payload["body"])
         self.assertNotIn("TP", payload["body"])  # kein fester Take-Profit im Plan

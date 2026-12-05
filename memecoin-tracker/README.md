@@ -13,7 +13,7 @@ Push-Benachrichtigungen bei neuen Kaufsignalen. Die Einrichtung steht im Abschni
 
 - **Sicherer:** Rug-Risiko-Ampel, Sperre für verdächtig gleichmäßig verteilte Coins (FLAT), mindestens 1.000
   Holder, höchstens 2 % Token-Steuer.
-- **Handeln nach Plan:** Kauf-Push mit Uhrzeit („Kaufen nur bis …“) und der bisherigen Bilanz nach Plan
+- **Handeln nach Plan:** Kauf-Push mit Uhrzeit („Möglichst sofort kaufen, spätestens bis …“) und der bisherigen Bilanz nach Plan
   („📈 Bisher nach Plan: N Trades, Ø …“), Countdown in der App, Ausstiegsmeldungen für Ziel, Notbremse, Rug und Zeit,
   Push-Sperre 2 h pro Coin.
 - **Mehr Hinweise:** [News-Radar](#news-radar-themen-mit-meme-potenzial) für Themen mit Meme-Potenzial,

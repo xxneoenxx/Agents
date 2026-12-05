@@ -102,7 +102,8 @@ def push_payload(ev: Evaluation, plan: Optional[Dict[str, Any]] = None, now: Opt
     if plan and ev.signal in ("BUY", "STRONG_BUY"):
         deadline = buy_deadline(plan, now)
         if deadline:
-            body += f"\n⏱️ Kaufen nur bis {deadline} ({plan['max_entry_delay_seconds']:g} s)"
+            # Blockchain-Kurse (5.12.): bei Kaufsignalen war schneller besser (30 s: +1,3, 120 s: −1,9 Punkte)
+            body += f"\n⏱️ Möglichst sofort kaufen, spätestens bis {deadline} ({plan['max_entry_delay_seconds']:g} s)"
         body += f"\n{plan_text(plan, short=True)}"
         line = track_record_line(record)
         if line:

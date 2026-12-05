@@ -100,7 +100,8 @@ def telegram_text(ev: Evaluation, plan: Optional[Dict[str, Any]] = None,
     if plan and ev.signal in ("BUY", "STRONG_BUY"):
         deadline = buy_deadline(plan)
         if deadline:
-            lines.append(f"⏱️ <b>Kaufen nur bis {deadline}</b> ({plan['max_entry_delay_seconds']:g} s nach dem Signal, "
+            lines.append(f"⏱️ <b>Möglichst sofort kaufen, spätestens bis {deadline}</b> "
+                         f"({plan['max_entry_delay_seconds']:g} s nach dem Signal, "
                          "so ist der Plan getestet).")
         lines.append(f"🎯 {e(plan_text(plan))}")
         line = track_record_line(record)
