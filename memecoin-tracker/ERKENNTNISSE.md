@@ -343,6 +343,22 @@ kommen.
   Kaufsignale deshalb nicht gewertet wurden, steht im Bericht und im Lern-Check. Neu ist der Vergleich jeder Regel
   mit dem Zufall zur selben Zeit (Abschnitt 3).
 
+- **Fehleranalyse der letzten Scans (5.12.):** Phasen 6–8 auf Fehler und Datenlücken durchgesehen.
+  - *Honeypot.is* antwortete bei jedem BNB-Coin und bei rund einem Drittel der Base-Coins „pair not found“: Diese
+    Coins handeln in Pools von Uniswap V4 bzw. Pancake Infinity, die Honeypot.is nicht kennt (direkt nachgefragt
+    bestätigt; GoPlus simuliert den Verkauf). Der Bot fragte trotzdem bei jedem Scan zweimal und die App zeigte
+    „Quelle nicht erreichbar“. Jetzt merkt er sich das 30 Minuten und zählt es nicht als Fehler.
+  - Eine mitten in der Antwort abgebrochene Verbindung (*IncompleteRead*, einmal in Phase 7) rutschte an der
+    Fehlerbehandlung vorbei und konnte eine ganze Prüfung abbrechen. Jetzt wird erneut versucht.
+  - *Datenlage in der App:* Fällt eine Prüfquelle für mehrere Coins aus oder fehlen die Käuferzahlen von
+    GeckoTerminal, steht das jetzt in der Statuszeile (gelber Punkt). Bisher fiel nur ein ganz gescheiterter Scan auf.
+  - *Gegenprobe:* Die echten Kaufsignale des Bots stimmten in Phase 7 und 8 exakt mit der Backtest-Regel v5 überein.
+    Kein Kaufsignal des aktuellen Codes wurde in den Phasen 6–8 ausgeräumt; alle 30 Rug-Coins dieser Phasen hatten die
+    Ampel „hoch“ (24) oder „mittel“ (6). Die „verpassten“ großen Gewinner waren meist Minuten alte Coins mit wenigen
+    Holdern, viele davon wurden später selbst ausgeräumt. Drei oder mehr Rug-Warnzeichen erhöhten das Rug-Risiko bei
+    Coins, die überhaupt ein Kaufsignal bekommen können (ab 60 min, 25.000 $, 1.000 Holder), nicht (0 Rugs in 37
+    Messpunkten) – deshalb sperren sie das Kaufsignal weiterhin nicht.
+
 ## 7. News-Themen: Was sie bedeuten
 
 Memecoins entstehen oft zu Nachrichten-Themen. Am 3. Dezember warnte die NSA vor Quantencomputern, Coinbase rief

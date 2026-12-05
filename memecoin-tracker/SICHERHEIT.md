@@ -40,7 +40,7 @@ Ist einer dieser Punkte erfüllt, zeigt der Tracker **🔴 MEIDEN**, egal wie gu
 | **Kurs schon um 60 % oder mehr gefallen** | 6h oder 24h | Häufig ein laufender Rug oder Dev-Dump. |
 | **Verdächtig gleichmäßige Verteilung (FLAT)** | Solana, größter Wallet < 2 % und Top-10 < 15 %, Market Cap < 1 Mio. $ | Natürlich gewachsene Coins haben ein paar größere Wallets. Fast gleich große Top-Wallets heißen meist: ein Betreiber hat seinen Bestand auf viele Wallets verteilt. Im Papiertest folgte dann in rund jedem fünften Fall binnen 30 min ein Rug. |
 | **Token-Steuer über 2 % (Kauf + Verkauf)** | alle | Kein Kaufsignal: Die Steuer kommt zur Fomo-Gebühr dazu. Bei 4 % + 4 % kostet ein Trade mit Fomo rund 12 %, mehr als er im Schnitt bringt. Viele BNB- und Base-Coins haben eine. |
-| **Verkauf nicht simulierbar** | EVM | Weder Honeypot.is noch GoPlus konnten einen Verkauf durchführen. Neue BNB-Memecoins kennt Honeypot.is oft nicht; dann reicht die Simulation von GoPlus. |
+| **Verkauf nicht simulierbar** | EVM | Weder Honeypot.is noch GoPlus konnten einen Verkauf durchführen. Honeypot.is kennt keine Pools von Uniswap V4 und Pancake Infinity (in den Papiertests jeder BNB-Coin und rund ein Drittel der Base-Coins); dann reicht die Simulation von GoPlus, und die App zählt das nicht als Ausfall der Quelle. |
 
 ## 3. Kleinere Warnungen (⚠️): Punktabzug
 
