@@ -208,8 +208,10 @@ function updateStatus() {
     const s = Math.round(d.next_scan_at - Date.now() / 1000);
     next = s > 0 ? ` · nächster Scan in ${s} s` : ' · Scan startet …';
   }
-  const dot = S.error || d.last_error ? 'err' : d.scanning ? 'busy' : '';
-  const text = S.error || (d.last_error ? `Letzter Scan fehlgeschlagen: ${d.last_error}` : `Aktualisiert ${ago(d.generated_at)}${next}`);
+  const dq = (d.stats && d.stats.data_quality) || {};
+  const dot = S.error || d.last_error ? 'err' : dq.warning ? 'warn' : d.scanning ? 'busy' : '';
+  const text = S.error || (d.last_error ? `Letzter Scan fehlgeschlagen: ${d.last_error}` : `Aktualisiert ${ago(d.generated_at)}${next}`)
+    + (!S.error && !d.last_error && dq.warning ? ` · Datenlage: ${dq.warning}` : '');
   el.innerHTML = `<span class="dot ${dot}"></span>${esc(text)}`;
 }
 
@@ -424,7 +426,7 @@ function detail(t, { refreshable = true } = {}) {
 
   ${t.risk && t.risk.rug_rate ? `<h3 class="section-title">Rug-Risiko</h3>
     <div class="panel"><p><span class="risk r-${esc(t.risk.level)}">${esc(t.risk.level)}</span> ${esc((t.risk.reasons || []).join(' · '))}</p>
-    <p class="note">Im Papiertest wurde bei „${esc(t.risk.level)}“ in ${esc(t.risk.rug_rate)} der Fälle binnen 30 Minuten ausgeräumt (hoch 11,9 % · mittel 3,9 % · niedrig 0 %). Das sagt etwas über das Risiko, nicht über den Gewinn.</p></div>` : ''}
+    <p class="note">Im Papiertest wurde bei „${esc(t.risk.level)}“ in ${esc(t.risk.rug_rate)} der Fälle binnen 30 Minuten ausgeräumt (hoch 11,6 % · mittel 3,8 % · niedrig 0 %). Das sagt etwas über das Risiko, nicht über den Gewinn.</p></div>` : ''}
 
   ${(t.checklist || []).length ? `<h3 class="section-title">Signal-Check</h3>
     <div class="panel"><ul class="items">${t.checklist.map((c) => `<li class="${c.ok ? 'ok' : 'no'}">${esc(c.label)}: <b>${esc(c.value)}</b> <small>(nötig ${esc(c.need)})</small></li>`).join('')}</ul></div>` : ''}

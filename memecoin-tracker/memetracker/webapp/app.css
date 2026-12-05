@@ -39,6 +39,7 @@ a { color: inherit; }
 .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
 .status .dot.busy { background: var(--yellow); animation: pulse 1s infinite alternate; }
 .status .dot.err { background: var(--red); }
+.status .dot.warn { background: var(--yellow); }
 @keyframes pulse { to { opacity: .3; } }
 .icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--surface); display: grid;
   place-items: center; cursor: pointer; box-shadow: var(--shadow); flex: none; }

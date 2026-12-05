@@ -66,6 +66,41 @@ def sort_key(ev: Evaluation) -> Tuple[int, int, int]:
     return (signal_rank(ev.signal), ev.chance, ev.momentum)
 
 
+def _source_of(error: str) -> str:
+    e = error.lower()
+    for key, name in (("rugcheck", "RugCheck"), ("goplus", "GoPlus"), ("honeypot", "Honeypot.is"),
+                      ("geckoterminal", "GeckoTerminal"), ("dexscreener", "DexScreener")):
+        if key in e:
+            return name
+    return "andere Quelle"
+
+
+def data_quality(deep: List[Market], reports: List[Any]) -> Dict[str, Any]:
+    """Wie vollständig waren die Daten der tief geprüften Coins in diesem Scan?
+
+    Fällt eine Prüfquelle aus (z. B. RugCheck), bekommen die Coins „ungeprüft“ und nie ein Kaufsignal; fehlen die
+    Käuferzahlen von GeckoTerminal, wird geschätzt. Bisher war das nur am einzelnen Coin zu sehen; ``warning`` fasst
+    es für die Statuszeile zusammen (leer, wenn alles da war)."""
+    n = len(deep)
+    errors: Counter = Counter()
+    for rep in reports:
+        for src in {_source_of(str(e)) for e in (getattr(rep, "errors", None) or [])}:
+            errors[src] += 1
+    unchecked = sum(1 for rep in reports if not getattr(rep, "checked", False))
+    partial = sum(1 for rep in reports if getattr(rep, "partial", False))
+    estimated = sum(1 for mk in deep if not ((mk.buyers or {}).get("h1") or (mk.sellers or {}).get("h1")))
+    parts = []
+    if unchecked:
+        parts.append(f"{unchecked} von {n} Coins ohne Sicherheitsdaten")
+    for src, k in errors.most_common():
+        if k >= max(2, n // 4):
+            parts.append(f"{src} bei {k} von {n} Prüfungen nicht erreichbar")
+    if n and estimated >= max(3, n // 2):
+        parts.append(f"Käuferzahlen bei {estimated} von {n} Coins nur geschätzt (GeckoTerminal)")
+    return {"checked": n, "unchecked": unchecked, "partial": partial, "source_errors": dict(errors),
+            "buyers_estimated": estimated, "warning": " · ".join(parts)}
+
+
 class Scanner:
     def __init__(self, cfg: Dict[str, Any], http: Optional[HttpClient] = None) -> None:
         self.cfg = cfg
@@ -160,6 +195,9 @@ class Scanner:
         with ThreadPoolExecutor(max_workers=4) as pool:
             reports = list(pool.map(lambda mk: assess(mk, self.clients, self.cfg), deep))
 
+        quality = data_quality(deep, reports)
+        if quality["warning"]:
+            say(f"Datenlage: {quality['warning']}")
         evaluations = [evaluate(mk, rep, self.cfg, regime) for mk, rep in zip(deep, reports)]
         evaluations += [evaluate(mk, None, self.cfg, regime) for mk in ranked[len(deep):]]
         evaluations.sort(key=sort_key, reverse=True)
@@ -173,6 +211,7 @@ class Scanner:
             "rejected": {FILTER_LABELS.get(k, k): v for k, v in rejected.most_common()},
             "signals": dict(Counter(ev.signal for ev in evaluations)),
             "duration_s": round(time.time() - result.started_at, 1),
+            "data_quality": quality,
             "chains": [CHAINS[c]["label"] for c in self.cfg["chains"]],
             "market": regime,
             "plan": self.cfg.get("trade_plan", {}),
