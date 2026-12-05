@@ -28,10 +28,10 @@ dünn ist, steht das dabei.
    breiter Basis keinen messbaren Unterschied. Die früheren Befunde dazu hingen an wenigen Trades mit Kursspitzen.
 5. **Auf neuen Daten hat keine Regel einen Vorteil gezeigt – v5 liegt bei etwa null.** Maßgeblich ist seit dem
    5.12. die Nachrechnung mit Minutenkursen der Blockchain (GeckoTerminal) für jedes Push-Signal (Abschnitt 8):
-   Sie kennt keine Datenlücken und keinen Verzug. Auf den neuen Daten vom 4.12. (Phase 6–8) lagen v1 und v2 klar im
-   Minus (−8,6 % und −8,0 % je Trade), v3 bei −4,1 %, v4 bei −2,1 % und **v5 bei −0,1 % (13 Trades, Spanne −6,2 bis
-   +6,4 %)**. Über alle acht Phasen: v5 20 Trades, +2,3 % je Trade, aus 100 € werden 106,79 €. Ein Vorteil ist
-   damit nicht nachgewiesen, ein Verlust aber auch nicht. Die früheren Zahlen aus den 30-s-Kursen von DexScreener
+   Sie kennt keine Datenlücken und keinen Verzug. Auf den neuen Daten vom 4. und 5.12. (Phase 6–9) lagen v1 und v2
+   klar im Minus (−9,7 % und −9,3 % je Trade), v3 bei −7,2 %, v4 bei −3,4 % und **v5 bei −2,2 % (19 Trades, Spanne
+   −7,2 bis +3,0 %)**. Über alle neun Phasen: v5 26 Trades, aus 100 € werden 100,59 €. Ein Vorteil ist damit nicht
+   nachgewiesen, ein klarer Verlust aber auch nicht. Die früheren Zahlen aus den 30-s-Kursen von DexScreener
    (zuletzt „v5 auf neuen Daten −5,4 %, ganze Spanne unter null“) waren in zwei Richtungen verzerrt: DexScreener
    hinkt rund 45 Sekunden hinterher (der Backtest „kaufte“ zu veralteten, meist günstigeren Kursen), und die wegen
    Ausfällen verworfenen Signale waren zufällig gute. Momentum, Aufmerksamkeit und Sicherheit sortierten die Coins
@@ -309,7 +309,8 @@ kommen.
   Rug binnen 30 min: 11,9 % / 3,9 % / 0 % (6 Phasen bis zum Abend des 4.12., 2.666 Messpunkte, 232 Coins,
   „niedrig“ in allen Phasen ohne Rug; mit dem Zwischenstand am Mittag waren es 14,5 % / 2,7 % / 0 %). Mit Phase 7
   bestätigt: 11,8 % / 3,8 % / 0 % (7 Phasen, 2.832 Messpunkte, 246 Coins); in Phase 7 selbst 9 Rugs bei „hoch“,
-  keiner bei „mittel“ und „niedrig“. Nach Phase 8: 11,6 % / 3,8 % / 0 % (8 Phasen, 2.939 Messpunkte, 258 Coins);
+  keiner bei „mittel“ und „niedrig“. Nach Phase 9: 11,4 % / 4,1 % / 0 % (9 Phasen, 3.128 Messpunkte, 271 Coins).
+  Nach Phase 8: 11,6 % / 3,8 % / 0 % (8 Phasen, 2.939 Messpunkte, 258 Coins);
   die drei Rug-Coins der Phase 8 standen auf „hoch“ (zwei) und „mittel“ (einer), keiner war FLAT.
 - **Rug-Warnzeichen als Hinweis:** viele Käufe pro Käufer, sehr hoher Käuferanteil, hoher Umschlag, jünger als
   2 Stunden. In der App unter „Markt-Warnungen“, in der Push-Nachricht ab 3 Warnzeichen.
@@ -344,7 +345,8 @@ kommen.
   25–35 MB pro Stunde statt 100 MB (68 → 83 MB in 25 Minuten). Ein großer Teil davon war das Wallet-Gedächtnis:
   34.201 Wallets nach wenigen Stunden, davon nur 78 bewertet und neun von zehn ganz ohne bewerteten Kauf. Mit dem
   aufgeräumten Wallet-Gedächtnis (siehe nächster Punkt) wuchs der Speicher in Phase 8 nach dem Start nur noch um
-  rund 12 MB pro Stunde (72 → 82 MB in 50 Minuten) und war am Ende fast flach.
+  rund 12 MB pro Stunde (72 → 82 MB in 50 Minuten) und war am Ende fast flach. In Phase 9 (5.12., 2 Stunden,
+  Gedächtnis aus Phase 8) waren es nach dem Start noch rund 5 MB pro Stunde (64 → 74 MB).
 - **Wallet-Gedächtnis bleibt erhalten (abends):** Bisher wurden beim Kappen auf 50.000 Wallets die am längsten
   inaktiven vergessen, auch bewertete. Bei rund 10.000 neuen Wallets pro Stunde wäre eine Smart-Money-Wallet nach
   ein paar Stunden Pause verdrängt worden, der Radar hätte nie über Tage gelernt. Jetzt fliegen zuerst unbewertete
@@ -436,6 +438,11 @@ echten Kurs; alle Kosten. Zwei Fehlerquellen der bisherigen Backtests fallen dam
 | v4 | 13 Trades, Ø −13,0 % | 16 Trades, Ø −2,1 % | −8,6 bis +4,5 % | 69,65 € |
 | **v5 (im Bot)** | 7 Trades, Ø +6,7 % | 13 Trades, Ø −0,1 % | −6,2 bis +6,4 % | **106,79 €** |
 | v6? (Kandidat) | 14 Trades, Ø −5,0 % | 14 Trades, Ø −2,8 % | −9,9 bis +4,7 % | 83,66 € |
+
+**Mit Phase 9 (Samstag, 5.12., 9:23–11:21 Uhr):** v5 hatte 6 Kaufsignale, im Schnitt −6,9 % (darunter drei
+„Quantum“-Coins mit −9 bis −16 %). Neue Daten insgesamt (Phase 6–9): v1 42 Trades −9,7 %, v2 24 −9,3 %, v3 25
+−7,2 %, v4 22 −3,4 %, **v5 19 Trades −2,2 % (−7,2 bis +3,0 %)**, v6? 22 −6,8 %; über alle neun Phasen wird aus 100 €
+mit v5 100,59 €. Die Reihenfolge der Versionen bleibt.
 
 Auf den neuen Daten wurde jede strengere Version besser (v1 −8,6 % → v5 −0,1 %); die Rug-Filter (Liquidität,
 FLAT, Holder, Steuer) wirken also auch auf das Ergebnis. Die Spannen überlappen aber stark, und v5 liegt nach Kosten
@@ -553,7 +560,8 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
   (12 Messpunkte, 5 Coins; Spanne des Unterschieds −8,0 bis +11,6 Prozentpunkte). Zwischendurch sah es nach
   +8 Punkten aus, mit jedem neuen Messpunkt schrumpfte der Vorsprung; ganz Phase 6 zeigte sogar in die andere
   Richtung (−4,8 % gegen −0,6 %), Phase 8 wieder in die erwartete (+1,5 % gegen −2,8 %, nur 5 Messpunkte bei
-  3 Coins). Kein Beleg in irgendeine Richtung. Damit das Gedächtnis über Tage wachsen kann,
+  3 Coins). Phase 9 (Gedächtnis aus Phase 6–8): +1,6 % gegen −2,0 % (31 Messpunkte, 9 Coins, Spanne des Unterschieds
+  −1,6 bis +8,8 Punkte) – drei von vier Phasen zeigen in dieselbe Richtung, belegt ist es noch nicht. Damit das Gedächtnis über Tage wachsen kann,
   verdrängen neue Wallets seit dem Abend keine bewerteten mehr (Abschnitt 6).
 - **Börsen-Listings** (Binance, Upbit) sind die greifbarsten Aufmerksamkeits-Ereignisse für Memecoins: MOODENG stieg
   nach der Binance-Futures-Meldung binnen Minuten um über 100 %

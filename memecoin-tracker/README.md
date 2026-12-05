@@ -200,11 +200,11 @@ bis 0,30 % je Kauf bzw. Verkauf; gemessen lag der Kaufpreis im selben Block im M
 Zusammen mit der Slippage kostet ein Trade bei 15 € also rund 5 %. So viel muss er steigen, bevor er Gewinn bringt. Größere Einsätze senken
 die Gebühr in Prozent, erhöhen aber das Risiko pro Trade. Prüf die Gebühr vor dem Kauf in der App.
 
-> **Stand 5. Dezember (acht Papiertests, gut 17 Stunden):** Nachgerechnet mit Minutenkursen der Blockchain für jedes
+> **Stand 5. Dezember (neun Papiertests, gut 19 Stunden):** Nachgerechnet mit Minutenkursen der Blockchain für jedes
 > Push-Signal (erstes Kaufsignal je Coin in 2 Stunden, Kauf 60 s und Verkauf 30 s nach der Meldung zum echten Kurs,
-> Fomo-Gebühr, Pool-Gebühr der Börse, Token-Steuer), wurden aus 100 € mit der aktuellen Regel v5 über alle acht
-> Phasen 106,79 € (20 Trades, +2,3 % je Trade). Auf den wirklich neuen Daten vom 4. Dezember lag v5 bei −0,1 % je
-> Trade (13 Trades, Spanne −6,2 bis +6,4 %), die früheren Versionen v1 bis v4 bei −2 bis −9 %. Frühere Zahlen hier
+> Fomo-Gebühr, Pool-Gebühr der Börse, Token-Steuer), wurden aus 100 € mit der aktuellen Regel v5 über alle neun
+> Phasen 100,59 € (26 Trades). Auf den wirklich neuen Daten vom 4. und 5. Dezember lag v5 bei −2,2 % je Trade
+> (19 Trades, Spanne −7,2 bis +3,0 %), die früheren Versionen v1 bis v4 bei −3 bis −10 %. Frühere Zahlen hier
 > beruhten auf den Kursen von DexScreener, die rund 45 Sekunden hinterherhinken, und ließen Signale aus Datenlücken weg
 > (Details in [`ERKENNTNISSE.md`](ERKENNTNISSE.md), Abschnitt 8). **Ein Vorteil ist damit nicht bewiesen**, dafür
 > braucht es rund 370 bewertete Kaufsignale (2–3 Wochen Dauerbetrieb). Gut belegt ist die Rug-Erkennung (Ampel, FLAT, Holder-Grenze) und dass die Kosten (Fomo rund 4 %,

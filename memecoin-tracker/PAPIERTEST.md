@@ -611,3 +611,22 @@ Bot, Verkauf 30 s danach, alle Kosten). Das ersetzt die bisherigen Tabellen, den
   „noch kein Kandidat sicher besser als v5“, nicht wertbare Signale werden genannt.
 - **Nachkaufen nach einem Anstieg:** Ob der Kurs zwischen Signal und echtem Kauf gestiegen oder gefallen war, machte
   keinen einheitlichen Unterschied (280 Einstiege). Kein neuer Hinweis in der Push.
+
+### 9. Phase 9 am Samstagmorgen (5.12.)
+
+Laufzeit 9:23–11:21 Uhr (nach 2 Stunden von der Testumgebung beendet, geplant waren 3), 240 Scans, 2.579 tiefe
+Prüfungen, nur Solana-Coins, keine Prüffehler, kein ungeprüfter Coin. Code mit allen Korrekturen vom 5.12. außer der
+Transfergebühr (die Prüfung lief schon vorher an).
+
+- **v5:** 6 Kaufsignale, mit Minutenkursen der Blockchain im Schnitt −6,9 % (QAURA −11,6 %, QI −15,6 %, QBTC −9,1 %,
+  OPCAT +1,5 %, Suzy +11,0 %, P=NIS −17,6 %). Die offizielle Auswertung aus den DexScreener-Kursen: 6 Trades,
+  100 € → 91,86 €.
+- **Neue Daten insgesamt (Phase 6–9), Minutenkurse:** v1 −9,7 %, v2 −9,3 %, v3 −7,2 %, v4 −3,4 %, **v5 −2,2 %
+  (19 Trades, −7,2 bis +3,0 %)**, v6? −6,8 %. Über alle neun Phasen: v5 100 € → 100,59 €.
+- **Rugs:** keiner unter den 17 erstmals tief geprüften Coins; Rug-Ampel über 9 Phasen: hoch 11,4 %, mittel 4,1 %,
+  niedrig 0 %.
+- **Smart Money live:** +1,6 % gegenüber −2,0 % in 10 Minuten (31 Messpunkte, 9 Coins), Unterschied +3,3 Punkte
+  (−1,6 bis +8,8). Drei von vier Phasen zeigen in diese Richtung, belegt ist es nicht.
+- **Speicher:** nach dem Start rund 5 MB pro Stunde (64 → 74 MB), weniger als in Phase 8 (12 MB) und 7 (36 MB).
+- **Neuer Fehler gefunden:** Der Coin BURN zieht als Token-2022-Coin 5 % je Übertragung ab, RugCheck meldete 0 %.
+  Behoben (siehe [`ERKENNTNISSE.md`](ERKENNTNISSE.md), Abschnitt 6).
