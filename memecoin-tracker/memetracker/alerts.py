@@ -17,7 +17,7 @@ from .models import SIGNAL_EMOJI, SIGNAL_LABELS, Evaluation, signal_rank
 from .output import age, buy_deadline, count, pct, plan_text, price, usd
 
 LOG_FIELDS = ["zeit", "chain", "adresse", "symbol", "signal", "chance", "momentum", "sicherheit",
-              "preis_usd", "mcap_usd", "liquiditaet_usd", "dexscreener"]
+              "preis_usd", "mcap_usd", "liquiditaet_usd", "dexscreener", "pool"]
 
 
 class AlertState:
@@ -128,11 +128,33 @@ def send_telegram(http: HttpClient, token: str, chat_id: str, text: str) -> Opti
     return None
 
 
+def _migrate_log(path: str) -> None:
+    """Ältere Logbücher ohne Spalte „pool“ einmalig auf die aktuellen Spalten bringen (Inhalt bleibt erhalten)."""
+    try:
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            header = fh.readline().strip().split(";")
+            if header == LOG_FIELDS or not header or header == [""]:
+                return
+            fh.seek(0)
+            rows = list(csv.DictReader(fh, delimiter=";"))
+    except OSError:
+        return
+    tmp = path + ".tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=LOG_FIELDS, delimiter=";", extrasaction="ignore")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: row.get(k) or "" for k in LOG_FIELDS})
+    os.replace(tmp, path)
+
+
 def log_signal(path: str, ev: Evaluation) -> None:
     if not path:
         return
     m = ev.market
     new = not os.path.exists(path)
+    if not new:
+        _migrate_log(path)
     with open(path, "a", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=LOG_FIELDS, delimiter=";")
         if new:
@@ -143,6 +165,8 @@ def log_signal(path: str, ev: Evaluation) -> None:
             "sicherheit": ev.safety_score if ev.safety_score is not None else "",
             "preis_usd": m.price_usd or "", "mcap_usd": m.market_cap or "",
             "liquiditaet_usd": m.liquidity_usd or "", "dexscreener": m.url,
+            # Pool beim Signal: die Bilanz findet ihn so auch, wenn DexScreener den Coin später nicht mehr führt
+            "pool": m.pair_address or "",
         })
 
 
@@ -588,8 +612,10 @@ def compute_bilanz(cfg: Dict[str, Any], dex: Any, limit: int = 50, gecko: Any = 
             "price_then": then, "price_now": current,
             "change_pct": None if change is None else round(change, 2),
             "url": row.get("dexscreener", ""),
-            # Pool-Adresse in exakter Schreibweise (der DexScreener-Link schreibt Solana-Adressen klein)
-            "pool": (market.pair_address if market is not None and market.pair_address else ""),
+            # Pool-Adresse in exakter Schreibweise (der DexScreener-Link schreibt Solana-Adressen klein): zuerst der
+            # beim Signal gespeicherte Pool, sonst der heutige. Ohne den gespeicherten fielen Coins, die DexScreener
+            # nicht mehr führt (oft nach einem Rug), still aus der Bilanz.
+            "pool": row.get("pool") or (market.pair_address if market is not None and market.pair_address else ""),
         })
 
     plan = cfg.get("trade_plan") or {}

@@ -821,6 +821,51 @@ class BilanzPlanTest(unittest.TestCase):
             self.assertIsNone(compute_bilanz(cfg, dex)["plan_summary"])  # ohne Kursquelle kein Plan-Ergebnis
 
 
+class BilanzLoggedPoolTest(unittest.TestCase):
+    def test_pool_from_signal_time_is_used_when_dexscreener_no_longer_lists_the_coin(self):
+        import csv
+
+        class PoolGecko(FakeGecko):
+            def ohlcv_minute(self, chain, pool, before_ts, limit=20):
+                self.pools = getattr(self, "pools", []) + [pool]
+                return super().ohlcv_minute(chain, pool, before_ts, limit)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = {**CFG, "signal_log": os.path.join(tmp, "log.csv")}
+            ev = evaluate(make_market(price_usd=1.0, pair_address="PoolBeimSignal111"), clean_report(), CFG)
+            ev.signal = "BUY"
+            log_signal(cfg["signal_log"], ev)
+            row = read_log(cfg["signal_log"])[0]
+            self.assertEqual(row["pool"], "PoolBeimSignal111")
+            t_sig = time.time() - 3600
+            row["zeit"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t_sig))
+            with open(cfg["signal_log"], "w", encoding="utf-8", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=list(row.keys()), delimiter=";")
+                w.writeheader()
+                w.writerow(row)
+            gecko = PoolGecko(candles(int(t_sig // 60 * 60), [1.0, 1.0, 0.95] + [0.95] * 12))
+            data = compute_bilanz(cfg, FakeDex([]), gecko=gecko)   # DexScreener führt den Coin nicht mehr
+            self.assertEqual(gecko.pools, ["PoolBeimSignal111"])
+            self.assertEqual(data["rows"][0]["plan"]["exit"], "zeit")
+
+    def test_old_log_without_pool_column_is_migrated(self):
+        from memetracker.alerts import LOG_FIELDS
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "log.csv")
+            old_fields = [f for f in LOG_FIELDS if f != "pool"]
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(";".join(old_fields) + "\n")
+                fh.write("2026-12-04 10:00:00;solana;AltAdresse1;ALT;BUY;80;75;95;0.5;1;50000;https://x\n")
+            ev = evaluate(make_market(price_usd=1.0, pair_address="NeuerPool1"), clean_report(), CFG)
+            ev.signal = "BUY"
+            log_signal(path, ev)
+            rows = read_log(path)
+            self.assertEqual(len(rows), 2)
+            self.assertEqual((rows[0]["adresse"], rows[0]["pool"], rows[0]["dexscreener"]), ("AltAdresse1", "", "https://x"))
+            self.assertEqual(rows[1]["pool"], "NeuerPool1")
+            self.assertNotIn(None, rows[1])          # keine überzähligen Spalten
+
+
 class ProofVerdictTest(unittest.TestCase):
     def test_verdict_needs_whole_range_above_zero(self):
         from memetracker.alerts import _plan_summary, proof_verdict
