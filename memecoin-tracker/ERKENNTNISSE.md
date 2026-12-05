@@ -248,6 +248,14 @@ Alter, 25.000 $ Liquidität, 1.000 Holder, nicht FLAT) war bis 2 Minuten aber ke
 (−1,7 %, nicht sicher). Schnell kaufen schadet also nicht, und so ist der Plan getestet. Die Kauf-Push nennt die
 Uhrzeit, bis zu der laut Plan gekauft wird („Kaufen nur bis 14:03:20“), und die App zählt das Kauf-Fenster herunter.
 
+**Nachgerechnet mit Minutenkursen der Blockchain (5.12.):** Bei den Kaufsignalen zahlt sich Tempo aus, bei
+zufälligen sicheren Coins nicht. v5 (20 Signale): Kauf nach 30 s +1,3 Prozentpunkte gegenüber 60 s, nach 120 s −1,9,
+nach 180 s −3,1; v3 (39 Signale) in dieselbe Richtung (+0,5 / −1,1 / −1,8). Die breite sichere Basis (169 Einstiege)
+zeigt bis 3 Minuten keinen Unterschied (0 bis −0,5). Die Signale haben in den Minuten danach also noch etwas Schwung,
+zumal DexScreener ohnehin rund 45 s hinterherhinkt. Keine Spanne schließt null sicher aus, die Richtung ist aber
+einheitlich: **so schnell wie möglich kaufen, spätestens nach 60 s**. Eine andere Haltedauer (5 oder 15 min) oder
+der Verzicht auf Ziel und Notbremse brachten auch auf Blockchain-Kursen keinen verlässlichen Vorteil.
+
 ### Ausstiegsregeln auf breiter Basis
 
 Dieselben 211 Einstiege mit verschiedenen Ausstiegen (Bruttoertrag, gepaart je Einstieg, 95-%-Spanne über Coins):
@@ -353,6 +361,12 @@ kommen.
     „Quelle nicht erreichbar“. Jetzt merkt er sich das 30 Minuten und zählt es nicht als Fehler.
   - Eine mitten in der Antwort abgebrochene Verbindung (*IncompleteRead*, einmal in Phase 7) rutschte an der
     Fehlerbehandlung vorbei und konnte eine ganze Prüfung abbrechen. Jetzt wird erneut versucht.
+  - *Token-2022-Transfergebühr:* BURN (Phase 9) zieht bei jeder Übertragung 5 % ab, RugCheck meldete im Feld
+    „transferFee“ aber 0 %. Der Bot hätte den Coin als steuerfrei behandelt. Jetzt liest er auch die
+    Token-Erweiterung und zählt den höheren Satz. Ein Abgleich der Rohberichte von 40 weiteren Solana-Coins fand
+    keine weitere Lücke.
+  - *Bilanz:* Der Pool jedes Kaufsignals wird jetzt beim Signal ins Logbuch geschrieben. Vorher fiel ein Coin, den
+    DexScreener nicht mehr führt (oft nach einem Rug), still aus der Bilanz.
   - *Datenlage in der App:* Fällt eine Prüfquelle für mehrere Coins aus oder fehlen die Käuferzahlen von
     GeckoTerminal, steht das jetzt in der Statuszeile (gelber Punkt). Bisher fiel nur ein ganz gescheiterter Scan auf.
   - *Gegenprobe:* Die echten Kaufsignale des Bots stimmten in Phase 7 und 8 exakt mit der Backtest-Regel v5 überein.
