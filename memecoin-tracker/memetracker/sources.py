@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .config import CHAINS
@@ -318,17 +319,37 @@ class GoPlus:
 # ---------------------------------------------------------------------------
 # Honeypot.is (EVM)
 # ---------------------------------------------------------------------------
+class PoolUnknown(HttpError):
+    """Honeypot.is kennt keinen Pool des Tokens (z. B. Uniswap V4 oder Pancake Infinity): keine Störung der Quelle."""
+
+
 class Honeypot:
+    UNKNOWN_TTL = 30 * 60   # "pair not found" so lange merken, statt bei jedem Scan zweimal vergeblich zu fragen
+
     def __init__(self, http: HttpClient) -> None:
         self.http = http
+        self._unknown: Dict[Tuple[str, str], float] = {}
 
-    def check(self, chain: str, address: str, pair: str = "") -> Dict[str, Any]:
+    def check(self, chain: str, address: str, pair: str = "", now: Optional[float] = None) -> Dict[str, Any]:
+        now = time.time() if now is None else now
+        key = (chain, address.lower())
+        if self._unknown.get(key, 0) > now:
+            raise PoolUnknown("Honeypot.is kennt den Pool nicht (z. B. Uniswap V4 / Pancake Infinity)", status=404)
         params = {"address": address, "chainID": CHAINS[chain]["evm_id"]}
-        if pair:
-            # Erst mit dem konkreten Pool simulieren; kennt Honeypot.is den Pool nicht
-            # (z. B. Aerodrome Slipstream -> 404), wählt es ohne pair selbst einen.
+        # Erst mit dem konkreten Pool simulieren; kennt Honeypot.is den Pool nicht (z. B. Aerodrome Slipstream -> 404),
+        # wählt es ohne pair selbst einen. 32-Byte-Pool-IDs (Uniswap V4, Pancake Infinity) kennt es nie.
+        if pair and len(pair) == 42:
             try:
                 return self.http.get_json(f"{HONEYPOT}/IsHoneypot", {**params, "pair": pair}, ttl=300) or {}
             except HttpError:
                 pass
-        return self.http.get_json(f"{HONEYPOT}/IsHoneypot", params, ttl=300) or {}
+        try:
+            return self.http.get_json(f"{HONEYPOT}/IsHoneypot", params, ttl=300) or {}
+        except HttpError as exc:
+            if exc.status != 404:
+                raise
+            if len(self._unknown) > 5000:
+                self._unknown = {k: t for k, t in self._unknown.items() if t > now}
+            self._unknown[key] = now + self.UNKNOWN_TTL
+            raise PoolUnknown("Honeypot.is kennt den Pool nicht (z. B. Uniswap V4 / Pancake Infinity)",
+                              status=404) from exc

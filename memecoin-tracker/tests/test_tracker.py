@@ -231,6 +231,16 @@ class EvmTest(unittest.TestCase):
         self.assertIn("SIM_GOPLUS", codes)
         self.assertNotIn("NO_SIM", codes)
         self.assertTrue(rep.errors[0].startswith("Honeypot.is: "))
+        self.assertIn("nicht erreichbar", next(f.text for f in rep.flags if f.code == "SIM_GOPLUS"))
+
+        # Kennt Honeypot.is den Pool nicht (404, z. B. Uniswap V4), ist das keine Störung: kein Fehler für die App
+        class UnknownPool:
+            def check(self, chain, address, pair=""):
+                raise HttpError("Honeypot.is kennt den Pool nicht", status=404)
+
+        rep = assess(market, {"goplus": GoPlus(dict(self.gp, is_honeypot="0")), "honeypot": UnknownPool()}, CFG)
+        self.assertEqual(rep.errors, [])
+        self.assertIn("kennt den Pool nicht", next(f.text for f in rep.flags if f.code == "SIM_GOPLUS"))
         # Ohne GoPlus-Ergebnis bleibt es bei der Warnung
         rep = assess(market, {"goplus": GoPlus({k: v for k, v in self.gp.items() if k != "is_honeypot"}),
                               "honeypot": NoHoneypot()}, CFG)

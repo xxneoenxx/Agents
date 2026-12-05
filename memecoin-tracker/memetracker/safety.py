@@ -526,13 +526,18 @@ def assess(m: Market, clients: Dict[str, Any], cfg: Dict[str, Any]) -> SafetyRep
                 rep.checked = True
                 rep.sources.append("Honeypot.is")
             except HttpError as exc:
-                rep.errors.append(f"Honeypot.is: {exc}")
+                # Neue BNB- und Base-Memecoins (Uniswap V4, Pancake Infinity) kennt Honeypot.is nicht ("pair not
+                # found", in den Papiertests jeder BNB-Coin). Das ist keine Störung der Quelle und kein Fehler für
+                # die App; als Fehler zählt nur, wenn Honeypot.is nicht erreichbar war.
+                unknown = getattr(exc, "status", None) == 404
+                if not unknown:
+                    rep.errors.append(f"Honeypot.is: {exc}")
+                why = "Honeypot.is kennt den Pool nicht" if unknown else "Honeypot.is nicht erreichbar"
                 if rep.details.get("goplus_sim"):
-                    # Neue BNB-Memecoins (PancakeSwap V3/Infinity) kennt Honeypot.is nicht ("pair not found"),
-                    # GoPlus hat den Verkauf aber simuliert: kein Abzug (Solana-Coins haben gar keine Simulation).
-                    rep.add("ok", "SIM_GOPLUS", "Verkauf von GoPlus simuliert (Honeypot.is kennt den Pool nicht)")
+                    # GoPlus hat den Verkauf simuliert: kein Abzug (Solana-Coins haben gar keine Simulation).
+                    rep.add("ok", "SIM_GOPLUS", f"Verkauf von GoPlus simuliert ({why})")
                 else:
-                    rep.add("warn", "NO_SIM", "Verkaufs-Simulation nicht verfügbar", 10)
+                    rep.add("warn", "NO_SIM", f"Verkaufs-Simulation nicht verfügbar ({why})", 10)
         else:
             rep.add("warn", "NO_SIM", f"Für {chain['label']} gibt es keine Verkaufs-Simulation", 5)
         buys = [t["buy"] for t in taxes if t.get("buy") is not None]

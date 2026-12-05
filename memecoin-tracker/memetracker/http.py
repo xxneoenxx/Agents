@@ -1,6 +1,7 @@
 """Kleiner HTTP-Client nur mit der Standardbibliothek: Rate-Limits, Retries, Cache."""
 from __future__ import annotations
 
+import http.client
 import json
 import threading
 import time
@@ -23,7 +24,11 @@ HOST_LIMITS = {
 
 
 class HttpError(Exception):
-    pass
+    """Anfrage endgültig fehlgeschlagen. ``status`` ist der HTTP-Status (z. B. 404) oder None bei Netzfehlern."""
+
+    def __init__(self, message: str, status: Optional[int] = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class _RateLimiter:
@@ -118,6 +123,7 @@ class HttpClient:
             headers["Content-Type"] = "application/json"
 
         last_error: Optional[Exception] = None
+        status: Optional[int] = None
         for attempt in range(self.retries + 1):
             self._limiter(host).wait()
             req = urllib.request.Request(url, data=body, headers=headers, method=method)
@@ -128,7 +134,7 @@ class HttpClient:
                     return content.decode("utf-8", errors="replace")
                 return json.loads(content.decode("utf-8")) if content else None
             except urllib.error.HTTPError as exc:
-                last_error = exc
+                last_error, status = exc, exc.code
                 # 429 / 5xx: kurz warten und erneut versuchen, sonst aufgeben
                 if exc.code == 429 or exc.code >= 500:
                     retry_after = exc.headers.get("Retry-After") if exc.headers else None
@@ -136,7 +142,10 @@ class HttpClient:
                     time.sleep(min(wait, 20))
                     continue
                 break
-            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
-                last_error = exc
+            except (http.client.HTTPException, OSError, ValueError) as exc:
+                # Netzfehler, Zeitüberschreitung, mitten in der Antwort abgebrochene Verbindung (IncompleteRead),
+                # kaputtes JSON oder UTF-8: erneut versuchen. Vorher rutschte IncompleteRead an allen
+                # ``except HttpError`` vorbei und konnte eine ganze Prüfung abbrechen.
+                last_error, status = exc, None
                 time.sleep(1.0 * (attempt + 1))
-        raise HttpError(f"{method} {url} fehlgeschlagen: {last_error}")
+        raise HttpError(f"{method} {url} fehlgeschlagen: {last_error}", status=status)
