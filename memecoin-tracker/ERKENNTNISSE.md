@@ -662,3 +662,7 @@ nachgerechnet: Kauf 60 s nach dem Post zum echten Kurs, Kosten wie bei Fomo mit 
   nachprüfbar waren nur 5 Calls mit Adresse, alle mit dem Plan im Minus.
 - **Muster bei allen drei:** Die Gewinne entstehen bei denen, die vor dem öffentlichen Post kaufen (Premium, VIP, eigener
   Sniper-Bot). Wer der öffentlichen Meldung folgt, kauft in die Bewegung hinein, die die anderen verkaufen.
+- **Live beobachtet (6.12., 9:20–11:05 Uhr):** 8 neue Calls im Trend-Kanal, mit dem Plan im Schnitt rund +29 %, 6 von 8
+  im Plus; nach 1 Stunde aber teils −75 bis −100 % (ELFONT, QI). Ein einzelner Call in „Signal calls“ (FOLD, gepostet
+  nachdem der Trend-Kanal ihn schon mit „7,6X“ beworben hatte) lag mit dem Plan bei −22 %. Zwei gute Stunden ändern
+  nichts an den 188 Calls davor (−17 %); genau solche Fenster landen als Screenshots in der Werbung.
