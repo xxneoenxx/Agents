@@ -596,3 +596,49 @@ kein Merkmal gute von schlechten Trades zuverlässig: Was auf den Phasen 1–4 g
   30 min ausgeräumt (3.12. abends 23,9 %, 4.12. morgens 26,9 %). Der späte Abend (Phase 8, 21:49–23:53 Uhr) sah
   ähnlich aus wie Phase 7 (−3,3 % je Trade, 10 % Rugs). Kein Abendmuster; die Marktlage zählt mehr als die Uhrzeit.
 - **Datenmenge:** 10 Stunden an einem Tag sind wenig. Jede Regel hier kann sich mit mehr Daten noch ändern.
+
+## 11. Signal-Gruppen, Calls und KOL-Wallets (Recherche 6.12.)
+
+Frage: Gibt es Telegram-Gruppen oder Discord-Server profitabler Trader, deren Memecoin-Signale („Calls“) man nutzen
+oder von denen der Bot lernen kann? Ergebnis der Recherche (öffentliche Quellen, keine eigene Messung):
+
+- **Belegte Erfolgsbilanzen fehlen.** Die gängigen „Beste Gruppen 2026“-Listen sind Werbung ohne Methode; die
+  Gewinnquoten großer Server (z. B. „The Alpha Club“, rund 18.000 Mitglieder, oder „MemeCoinSignals“) stammen von den
+  Gruppen selbst ([Discord](https://discord.com/servers/the-alpha-club-1209647535472513134),
+  [Coinspot-Liste](https://coinspot.io/en/cryptocurrencies/memecoins/best-solana-meme-coin-telegram-groups/)).
+  Mitgliederzahlen lassen sich kaufen. Eine unabhängige Studie zur Rendite von Signal-Abonnenten gibt es nicht.
+- **Was gemessen wurde, spricht gegen das Folgen:** Nach Krypto-Tweets von Influencern im Schnitt +1,8 % am ersten
+  Tag, dann −2,2 % nach 10 und −6,5 % nach 30 Tagen, −19 % nach drei Monaten; am schlechtesten bei selbst ernannten
+  Experten mit vielen Followern ([Harvard Business School](https://hbswk.hbs.edu/item/when-celebrity-crypto-influencers-rake-in-cash-investors-lose-big),
+  [Indiana University](https://blog.kelley.iu.edu/?p=4898)). Von 1.567 Memecoins, die 377 Influencer bewarben, gelten
+  rund zwei Drittel als tot; bei Accounts über 200.000 Follower lagen 89 % nach drei Monaten im Minus, bezahlt wurden
+  im Schnitt 399 $ je Tweet ([Benzinga zum CoinWire-Bericht](https://benzinga.com/z/42169183)).
+- **„Top-Wallets“ sind oft nicht kopierbar:** Bitquery prüfte 3.170 Positionen mit je mindestens 100.000 $ Gewinn auf
+  Pump.fun (752,5 Mio. $, Okt. 2025–Aug. 2026): Nur 26 % der Gewinne bestanden normale Handels-Checks; 51 % stammten
+  von Wallets, die übertragene Tokens verkauften, also nie selbst gekauft hatten
+  ([CryptoSlate](https://cryptoslate.com/pump-funs-biggest-winners-may-be-impossible-to-copy-as-752-million-study-exposes-hidden-trading-gap/)).
+  Bots nutzen naive Copy-Trader gezielt aus ([arXiv 2601.08641](https://arxiv.org/html/2601.08641v2)).
+- **Pump-and-Dump über Telegram ist gut belegt:** rund 100 organisierte Kanäle mit im Schnitt 2 Pumps pro Tag
+  (2018, [arXiv 1811.10109](https://arxiv.org/pdf/1811.10109)), 2.469 Pumps auf Telegram und 952 auf Discord in sechs
+  Monaten ([NSF](https://par.nsf.gov/servlets/purl/10098691)).
+- **Werkzeuge statt Gruppen:** KOL-Tracker zeigen die Käufe bekannter Wallets on-chain: Kolscan (2025 von Pump.fun
+  übernommen, [Kalkine](https://kalkinemedia.com/education/guides/kolscan-how-solanas-smart-money-gets-ranked)),
+  GMGN mit Telegram-Bot ([Datawallet](https://www.datawallet.com/crypto/gmgn-explained); 1 % Gebühr je Trade),
+  Solana Tracker und MadeOnSol mit KOL-Ranglisten per API (MadeOnSol kostenlos 200 Abfragen/Tag,
+  [Preise](https://madeonsol.com/pricing)). Caller-Ranglisten (TraderRanker, Corvus, Sect Bot) messen Calls, aber mit
+  eigener Definition von „Gewinn“.
+- **Grok:** Einen offiziellen Grok-Signalkanal gibt es nicht. Grok kann Stimmungen auf X auswerten, xAI empfiehlt
+  selbst, die Signale vorher zu testen ([Cointelegraph](https://cointelegraph.com/news/grok-4-to-predict-altcoin-pumps-early));
+  der „GrokCoin“, den Grok nach Suggestivfragen „vorschlug“, kauften vor allem Sniper zuerst
+  ([ForkLog](https://forklog.com/en/elon-musks-ai-bot-grok-promotes-memecoin-named-after-itself/)).
+
+**Wie man einen Caller fair bewertet** (deckt sich mit unseren Messungen): Einstieg zum Kurs bei der öffentlichen
+Meldung plus der eigenen Verzögerung, nicht zum Einstieg des Callers (der kauft vorher); vollständige Call-Liste ohne
+gelöschte Verlierer; Profit-Faktor (Summe Gewinne / Summe Verluste) statt Gewinnquote, denn 80 % Gewinnquote mit
+Profit-Faktor 0,9 verliert Geld ([MadeOnSol](https://madeonsol.com/blog/how-to-evaluate-solana-signal-callers-win-rate-roi));
+Gebühren wie bei Fomo abziehen. Genau so rechnet die Bilanz des Bots (Minutenkurse der Blockchain, Kauf 60 s nach
+der Meldung, alle Kosten). Unser eigener Smart-Money-Radar zeigte bisher in drei von vier Phasen in die richtige
+Richtung, belegt ist auch er nicht.
+
+**Folgerung:** Keine Gruppe ungeprüft übernehmen und für keine VIP-Gruppe bezahlen. Sinnvoll wäre ein „Caller-Check“:
+Calls einer öffentlichen Gruppe mitschreiben und mit derselben Methode wie die Bilanz bewerten, bevor man ihnen folgt.
