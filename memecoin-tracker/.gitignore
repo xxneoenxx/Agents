@@ -21,3 +21,4 @@ push_subscriptions.json
 __pycache__/
 *.pyc
 .venv/
+tools/caller/obs/*.json
