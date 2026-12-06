@@ -642,3 +642,23 @@ Richtung, belegt ist auch er nicht.
 
 **Folgerung:** Keine Gruppe ungeprüft übernehmen und für keine VIP-Gruppe bezahlen. Sinnvoll wäre ein „Caller-Check“:
 Calls einer öffentlichen Gruppe mitschreiben und mit derselben Methode wie die Bilanz bewerten, bevor man ihnen folgt.
+
+**Drei Kanäle nachgerechnet (6.12.).** Öffentliche Telegram-Kanäle, jeder Call mit den Minutenkursen der Blockchain
+nachgerechnet: Kauf 60 s nach dem Post zum echten Kurs, Kosten wie bei Fomo mit 15 €, nur der erste Post je Coin zählt.
+
+| Kanal | Art | Calls | Plan 10 min | 1 h halten | 24 h halten | Hoch binnen 24 h |
+|---|---|---|---|---|---|---|
+| Solana Early Trending (@solearlytrending, 102.000 Abonnenten) | Automatischer Trend-Alarm eines Sniper-Bot-Anbieters | 188 (48 h) | Ø −17 % | Median −57 %, 65 von 151 nach 1 h ohne Handel | Ø −65 %, Median −100 %, 5 von 188 im Plus | Median 1,9x; 17 von 88 ≥ 5x, max. 97x |
+| MEME CALLS - SOL (@SolanaScanner, 13.000) | Caller mit Premium-Kanal | 16 (Sept.–Nov.) | Ø −18 %, 1 von 16 im Plus | Ø +23 % (Spanne −15 bis +65), Median −1 % | Ø −38 %, 6 von 16 ≤ −80 % | Median 2,0x, nie ≥ 5x |
+| Signal calls (@SIGNALCALLS, 35.000) | VIP-Werbekanal, meist nur Ticker | 5 mit Adresse (7 Tage) | Ø −19 %, 0 von 5 im Plus | Ø −5 % | – | – |
+
+- **Keine Verkaufsregel rettet den Trend-Kanal:** Ziel 2x mit oder ohne Stop −24 bis −25 %, Ziel 3x −38 %, Ziel 5x −45 bis
+  −52 %, Ziel +50 % mit Stop −30 % in 1 h −18 %, unser Plan −17 % (alle Spannen klar unter null). Er bewarb 44 % seiner
+  Calls später mit „is up 2X“-Posts (gemessen ab seinem eigenen Signalkurs), die übrigen 56 % erwähnte er nie wieder.
+- **MEME CALLS - SOL:** Mit „bei 2x verkaufen, ohne Stop“ etwa ±0 (+4 %, Spanne −34 bis +45 %) – bei 16 Calls kein
+  Beleg. Die beworbenen „4,5x“, „6x“ und „10x“ beziehen sich auf den Einstieg im bezahlten Premium-Kanal, der vor dem
+  öffentlichen Post kauft.
+- **Signal calls:** Behauptungen wie „ANOTHER 66X FOR VIP“ oder „77x“ gelten ab einem VIP-Einstieg; öffentlich
+  nachprüfbar waren nur 5 Calls mit Adresse, alle mit dem Plan im Minus.
+- **Muster bei allen drei:** Die Gewinne entstehen bei denen, die vor dem öffentlichen Post kaufen (Premium, VIP, eigener
+  Sniper-Bot). Wer der öffentlichen Meldung folgt, kauft in die Bewegung hinein, die die anderen verkaufen.
