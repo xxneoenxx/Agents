@@ -123,6 +123,8 @@ def features(row: Dict[str, Any]) -> Dict[str, Any]:
         "scan": row.get("scan"), "market_h1": row.get("market_h1"),
         "top1": details.get("top1_pct"), "top10": details.get("top10_pct"), "insider_pct": details.get("insider_pct"),
         "news": (row.get("news") or {}).get("term"),
+        # Smart-Money-Wallets (Wallet-Radar) haben in den letzten 10 min gekauft
+        "smart": bool(row.get("smart")),
         # Token-Steuer Kauf + Verkauf in % (kommt zur Fomo-Gebühr dazu)
         "tax": (details.get("buy_tax") or 0.0) + (details.get("sell_tax") or 0.0),
     }
@@ -297,7 +299,10 @@ RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", V
 # v6?: v3 ohne Rug-Risiko "hoch" (kein ⛔, keine verdächtige Verteilung, weniger als 3 Rug-Warnzeichen). Auf den
 # 6 Phasen vom 3./4.12. live-nah 16 Trades, +7,8 % je Trade – aber auf denselben Daten ausgesucht.
 # Wie die Live-Regel ohne Coins mit mehr als 2 % Token-Steuer – so würde der Kandidat im Bot laufen.
-CANDIDATE_RULES = (("v6?", {**V3_BUY_RULE, "no_high_risk": True, "max_tax": 2.0}),)
+# v5+SM?: v5 nur, wenn der Wallet-Radar im selben Scan Smart-Money-Käufe sieht (Fenster 10 min). Vor Phase 10
+# festgelegt (7.12.): Phase 7–9 nur 6 Trades (Ø −3,9 % gegen −0,6 % für v5) – offen, erst neue Daten entscheiden.
+CANDIDATE_RULES = (("v6?", {**V3_BUY_RULE, "no_high_risk": True, "max_tax": 2.0}),
+                   ("v5+SM?", {**CURRENT_BUY_RULE, "need_smart": True}))
 
 
 def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
@@ -320,6 +325,7 @@ def matches(f: Dict[str, Any], rule: Dict[str, Any]) -> bool:
             and (f.get("market_h1") is None or ge(f["market_h1"], rule.get("min_market")))
             and not (rule.get("no_flat") and is_flat(f))
             and not (rule.get("no_high_risk") and high_risk(f))
+            and not (rule.get("need_smart") and not f.get("smart"))
             and le(f.get("tax") or 0.0, rule.get("max_tax")))
 
 

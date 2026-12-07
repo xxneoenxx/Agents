@@ -166,6 +166,17 @@ class RuleTest(unittest.TestCase):
         self.assertTrue(high_risk(risky))  # 3 Warnzeichen: viele Käufe/Käufer, Käuferanteil, Umschlag
         self.assertFalse(matches(risky, rule))
 
+    def test_candidate_needs_smart_money(self):
+        from memetracker.analysis import CANDIDATE_RULES, features
+        rule = dict(CANDIDATE_RULES)["v5+SM?"]
+        ok = self.feature(momentum=75, holders=2000, top1=4.0, top10=25.0)
+        self.assertTrue(matches(ok, CURRENT_BUY_RULE))
+        self.assertFalse(matches(ok, rule))
+        self.assertTrue(matches({**ok, "smart": True}, rule))
+        row = {"ts": 0, "key": "solana:A", "stage": "deep", "market": {}, "smart": {"wallets": 2}}
+        self.assertTrue(features(row)["smart"])
+        self.assertFalse(features({**row, "smart": None})["smart"])
+
     def test_reentry_after_trade_is_over(self):
         rows = [self.feature(ts=t) for t in (0, 300, 660, 700)] + [self.feature(key="solana:B", ts=60)]
         hits = reentry_hits(sorted(rows, key=lambda r: r["ts"]), lambda f: True, hold_min=10)
@@ -275,7 +286,7 @@ class RoundtripTest(unittest.TestCase):
                     fh.write(json.dumps({"ts": now + i * 30, "key": key, "price": 1 + i * 0.002, "liq": 80_000}) + "\n")
             check = rule_check(tmp, days=14)
         names = [r["rule"] for r in check["rules"]]
-        self.assertEqual(names, ["v5", "v6?"])
+        self.assertEqual(names, ["v5", "v6?", "v5+SM?"])
         self.assertGreaterEqual(check["rules"][0]["n"], 1)
         self.assertEqual(check["rules"][0]["skipped"], 0)
         self.assertIn("noch kein Kandidat sicher besser", check["verdict"])
