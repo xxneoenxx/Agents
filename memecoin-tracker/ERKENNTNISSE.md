@@ -706,4 +706,5 @@ Verzug von DexScreener, Verkauf 30 s nach der Meldung, Fomo-Kosten bei 15 €.
 | Wiederholte Signale | v5 nur, wenn der Coin die Regel schon 2–24 h vorher erfüllte | erstes Signal Ø −1,3 % (17), Wiederholung +3,3 % (9) | Kandidat „v5-Wdh?“ |
 | Trend-Kanal als Marktthermometer | Keine Signale, wenn die Calls der letzten 3 h schlecht liefen | Rangkorrelation 0,24 mit den Bot-Einstiegen (Phase 6–9) | wird auf Phase 10 geprüft |
 | Tageszeit | Nur 8–16 Uhr UTC handeln | Trend-Calls dann −4 bis −8 % statt −15 bis −21 %; Bot-Phasen zeigten bisher kein Muster | wird auf Phase 10 geprüft |
+| Schnellerer Scan | Push früher verschicken | Vom Abruf der Marktdaten bis zum Versand vergehen im Normalbetrieb nur 3,7 s (Median, 10 Runden), davon rund 3 s Wallet-Radar; Gewinn durch Umbau höchstens ~0,1 PP | nicht nötig |
 | Direkter Link zum Coin in Fomo | Push öffnet den Coin in Fomo | Linkformat von Fomo nicht dokumentiert und nicht prüfbar | nicht gebaut; „Adresse kopieren“ bleibt |
