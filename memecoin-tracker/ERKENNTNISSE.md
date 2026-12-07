@@ -666,3 +666,44 @@ nachgerechnet: Kauf 60 s nach dem Post zum echten Kurs, Kosten wie bei Fomo mit 
   im Plus; nach 1 Stunde aber teils −75 bis −100 % (ELFONT, QI). Ein einzelner Call in „Signal calls“ (FOLD, gepostet
   nachdem der Trend-Kanal ihn schon mit „7,6X“ beworben hatte) lag mit dem Plan bei −22 %. Zwei gute Stunden ändern
   nichts an den 188 Calls davor (−17 %); genau solche Fenster landen als Screenshots in der Werbung.
+
+**Was die Calls für den Bot bedeuten (7.12.).** Der Trend-Kanal veröffentlicht zu jedem Call die Kennzahlen eines
+Scanners (Alter, Market Cap, Liquidität, Fake-Volumen, Holder, Bundles, Sniper, die ersten 20 Käufer, Anteil und
+Verkäufe des Entwicklers). 471 Calls vom 4. bis 7.12. wurden mit diesen Kennzahlen und den Minutenkursen der
+Blockchain ausgewertet (Plan Ø −15,5 %, nach 10 min halten −17,7 %, nach 1 h −33 %):
+
+- **Keine Kennzahl sagt den 10-Minuten-Trade voraus** (alle Rangkorrelationen unter 0,12, in beiden Hälften der
+  Daten). Für die erste Stunde warnen am deutlichsten: hoher Bundle-Anteil des Entwicklers (−0,31), viele Holder je
+  1.000 $ Market Cap (−0,30, aufgeblähte Holderzahl), rote Sicherheitsampel des Kanals (−0,24). Das hilft beim
+  längeren Halten, nicht beim 10-Minuten-Plan.
+- **Die Notbremse schützt bei so jungen Coins nicht:** Ausgelöst lag der Verkauf im Schnitt bei −63 % statt −25 %
+  (Kurssprünge zwischen Meldung und Verkauf). Bei den älteren, liquideren Coins des Bots ist das deutlich milder.
+- **Der Bot sortiert diese Coins schon aus:** Er sah rund 60 % der Trend-Calls selbst, oft vor dem Call, aber keiner
+  erfüllte die Kaufregel v5 (meist zu jung, zu wenig Liquidität oder Holder). Das ist richtig so.
+- **Bundles als Warnzeichen übertragen sich nicht:** Auf den Bot-Daten (361 Einstiege, Phase 1–9) liefen Coins mit
+  höherem Insider-/Bundle-Anteil laut RugCheck im 10-Minuten-Fenster eher besser (oberes Drittel −3,3 % gegen −14,8 %).
+  Kein neuer Filter.
+- **Tageszeit:** Calls zwischen 8 und 16 Uhr UTC (9–17 Uhr bei uns) lagen bei −4 bis −8 %, sonst bei −15 bis −21 %.
+  Ob das auch für die Bot-Signale gilt, zeigt Phase 10 (läuft über alle Tageszeiten).
+- **Marktthermometer aus dem Kanal:** Liefen die Calls der letzten 3 Stunden schlecht, waren auch die Bot-Einstiege
+  schlechter (Rangkorrelation 0,24, nur Phase 6–9). Wird auf Phase 10 geprüft, bevor daraus ein Filter wird.
+
+## 12. Verbesserungssuche 7.–9.12.: was getestet wurde, was eingebaut ist, was es bringt
+
+Grundsatz: Eingebaut wird nur, was sich auf Daten bewährt, die bei der Auswahl noch nicht bekannt waren. Deshalb
+wurden die Kandidaten am 7.12. vor Phase 10 festgelegt und werden erst auf Phase 10 (7.–9.12., durchgehend über alle
+Tageszeiten) entschieden. Alle Zahlen: Minutenkurse der Blockchain, Kauf 60 s nach dem Signal, Meldungen mit dem
+Verzug von DexScreener, Verkauf 30 s nach der Meldung, Fomo-Kosten bei 15 €.
+
+| Idee | Was sie macht | Gemessen (Phase 1–9) | Entscheidung |
+|---|---|---|---|
+| Andere Ausstiege (früher raus, nachgezogener Stopp, Gewinn absichern, Ziel +20/+30/+80 %, 5/7/15 min) | Andere Verkaufsregel statt Plan | v5 (26 Signale): keine Variante sicher besser, 15 min +1,2 PP (−1,8 bis +4,7), alles andere ±0 oder schlechter | **Plan bleibt** (+50 %, −25 %, 10 min) |
+| „Nach 3 min unter −8 % raus“ | Verluste früh kappen | alle Regel-Signale +1,7 PP (+0,4 bis +3,2), bei v5 ±0, zufällige sichere Coins −0,5 | nicht eingebaut, wird auf Phase 10 geprüft |
+| Ausstiegsmeldung ohne 45 s Verzug | Schnellere Kursquelle für die Meldungen | v5 −0,4 PP (−2,1 bis +1,0) | nicht nötig |
+| Bundles-/Insider-Filter (aus dem Trend-Kanal) | Coins mit hohem Bundle-Anteil meiden | Bot-Coins mit mehr Insidern liefen eher besser | nicht eingebaut |
+| Markt-Thermometer (eigene Coins) | Keine Signale, wenn die zuletzt geprüften Coins nach 10 min im Schnitt unter −3 % lagen | 3.12.: −18,0 % gegen −8,2 %; 4./5.12.: kein Unterschied (−7,2 % gegen −8,2 %) | Kandidat „v5+Thermo?“ |
+| Smart Money als Bedingung | v5 nur mit Smart-Money-Kauf im selben Scan | Phase 7–9: 7 Trades Ø −3,8 % (v5: −2,0 %) | Kandidat „v5+SM?“, läuft auch im Lern-Check des Servers |
+| Wiederholte Signale | v5 nur, wenn der Coin die Regel schon 2–24 h vorher erfüllte | erstes Signal Ø −1,3 % (17), Wiederholung +3,3 % (9) | Kandidat „v5-Wdh?“ |
+| Trend-Kanal als Marktthermometer | Keine Signale, wenn die Calls der letzten 3 h schlecht liefen | Rangkorrelation 0,24 mit den Bot-Einstiegen (Phase 6–9) | wird auf Phase 10 geprüft |
+| Tageszeit | Nur 8–16 Uhr UTC handeln | Trend-Calls dann −4 bis −8 % statt −15 bis −21 %; Bot-Phasen zeigten bisher kein Muster | wird auf Phase 10 geprüft |
+| Direkter Link zum Coin in Fomo | Push öffnet den Coin in Fomo | Linkformat von Fomo nicht dokumentiert und nicht prüfbar | nicht gebaut; „Adresse kopieren“ bleibt |
