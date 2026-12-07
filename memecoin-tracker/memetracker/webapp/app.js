@@ -696,7 +696,8 @@ function viewBilanz() {
     <div class="tile"><span>🎯 Ziel</span><b class="up">${p.targets}</b></div>
     <div class="tile"><span>🛑 Notbremse</span><b class="down">${p.stops}</b></div>
     <div class="tile"><span>🚨 Rug / ⏱️ Zeit</span><b>${p.rugs} / ${p.timeouts}</b></div>
-  </div>` : '';
+  </div>
+  ${p.avg_without_fee != null ? `<p class="note">Ohne Fomo-Gebühr (${pct(p.fomo_fee_pct).replace('+', '')} je Trade für Kauf und Verkauf) wären es Ø <b class="${cls(p.avg_without_fee)}">${pct(p.avg_without_fee)}</b> je Trade. Pool-Gebühr der Börse und Slippage sind darin weiter abgezogen.</p>` : ''}` : '';
   const PLAN = { ziel: '🎯 Ziel', notbremse: '🛑 Notbremse', zeit: '⏱️ Zeit um', rug: '🚨 Rug' };
   const planLine = (pl) => {
     if (!pl) return '';

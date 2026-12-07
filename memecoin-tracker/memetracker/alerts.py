@@ -558,8 +558,10 @@ def _plan_summary(rows: List[Dict[str, Any]], plan: Dict[str, Any], with_ci: boo
     done = [r["plan"] for r in rows if r.get("plan") and r["plan"].get("net_pct") is not None]
     if not done:
         return None
+    from .fees import EUR_USD, fee_rate
     stake = float(plan.get("stake_eur") or 15)
     nets = [d["net_pct"] for d in done]
+    fomo_fee = 2 * fee_rate(stake * EUR_USD) * 100
     ci = _boot_ci_pct(nets) if with_ci else None  # Bootstrap kostet bei Hunderten Trades einige 100 ms
     return {
         "count": len(done), "avg_net": round(statistics.mean(nets), 2),
@@ -570,6 +572,8 @@ def _plan_summary(rows: List[Dict[str, Any]], plan: Dict[str, Any], with_ci: boo
         "rugs": sum(1 for d in done if d["exit"] == "rug"),
         "timeouts": sum(1 for d in done if d["exit"] == "zeit"),
         "eur": round(sum(x / 100 * stake for x in nets), 2), "stake_eur": stake,
+        # Anteil der Fomo-Gebühr (Kauf + Verkauf) am Ergebnis: zeigt, was die Signale vor der App-Gebühr bringen
+        "fomo_fee_pct": round(fomo_fee, 2), "avg_without_fee": round(statistics.mean(nets) + fomo_fee, 2),
     }
 
 

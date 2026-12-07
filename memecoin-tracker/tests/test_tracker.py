@@ -890,6 +890,8 @@ class ProofVerdictTest(unittest.TestCase):
         self.assertEqual(proof_verdict(50, [-2.0, 2.0]), "noch offen")
         good = _plan_summary([{"plan": {"exit": "zeit", "net_pct": 2.0 + (i % 3)}} for i in range(40)], CFG["trade_plan"])
         self.assertEqual(good["verdict"], "Vorteil nachgewiesen")
+        self.assertEqual(good["fomo_fee_pct"], 4.0)  # 15 € ≈ 17 USDC: 2 % je Kauf und Verkauf
+        self.assertAlmostEqual(good["avg_without_fee"], good["avg_net"] + 4.0, delta=0.02)
         self.assertLess(good["ci"][0], good["avg_net"])
         mixed = _plan_summary([{"plan": {"exit": "zeit", "net_pct": v}} for v in [30.0, -25.0] * 20], CFG["trade_plan"])
         self.assertEqual(mixed["verdict"], "noch offen")

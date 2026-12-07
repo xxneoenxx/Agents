@@ -708,4 +708,5 @@ Verzug von DexScreener, Verkauf 30 s nach der Meldung, Fomo-Kosten bei 15 €.
 | Tageszeit | Nur 8–16 Uhr UTC handeln | Trend-Calls dann −4 bis −8 % statt −15 bis −21 %; Bot-Phasen zeigten bisher kein Muster | wird auf Phase 10 geprüft |
 | Schnellerer Scan | Push früher verschicken | Vom Abruf der Marktdaten bis zum Versand vergehen im Normalbetrieb nur 3,7 s (Median, 10 Runden), davon rund 3 s Wallet-Radar; Gewinn durch Umbau höchstens ~0,1 PP | nicht nötig |
 | Frischere Kursquelle (GeckoTerminal statt DexScreener) | Signal früher auslösen | 11 aktive Pools, 20 min alle 30 s: DexScreener im Median 30 s hinter der Blockchain, GeckoTerminal 45 s | nicht frischer, kein Umbau |
+| Bilanz: Ergebnis ohne Fomo-Gebühr | Die App zeigt unter „Nach Handelsplan“ zusätzlich, was die Signale vor der Fomo-Gebühr bringen (bei 15 €: 4 % je Trade für Kauf und Verkauf) | v5 auf den Daten vom 4./5.12.: −2,0 % nach allen Kosten, ohne Fomo-Gebühr +2,0 % | **eingebaut** (Anzeige, ändert keine Signale) |
 | Direkter Link zum Coin in Fomo | Push öffnet den Coin in Fomo | Linkformat von Fomo nicht dokumentiert und nicht prüfbar | nicht gebaut; „Adresse kopieren“ bleibt |
