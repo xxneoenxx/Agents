@@ -42,23 +42,29 @@ SPAM_SPAN_S = 2 * 3600
 
 
 class Rpc:
-    """Höchstens `rate` Anfragen/s über alle Threads, Wiederholung mit Pause bei 429/Fehlern."""
+    """Je Knoten höchstens `rate` Anfragen/s über alle Threads, Wiederholung mit Pause bei 429/Fehlern.
+
+    Bestände und Signaturen nur über MAINNET (PUBLICNODE lehnt getTokenAccountsByOwner ab und hat kaum Historie),
+    Transaktionen bevorzugt über PUBLICNODE, beim Fehlschlag über MAINNET."""
 
     def __init__(self, rate: float = 6.0) -> None:
         self.gap = 1.0 / rate
-        self.next = 0.0
+        self.next = {MAINNET: 0.0, PUBLICNODE: 0.0}
         self.lock = threading.Lock()
         self.errors = 0
-        self.i = 0
 
     def call(self, method: str, params: list, url: Optional[str] = None, tries: int = 5) -> Any:
         for k in range(tries):
+            if url:
+                target = url
+            elif method == "getTransaction":
+                target = PUBLICNODE if k % 2 == 0 else MAINNET
+            else:
+                target = MAINNET
             with self.lock:
                 now = time.time()
-                slot = max(now, self.next)
-                self.next = slot + self.gap
-                self.i += 1
-                target = url or (MAINNET, PUBLICNODE)[self.i % 2]
+                slot = max(now, self.next[target])
+                self.next[target] = slot + self.gap
             if slot > now:
                 time.sleep(slot - now)
             body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
@@ -268,7 +274,7 @@ def main() -> None:
     if a.mode == "backfill":
         with ThreadPoolExecutor(a.threads) as ex:
             spam = dict(zip(ws, ex.map(wt.is_spam, ws)))
-        todo = [w for w in ws if not spam[w] and not wt.st(w).get("last")]
+        todo = [w for w in ws if not spam[w] and not wt.st(w).get("done")]   # angefangene setzen bei "last" fort
         print(f"{stamp()} Spam-Wallets (nur Bestände): {sum(spam.values())}; genaue Trades nachholen für {len(todo)}",
               flush=True)
         wt.flush()
@@ -276,6 +282,7 @@ def main() -> None:
 
         def one(w):
             n = wt.exact(w, a.sigs, time.time() - a.tage * 86400)
+            wt.st(w)["done"] = True
             done[0] += 1
             print(f"{stamp()} {done[0]}/{len(todo)} {wt.wallets[w].get('name')}: {n} Käufe/Verkäufe", flush=True)
             wt.flush()
