@@ -688,6 +688,36 @@ Blockchain ausgewertet (Plan Ø −15,5 %, nach 10 min halten −17,7 %, nach 1 
 - **Marktthermometer aus dem Kanal:** Liefen die Calls der letzten 3 Stunden schlecht, waren auch die Bot-Einstiege
   schlechter (Rangkorrelation 0,24, nur Phase 6–9). Wird auf Phase 10 geprüft, bevor daraus ein Filter wird.
 
+**Live-Beobachtung über drei Tage (6.12. 08:00 – 9.12. 12:15 UTC, 76 h, 14 Läufe).** Alle Posts der drei Kanäle
+mitgeschrieben, jeder Call wie oben nachgerechnet (Kauf 60 s nach dem Post, Minutenkurse der Blockchain, Fomo-Kosten bei
+15 €), und bei jedem Lauf geprüft, ob alte Posts verschwunden sind.
+
+| Kanal | Calls | Plan 10 min | 1 h halten | 24 h halten | Hoch binnen 24 h | gelöscht |
+|---|---|---|---|---|---|---|
+| Solana Early Trending | 485 (475 bewertet) | Ø −11,4 %, Median −10,2 %, 175 im Plus (37 %), Profit-Faktor 0,56 | Ø −37 %, Median −82 %; 202 nach 1 h ohne Handel oder tot | Ø −59 %, Median −100 %, 21 von 309 im Plus, Profit-Faktor 0,24 | Median 1,9x; ≥ 2x 147 von 304, ≥ 5x 50, ≥ 10x 32, max. 122x | 0 |
+| MEME CALLS - SOL | 1 | – (Pool nicht automatisch gefunden) | – | – | – | 0 |
+| Signal calls | 4 mit Adresse (3 bewertet) | Ø −10,7 %, 0 von 3 im Plus | Ø −18 % | Ø −40 % (2) | 1,2x | 0 |
+
+- **Vergleich mit dem 6.12.:** Der Trend-Kanal liegt mit dem Plan etwas weniger tief (−11,4 % statt −17 %), beim
+  Halten genauso schlecht (24 h Median −100 %, 7 % im Plus statt 3 %). Die Tage schwanken stark: 6.12. −0,5 %,
+  7.12. −19,9 %, 8.12. −13,2 %, 9.12. (bis Mittag) −3,1 %. Auch der beste Tag war nach Kosten nicht im Plus.
+- **Tageszeit (nur Kanal-Calls):** 8–16 Uhr UTC Plan Ø −6,8 % (141 Calls) gegen −13,3 % in der übrigen Zeit; nach
+  24 h −47 % gegen −65 %. Bestätigt die Beobachtung vom 7.12., gilt aber nicht für die Bot-Signale (Phase 10: zufällige
+  sichere Coins in jeder Stunde im Minus, tagsüber eher schlechter).
+- **MEME CALLS - SOL** postete in 76 Stunden einen einzigen öffentlichen Call (9.12. 07:47 UTC): „Called $FOREFork in
+  my premium at 126k, current Mc at 280k“. Öffentlich kam der Call also erst nach einer Verdopplung. Nachgerechnet
+  (Kauf 60 s nach dem Post): nach 10 min −26 % (Tief −38 %, die Notbremse hätte gegriffen), nach 1 h −50 %, gut vier
+  Stunden später −70 %.
+- **Signal calls:** 4 Posts mit Adresse in drei Tagen (FOLD, MEME, WEIRDCORE, einer ohne handelbaren Pool), alle im
+  Minus – wie am 6.12. (5 Calls, Ø −19 %).
+- **Gelöschte Posts: keine**, in keinem der drei Kanäle. Verlierer werden nicht gelöscht, sondern einfach nicht wieder
+  erwähnt; beworben werden nur die Gewinner (beim Trend-Kanal „is up 2X“ ab dem eigenen Signalkurs, bei den anderen
+  der Einstieg im bezahlten Kanal).
+- **Folgerung (endgültig):** Öffentlichen Calls zu folgen verliert Geld – mit unserem Plan rund 11 % je Trade, beim
+  Halten deutlich mehr. Dass jeder sechste Coin binnen 24 h einmal ≥ 5x erreicht, hilft nicht, weil man vorher nicht
+  weiß, welcher, und der typische Call nach 24 h wertlos ist. Kein Kanal taugt als Signalquelle; der Bot sortiert diese
+  Coins zu Recht aus. Die Beobachtung ist beendet.
+
 ## 12. Verbesserungssuche 7.–9.12.: was getestet wurde, was eingebaut ist, was es bringt
 
 Grundsatz: Eingebaut wird nur, was sich auf Daten bewährt, die bei der Auswahl noch nicht bekannt waren. Deshalb
