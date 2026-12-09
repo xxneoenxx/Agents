@@ -53,7 +53,16 @@ def from_kolscan() -> Dict[str, Dict[str, Any]]:
     return out
 
 
-def from_fomoradar(max_traders: int) -> Dict[str, Dict[str, Any]]:
+def from_fomoradar(max_traders: int, snap_file: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
+    """Trader-Seiten nur abrufen, wenn FomoRadar einen neuen Stand hat (spart unnötige Abrufe)."""
+    head = fetch("https://fomoradar.io/leaderboard/24h") or ""
+    m = re.search(r"Snapshot:\s*([^.<|]+)", head)
+    snap = m.group(1).strip() if m else ""
+    if snap_file and snap and os.path.exists(snap_file) and open(snap_file).read().strip() == snap:
+        print(f"FomoRadar: Stand unverändert ({snap}), übersprungen")
+        return {}
+    if snap_file and snap:
+        open(snap_file, "w").write(snap)
     handles: Dict[str, Dict[str, Any]] = {}
     for board in ("24h", "7d", "30d"):
         s = fetch(f"https://fomoradar.io/leaderboard/{board}") or ""
@@ -112,7 +121,8 @@ def main() -> None:
     if "kolscan" in src:
         found.update({k: v for k, v in from_kolscan().items() if k not in found})
     if "fomo" in src:
-        found.update({k: v for k, v in from_fomoradar(a.fomo_max).items() if k not in found})
+        found.update({k: v for k, v in from_fomoradar(a.fomo_max, os.path.join(a.folder, "fomo_snapshot.txt")).items()
+                      if k not in found})
     if "radar" in src and a.radar_config and a.radar_wallets:
         found.update({k: v for k, v in from_radar(a.radar_config, a.radar_wallets).items() if k not in found})
     new = 0
