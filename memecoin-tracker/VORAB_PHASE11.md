@@ -1,4 +1,4 @@
-# Vorab festgelegt: Phase 11 und KOL-Wallet-Test (9.12.2026, ~17:40 UTC)
+# Vorab festgelegt: Phase 11 und KOL-Wallet-Test (9.12.2026, 17:31 UTC)
 
 Festgelegt, bevor Live-Ergebnisse angesehen wurden. Zeitraum: Papiertest ab 9.12.2026 17:17 UTC, KOL-Live-Beobachtung
 ab 9.12.2026 ~17:35 UTC; Zwischenstand am 16.12., Ende spätestens am 23.12. Alle Ergebnisse nach allen Kosten
