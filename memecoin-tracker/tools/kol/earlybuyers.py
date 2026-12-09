@@ -123,6 +123,7 @@ def main() -> None:
     ap.add_argument("--gecko", action="store_true")
     ap.add_argument("--fenster", type=int, default=300)
     ap.add_argument("--min-coins", type=int, default=2)
+    ap.add_argument("--max-gleich", type=int, default=4)
     ap.add_argument("--add")
     ap.add_argument("--rate", type=float, default=2.0)
     a = ap.parse_args()
@@ -149,8 +150,13 @@ def main() -> None:
         for b in r.get("buys") or []:
             if b["wallet"] != r.get("creator"):
                 seen[b["wallet"]].setdefault(mint, b)
-    cand = {w: m for w, m in seen.items() if len(m) >= a.min_coins}
-    print(f"Wallets mit frühen Käufen: {len(seen)}, davon bei mind. {a.min_coins} Gewinnern: {len(cand)}")
+    # Bündel-/Sybil-Gruppen aussortieren: Dutzende Wallets mit exakt denselben Gewinnern gehören fast immer einem
+    # Betreiber (Bundle des Entwicklers, Volumen-Bots) – am 9.12. z. B. 85, 72 und 64 Wallets mit je denselben 3 Coins
+    sets = collections.Counter(frozenset(m) for m in seen.values() if len(m) >= a.min_coins)
+    multi = {w: m for w, m in seen.items() if len(m) >= a.min_coins}
+    cand = {w: m for w, m in multi.items() if sets[frozenset(m)] <= a.max_gleich}
+    print(f"Wallets mit frühen Käufen: {len(seen)}, bei mind. {a.min_coins} Gewinnern: {len(multi)}, "
+          f"ohne Bündel-Gruppen (> {a.max_gleich} Wallets mit denselben Coins): {len(cand)}")
     for w, m in sorted(cand.items(), key=lambda kv: -len(kv[1]))[:15]:
         print(f"  {w} {len(m)} Gewinner, Ø {sum(b['sol'] for b in m.values()) / len(m):.2f} SOL, "
               f"Ø {sum(b['sec_after_start'] for b in m.values()) / len(m) / 60:.0f} min nach Start")
