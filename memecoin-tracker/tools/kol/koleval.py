@@ -195,11 +195,12 @@ def main() -> None:
     own = collections.defaultdict(lambda: [0.0, 0.0])   # (wallet, mint) -> [SOL raus beim Kauf, SOL rein beim Verkauf]
     for t in trades:
         k = (t["wallet"], t["mint"])
+        val = t["quote_usd"] if "quote_usd" in t else t["sol"]   # neuere Aufzeichnungen: Gegenwert in USD (auch USDC)
         if t["kind"] == "sell":
             sells[k].append(t["ts"])
-            own[k][1] += t["sol"]
+            own[k][1] += val
         elif t["kind"] == "buy":
-            own[k][0] += -t["sol"]
+            own[k][0] += -val
     # Käufe: je Wallet und Coin höchstens einer pro 2 h, im Zeitfenster, je Wallet die jüngsten N
     busy, buys = {}, collections.defaultdict(list)
     for t in trades:

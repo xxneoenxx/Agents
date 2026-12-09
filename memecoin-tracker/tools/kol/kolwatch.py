@@ -3,8 +3,8 @@
 Nur öffentliche Daten (öffentliche Solana-RPC-Knoten), kein API-Schlüssel. Zwei Wege:
 
 1. Genaue Trades (trades.jsonl): Jede Transaktion einer Wallet wird auf Saldenänderungen geprüft.
-     Kauf    = Token-Bestand steigt und SOL (inkl. WSOL) sinkt um mind. 0,01 SOL
-     Verkauf = Token-Bestand sinkt und SOL (inkl. WSOL) steigt um mind. 0,005 SOL
+     Kauf    = Token-Bestand steigt und SOL (inkl. WSOL) sinkt um mind. 0,01 SOL oder USDC/USDT um mind. 1 $
+     Verkauf = Token-Bestand sinkt und SOL (inkl. WSOL) steigt um mind. 0,005 SOL oder USDC/USDT um mind. 1 $
    Geht nur bei Wallets ohne Spam: Bekannte KOL-Adressen tauchen in Tausenden fremder Transaktionen pro Stunde auf
    (Copy-Bots, Address-Poisoning). Liegen die letzten 1.000 Signaturen in weniger als 2 Stunden, gilt die Wallet als
    "zugespammt" und bekommt nur Weg 2.
@@ -38,6 +38,7 @@ STABLE = {"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",   # USDC
           "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"}   # USDT
 TOKEN_PROGRAMS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
 MIN_BUY_SOL, MIN_SELL_SOL = 0.01, 0.005
+MIN_STABLE = 1.0   # USDC/USDT
 SPAM_SPAN_S = 2 * 3600
 
 
@@ -96,8 +97,8 @@ def parse_trades(tx: Dict[str, Any], wallet: str, sig: str) -> List[Dict[str, An
     if wallet not in keys:
         return []
     i = keys.index(wallet)
-    if isinstance(acc[i], dict) and not acc[i].get("signer"):
-        return []   # fremde Transaktion, in der die Adresse nur vorkommt (Spam, Copy-Bots)
+    # Keine Unterschrift nötig: Fomo-Wallets lässt ein Dienst von Fomo unterschreiben. Fremde Transaktionen (Spam,
+    # Copy-Bots) fallen trotzdem heraus, weil sich dort kein Bestand der Wallet ändert.
     sol = (meta["postBalances"][i] - meta["preBalances"][i]) / 1e9
     if i == 0:   # Netzwerkgebühr zählt nicht zum Handel
         sol += (meta.get("fee") or 0) / 1e9
@@ -116,17 +117,37 @@ def parse_trades(tx: Dict[str, Any], wallet: str, sig: str) -> List[Dict[str, An
     stable = sum(delta.pop(m, 0.0) for m in list(delta) if m in STABLE)
     moved = {m: d for m, d in delta.items() if abs(d) > 0}
     out = []
+    quote_usd = stable + sol * sol_usd()   # Gegenwert in USD (Fomo handelt in USDC, die meisten anderen in SOL)
     for mint, d in moved.items():
         kind = "transfer"
-        if len(moved) == 1:   # nur eindeutige Swaps (ein Token gegen SOL) als Handel werten
-            if d > 0 and sol <= -MIN_BUY_SOL:
+        if len(moved) == 1:   # nur eindeutige Swaps (ein Token gegen SOL/USDC) als Handel werten
+            if d > 0 and (sol <= -MIN_BUY_SOL or stable <= -MIN_STABLE):
                 kind = "buy"
-            elif d < 0 and sol >= MIN_SELL_SOL:
+            elif d < 0 and (sol >= MIN_SELL_SOL or stable >= MIN_STABLE):
                 kind = "sell"
         out.append({"ts": tx.get("blockTime"), "sig": sig, "wallet": wallet, "mint": mint, "kind": kind,
                     "tokens": d, "sol": round(sol, 6), "usd_stable": round(stable, 2) if stable else 0.0,
-                    "price_sol": abs(sol / d) if kind in ("buy", "sell") and d else None})
+                    "quote_usd": round(quote_usd, 2),
+                    "price_sol": abs(sol / d) if kind in ("buy", "sell") and d and sol else None,
+                    "price_usd": abs(quote_usd / d) if kind in ("buy", "sell") and d else None})
     return out
+
+
+_SOL = {"usd": 0.0, "ts": 0.0}
+
+
+def sol_usd() -> float:
+    """SOL-Kurs in USD (CoinGecko, stündlich aufgefrischt; bei Fehler der letzte Wert bzw. 0)."""
+    if time.time() - _SOL["ts"] > 3600:
+        try:
+            req = urllib.request.Request("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd",
+                                         headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                _SOL["usd"] = float(json.load(resp)["solana"]["usd"])
+        except Exception:  # noqa: BLE001
+            pass
+        _SOL["ts"] = time.time()
+    return _SOL["usd"]
 
 
 def load_json(path: str, default: Any) -> Any:
