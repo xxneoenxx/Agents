@@ -74,6 +74,8 @@ class Rpc:
                     data = json.load(resp)
                 if "error" in data:
                     raise RuntimeError(str(data["error"])[:200])
+                if data.get("result") is None and target == PUBLICNODE and method == "getTransaction" and not url:
+                    continue   # PUBLICNODE kennt ältere Transaktionen nicht (liefert null) → beim nächsten Versuch MAINNET
                 return data.get("result")
             except (urllib.error.URLError, OSError, ValueError, RuntimeError) as exc:
                 self.errors += 1
