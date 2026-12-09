@@ -301,6 +301,9 @@ RULES = (("v1", V1_BUY_RULE), ("v2", V2_BUY_RULE), ("v3", V3_BUY_RULE), ("v4", V
 # Wie die Live-Regel ohne Coins mit mehr als 2 % Token-Steuer – so würde der Kandidat im Bot laufen.
 # v5+SM?: v5 nur, wenn der Wallet-Radar im selben Scan Smart-Money-Käufe sieht (Fenster 10 min). Vor Phase 10
 # festgelegt (7.12.): Phase 7–9 nur 6 Trades (Ø −3,9 % gegen −0,6 % für v5) – offen, erst neue Daten entscheiden.
+# Phase 10 (7.–9.12.): v5+SM? 23 Trades Ø +0,8 % gegen v5 62 Trades Ø −7,5 %, aber von einem Trade (+122 %) getragen
+# (ohne ihn −4,8 %) und gegen die Richtung von Phase 7–9 → nicht übernommen, bleibt Kandidat. v6? Ø −7,1 % (nicht
+# besser als v5 in den Zeiträumen davor) → bleibt nur zum Vergleich. Details: ERKENNTNISSE.md, Abschnitt 12.
 CANDIDATE_RULES = (("v6?", {**V3_BUY_RULE, "no_high_risk": True, "max_tax": 2.0}),
                    ("v5+SM?", {**CURRENT_BUY_RULE, "need_smart": True}))
 
