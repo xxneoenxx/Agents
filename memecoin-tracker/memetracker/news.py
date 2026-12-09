@@ -225,7 +225,9 @@ class NewsTracker:
     def _save_state(self) -> None:
         if not self.state_path:
             return
-        cutoff = time.time() - 3 * 86400
+        # relativ zum jüngsten Alarm (nicht zur Uhr): sonst würde ein Zustand mit festen Zeitstempeln (Tests, Uhr
+        # verstellt) beim Speichern komplett verworfen
+        cutoff = min(time.time(), max(self.alerted.values(), default=time.time())) - 3 * 86400
         data = {k: v for k, v in self.alerted.items() if v > cutoff}
         tmp = self.state_path + ".tmp"
         try:

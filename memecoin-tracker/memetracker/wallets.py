@@ -286,8 +286,12 @@ class WalletRadar:
         self._settle(now)
         for ev in evaluations:
             buyers = self.book.smart_buyers(ev.market.key, now)
+            # "buyers" (bis zu 8, mit Bilanz) erlaubt nachträglich strengere Wallet-Auswahl und Konsens-Regeln
             ev.smart_money = ({"wallets": len(buyers), "best_win_rate": buyers[0]["win_rate"],
-                               "usd": round(sum(b["usd"] for b in buyers), 2)} if buyers else None)
+                               "usd": round(sum(b["usd"] for b in buyers), 2),
+                               "buyers": [{"w": b["wallet"], "n": b["n"], "wr": b["win_rate"], "avg": b["avg"],
+                                           "usd": b["usd"], "ts": int(b["ts"])} for b in buyers[:8]]}
+                              if buyers else None)
         if now - self._last_save > 300:
             self.book.save()
             self._last_save = now

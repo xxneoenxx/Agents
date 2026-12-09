@@ -123,6 +123,9 @@ class RadarTest(unittest.TestCase):
         radar.update([ev], now=now)
         self.assertEqual(ev.smart_money["wallets"], 1)
         self.assertEqual(ev.to_dict()["smart_money"]["wallets"], 1)
+        # Käuferliste mit Bilanz für strengere Auswertungen (Konsens, nur erfahrene Wallets)
+        b = ev.smart_money["buyers"][0]
+        self.assertEqual((b["w"], b["n"], b["usd"]), ("SMART", 5, 250.0))
         # zweiter Scan direkt danach: nicht erneut abfragen (Rate-Limit), Indikator bleibt
         radar.update([ev], now=now + 30)
         self.assertEqual(len(radar.http.calls), 1)
