@@ -203,8 +203,13 @@ def main() -> None:
             own[k][0] += -val
     # Käufe: je Wallet und Coin höchstens einer pro 2 h, im Zeitfenster, je Wallet die jüngsten N
     busy, buys = {}, collections.defaultdict(list)
+    # Frühkäufer wurden über ihre Käufe in bestimmten Gewinner-Coins ausgewählt: diese Käufe nicht mitwerten
+    # (sonst wäre das Ergebnis durch die Auswahl selbst geschönt)
+    chosen_on = {w: set((v.get("fruehkaeufer") or {}).get("coins") or []) for w, v in wallets.items()}
     for t in trades:
         if t["kind"] != "buy" or not (a.ab <= (t["ts"] or 0) < a.bis):
+            continue
+        if t["mint"] in chosen_on.get(t["wallet"], ()):
             continue
         k = (t["wallet"], t["mint"])
         if t["ts"] < busy.get(k, 0):

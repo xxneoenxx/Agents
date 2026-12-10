@@ -166,7 +166,7 @@ def main() -> None:
         for w, m in cand.items():
             if w not in wallets:
                 wallets[w] = {"name": f"Früh {w[:4]}", "group": "fruehkaeufer", "added": now,
-                              "fruehkaeufer": {"gewinner": len(m), "coins": list(m)[:10]}}
+                              "fruehkaeufer": {"gewinner": len(m), "coins": list(m)}}
                 new += 1
         tmp = a.add + ".tmp"
         json.dump(wallets, open(tmp, "w"), indent=1)
