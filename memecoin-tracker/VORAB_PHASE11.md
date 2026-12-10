@@ -97,3 +97,10 @@ Zusätzliche Messung, keine neue Regel: Zu jedem Verkauf holt der Bot 10 s spät
 ergibt sich, wie viel Prozentpunkte je Trade eine langsamere echte Ausführung kostet. Beim Zwischenstand und am Ende
 wird das Ergebnis jeder Quelle zusätzlich um diesen Wert verringert ausgewiesen. Hintergrund: Das bisherige Plus kommt
 vor allem aus sehr kleinen Pools, in denen echte Ausführung langsamer und teurer sein kann.
+
+### Nachtrag 10.12.2026 15:51 UTC: Tageszeit im Auto-Trader
+
+Beobachtung im Zwischenstand: Am Vormittag des 10.12. lagen die Trades deutlich besser als am Nachmittag (Hauptregel
+bis 13:31 Uhr Ø +6,9 %, danach 100 Trades Ø +1,3 %). Ab diesem Zeitpunkt werden die Trades zusätzlich getrennt nach
+Einstiegszeit ausgewertet (6–14 Uhr deutscher Zeit gegen die übrige Zeit). Es gilt nur, was sich ab jetzt zeigt. Die
+Regeln des Auto-Traders bleiben unverändert.
