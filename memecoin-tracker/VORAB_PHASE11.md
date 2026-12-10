@@ -90,3 +90,10 @@ Bedingungen sind dieselben wie in Teil C.
 | konsens3 | mindestens 3 beobachtete Wallets denselben Coin binnen 30 min kaufen |
 | frueh-konsens | mindestens 2 Frühkäufer denselben Coin binnen 30 min kaufen |
 | alle-kol | irgendeine beobachtete Wallet kauft (Vergleichsmaßstab: so viel bringt blindes Nachkaufen) |
+
+### Nachtrag 10.12.2026 13:39 UTC: Verzögerungstest im Auto-Trader
+
+Zusätzliche Messung, keine neue Regel: Zu jedem Verkauf holt der Bot 10 s später ein zweites Verkaufsangebot. Daraus
+ergibt sich, wie viel Prozentpunkte je Trade eine langsamere echte Ausführung kostet. Beim Zwischenstand und am Ende
+wird das Ergebnis jeder Quelle zusätzlich um diesen Wert verringert ausgewiesen. Hintergrund: Das bisherige Plus kommt
+vor allem aus sehr kleinen Pools, in denen echte Ausführung langsamer und teurer sein kann.

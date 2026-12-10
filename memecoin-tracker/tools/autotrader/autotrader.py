@@ -40,6 +40,7 @@ MIN_USD, MIN_LIQ = 50.0, 3_000.0   # Auswertung zusätzlich getrennt nach Liquid
 MAX_IMPACT = 0.05             # mehr als 5 % Preis-Auswirkung beim Kauf: nicht handeln
 LOCK_S = 7200
 CONSENSUS_S = 1800
+DELAY_S = 10
 
 # ---------------------------------------------------------------- Ausstiegsregeln
 # sl: Notbremse (Anteil); base_hold: ohne +arm nach so vielen Sekunden raus; arm: ab hier "Gewinnmodus";
@@ -164,6 +165,10 @@ class Trader:
         self.wallets = json.load(open(os.path.join(a.kol, "wallets.json")))
         self.log_f = open(os.path.join(a.folder, "trades.jsonl"), "a", encoding="utf-8")
         self.skip_f = open(os.path.join(a.folder, "skipped.jsonl"), "a", encoding="utf-8")
+        # Verzögerungstest (Nachtrag 10.12.): jeder Verkauf wird 10 s später nochmals angefragt, um zu sehen, wie viel
+        # eine langsamere echte Ausführung kostet. Ändert keine Regel, schreibt nur delay.jsonl.
+        self.delay_f = open(os.path.join(a.folder, "delay.jsonl"), "a", encoding="utf-8")
+        self.state.setdefault("delayed", [])
 
     def save(self) -> None:
         tmp = self.state_f + ".tmp"
@@ -294,6 +299,10 @@ class Trader:
                     st.pop("pending", None)
                     st["sell_fail"] = 0
                     st["sol_back"] += sol
+                    if qty > 0 and sol > 0:
+                        self.state["delayed"].append({"id": pos["id"], "src": pos["src"], "pol": k, "qty": qty,
+                                                      "mint": pos["mint"], "sol": sol, "due": now + DELAY_S,
+                                                      "stake_sol": pos["stake_sol"]})
                     st.setdefault("exits", []).append([round(age), round(r, 4), round(frac, 2), round(sol, 6)])
                     st["held"] = st["held"] * (1 - frac) if frac < 1 else 0.0
                     if st["held"] < 1e-6:
@@ -312,6 +321,18 @@ class Trader:
                                      "close_ts": now, "peak_r": round(pos.get("peak_r", 0.0), 4), "pol": res}) + "\n")
         del self.state["open"][pid]
 
+    def delayed(self, now: float) -> None:
+        keep = []
+        for d in self.state["delayed"]:
+            if d["due"] > now:
+                keep.append(d)
+                continue
+            q = self.jup.quote(d["mint"], SOL, d["qty"])
+            d["sol_10s"] = int(q["outAmount"]) / 1e9 if q else 0.0
+            self.delay_f.write(json.dumps(d) + "\n")
+        self.state["delayed"] = keep
+        self.delay_f.flush()
+
     # -------------------------------------------------- Schleife
     def run(self) -> None:
         end = time.time() + self.a.minuten * 60
@@ -327,6 +348,7 @@ class Trader:
             for c in self.candidates(now):
                 self.enter(c, time.time())
             self.step(time.time())
+            self.delayed(time.time())
             n_loop += 1
             if n_loop % 12 == 0:
                 self.save()
