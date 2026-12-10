@@ -259,11 +259,27 @@ class Trader:
             for k, st in pos["pol"].items():
                 if st["held"] <= 0:
                     continue
-                frac = decide(POLICIES[k], st, r, age)
+                if st.get("pending"):
+                    st["peak"] = max(st.get("peak", 0.0), r)
+                    frac = st["pending"]                       # früherer Verkauf kam nicht zustande: erneut versuchen
+                else:
+                    frac = decide(POLICIES[k], st, r, age)
                 if frac > 0:
                     qty = int(pos["tokens"] * st["held"] * min(1.0, frac)) if frac < 1 else int(pos["tokens"] * st["held"])
                     q = self.jup.quote(pos["mint"], SOL, qty)
-                    sol = int(q["outAmount"]) / 1e9 if q else 0.0
+                    if not q:
+                        # Kein Verkaufsangebot (Netz, Rate-Limit oder wirklich unverkäuflich): bis zu 1 min weiter
+                        # versuchen, erst dann als Verlust buchen
+                        st["pending"] = frac
+                        st["sell_fail"] = st.get("sell_fail", 0) + 1
+                        if st["sell_fail"] < 12:
+                            continue
+                        sol = 0.0
+                        st["exit_why"] = "unverkäuflich (kein Verkaufsangebot)"
+                    else:
+                        sol = int(q["outAmount"]) / 1e9
+                    st.pop("pending", None)
+                    st["sell_fail"] = 0
                     st["sol_back"] += sol
                     st.setdefault("exits", []).append([round(age), round(r, 4), round(frac, 2), round(sol, 6)])
                     st["held"] = st["held"] * (1 - frac) if frac < 1 else 0.0

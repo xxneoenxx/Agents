@@ -56,8 +56,14 @@ def main() -> None:
         if not a.kurz:
             print(f"\n{p}:")
         allx = []
+        # "alle": jeder Coin nur einmal (erster Einstieg je Coin und 2 h), auch wenn ihn mehrere Quellen meldeten
+        firsts, seen = set(), {}
+        for t in sorted(trades, key=lambda t: t["entry_ts"]):
+            if t["entry_ts"] >= seen.get(t["mint"], 0):
+                seen[t["mint"]] = t["entry_ts"] + 7200
+                firsts.add(t["id"])
         for s in srcs + ["alle"]:
-            xs = [t["pol"][p]["ret"] * 100 for t in trades if (s == "alle" or t["src"] == s)
+            xs = [t["pol"][p]["ret"] * 100 for t in trades if (t["src"] == s or (s == "alle" and t["id"] in firsts))
                   and t["pol"].get(p, {}).get("ret") is not None]
             if s != "alle":
                 allx += xs
@@ -67,7 +73,7 @@ def main() -> None:
             best = max(xs)
             rest = [x for x in xs if x != best] or [0]
             span = f" ({lo:+.0f}..{hi:+.0f})" if lo is not None else ""
-            liq10 = [t["pol"][p]["ret"] * 100 for t in trades if (s == "alle" or t["src"] == s)
+            liq10 = [t["pol"][p]["ret"] * 100 for t in trades if (t["src"] == s or (s == "alle" and t["id"] in firsts))
                      and t["pol"].get(p, {}).get("ret") is not None and (t.get("liq") or 0) >= 10_000]
             l10 = f" | Pools ab 10k $: {len(liq10)} Tr. Ø {statistics.mean(liq10):+.1f} %" if liq10 else ""
             print(f"  {s:11s} {len(xs):4d} Tr. Ø {statistics.mean(xs):+6.1f} %{span}, im Plus {sum(x > 0 for x in xs)}, "
