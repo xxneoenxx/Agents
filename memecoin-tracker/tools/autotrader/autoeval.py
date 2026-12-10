@@ -94,8 +94,8 @@ def main() -> None:
         for p in (["nachziehen"] if a.kurz else ["fest50", "nachziehen", "halb+nachziehen", "schwung"]):
             xs = [v[0] / v[1] * 100 for (pp, _), v in per.items() if pp == p and v[1]]
             if xs:
-                print(f"Verzögerungstest ({p}): Verkauf 10 s später kostet im Schnitt {statistics.mean(xs):+.1f} "
-                      f"Prozentpunkte je Trade ({len(xs)} Trades gemessen)")
+                print(f"Verzögerungstest ({p}): Verkauf 10 s später ändert das Ergebnis im Schnitt um {statistics.mean(xs):+.1f} "
+                      f"Prozentpunkte je Trade (positiv = später wäre besser gewesen; {len(xs)} Trades)")
     if not a.kurz:
         big = sorted(trades, key=lambda t: -(t["pol"]["nachziehen"]["ret"] or -9))[:5]
         print("\nBeste Trades (nachziehen):")

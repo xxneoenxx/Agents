@@ -104,3 +104,11 @@ Beobachtung im Zwischenstand: Am Vormittag des 10.12. lagen die Trades deutlich 
 bis 13:31 Uhr Ø +6,9 %, danach 100 Trades Ø +1,3 %). Ab diesem Zeitpunkt werden die Trades zusätzlich getrennt nach
 Einstiegszeit ausgewertet (6–14 Uhr deutscher Zeit gegen die übrige Zeit). Es gilt nur, was sich ab jetzt zeigt. Die
 Regeln des Auto-Traders bleiben unverändert.
+
+### Nachtrag 10.12.2026 19:51 UTC: Markt-Bremse im Auto-Trader (nachträglich berechnet)
+
+Beobachtung: Am Abend des 10.12. kippte das Ergebnis deutlich. Von 17 bis 21 Uhr gab es 242 Trades mit Ø −9,6 %, vorher
+lagen sie bei +4 bis +7 %. Weil der Papier-Trader jeden Kandidaten handelt, lässt sich eine Bremse nachträglich aus den
+Ergebnissen rechnen, ohne den Bot zu ändern: Neue Einstiege werden ausgesetzt, solange die letzten 20 abgeschlossenen
+Trades (alle Quellen, Hauptregel) im Schnitt unter −5 % liegen. Die Messung läuft ab diesem Zeitpunkt, je Quelle und
+gesamt, gegen das Ergebnis ohne Bremse.
