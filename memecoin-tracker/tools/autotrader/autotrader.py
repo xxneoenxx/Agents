@@ -1,0 +1,326 @@
+"""Auto-Trader im Papiermodus: handelt Kandidaten automatisch – nur auf Papier, aber zu echten Live-Preisen.
+
+Kein Geld, keine Wallet, kein Schlüssel. Preise kommen von Jupiter (lite-api.jup.ag):
+  Kauf     = echtes Kaufangebot (Quote) SOL → Coin für den Einsatz (inkl. Pool-Gebühren und Preis-Auswirkung)
+  Verlauf  = Jupiter-Preis alle `--takt` Sekunden (mehrere Coins je Abfrage)
+  Verkauf  = echtes Verkaufsangebot Coin → SOL für die gehaltene Menge
+Dazu 2 × 0,00005 SOL Netzwerk-/Priority-Gebühr je Trade.
+
+Kandidaten (Quellen):
+  bot        Kaufsignale des Bots im laufenden Papiertest (BUY/STRONG_BUY in beobachtungen.jsonl)
+  vorauswahl neue Käufe der vorausgewählten KOL-Wallets (VORAUSWAHL_KOL.md), erkannt über ihre Bestände
+  fomo       neue Käufe der Fomo-Trader
+  konsens    mind. 2 verschiedene beobachtete Wallets kaufen denselben Coin binnen 30 min (Einstieg bei der 2.)
+Filter: Kauf der Wallet mind. 50 $ wert, Pool mind. 3.000 $ Liquidität (Jupiter; ausgewertet auch getrennt ab
+10.000 $), Preis-Auswirkung beim Kauf höchstens 5 %, je Coin und Quelle 1× pro 2 h.
+
+Jede Position wird mit mehreren Ausstiegsregeln parallel gerechnet (gleicher Einstieg), siehe POLICIES.
+
+Aufruf: python3 autotrader.py ORDNER --kol KOLORDNER --papiertest DATENORDNER --vorauswahl JSON [--minuten 115]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from typing import Any, Dict, List, Optional, Tuple
+
+JUP = "https://lite-api.jup.ag"
+SOL = "So11111111111111111111111111111111111111112"
+EUR_USD = 1.08
+STAKE_EUR = 15.0
+NET_FEE_SOL = 0.0001          # Netzwerk + Priority-Gebühr für Kauf und Verkauf zusammen
+MIN_USD, MIN_LIQ = 50.0, 3_000.0   # Auswertung zusätzlich getrennt nach Liquidität ab 10.000 $
+MAX_IMPACT = 0.05             # mehr als 5 % Preis-Auswirkung beim Kauf: nicht handeln
+LOCK_S = 7200
+CONSENSUS_S = 1800
+
+# ---------------------------------------------------------------- Ausstiegsregeln
+# sl: Notbremse (Anteil); base_hold: ohne +arm nach so vielen Sekunden raus; arm: ab hier "Gewinnmodus";
+# part: Anteil, der beim Erreichen von arm verkauft wird; trail: Abstand zum Hoch; floor: im Gewinnmodus nie unter
+# diesen Gewinn; tp_max: spätestens hier alles raus; hold: längste Haltezeit; fast/fast_trail: Schwung-Regel.
+POLICIES: Dict[str, Dict[str, Any]] = {
+    "fest50": dict(sl=.25, tp_all=.50, hold=600),
+    "nachziehen": dict(sl=.25, base_hold=600, arm=.50, trail=.20, floor=.30, tp_max=1.50, hold=1800),
+    "halb+nachziehen": dict(sl=.25, base_hold=600, arm=.50, part=.5, trail=.20, floor=.25, tp_max=1.50, hold=1800),
+    "schwung": dict(sl=.25, base_hold=600, arm=.50, trail=.15, fast=120, fast_trail=.30, floor=.30, tp_max=1.50,
+                    hold=1800),
+}
+
+
+def decide(p: Dict[str, Any], st: Dict[str, Any], r: float, age: float) -> float:
+    """Welcher Anteil der (noch gehaltenen) Position jetzt verkauft wird: 0 … 1.
+
+    p = Regel, st = Zustand dieser Position (peak, armed, armed_age, held), r = Gewinn seit Einstieg (0,5 = +50 %),
+    age = Sekunden seit Einstieg. Ändert st."""
+    st["peak"] = max(st.get("peak", 0.0), r)
+    if r <= -p["sl"]:
+        return 1.0                                     # Notbremse
+    if age >= p["hold"]:
+        return 1.0                                     # längste Haltezeit
+    if p.get("tp_all") is not None and r >= p["tp_all"]:
+        return 1.0                                     # festes Ziel
+    if not st.get("armed"):
+        if p.get("arm") is not None and r >= p["arm"]:
+            st["armed"], st["armed_age"] = True, age
+            if p.get("part"):
+                return p["part"]                       # Teilgewinn sichern
+            return 0.0
+        if p.get("base_hold") and age >= p["base_hold"]:
+            return 1.0                                 # +50 % nicht erreicht: nach der Grundhaltezeit raus
+        return 0.0
+    if r >= p["tp_max"]:
+        return 1.0                                     # Höchstziel
+    trail = p["trail"]
+    if p.get("fast") and st.get("armed_age", 1e9) <= p["fast"]:
+        trail = p["fast_trail"]                        # schneller Anstieg: mehr Luft lassen
+    stop = max(p["floor"], (1 + st["peak"]) * (1 - trail) - 1)
+    return 1.0 if r <= stop else 0.0
+
+
+# ---------------------------------------------------------------- Jupiter
+class Jup:
+    def __init__(self, gap: float = 1.1) -> None:
+        self.gap, self.last, self.calls, self.errors = gap, 0.0, 0, 0
+
+    def get(self, path: str) -> Optional[Dict[str, Any]]:
+        for k in range(4):
+            wait = self.last + self.gap - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            self.last = time.time()
+            self.calls += 1
+            try:
+                req = urllib.request.Request(JUP + path, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    return json.load(resp)
+            except urllib.error.HTTPError as exc:
+                self.errors += 1
+                if exc.code in (400, 404):
+                    return None                        # keine Route / unbekannter Coin
+                time.sleep(3 * (k + 1))
+            except (urllib.error.URLError, OSError, ValueError):
+                self.errors += 1
+                time.sleep(3 * (k + 1))
+        return None
+
+    def prices(self, mints: List[str]) -> Dict[str, Dict[str, float]]:
+        out: Dict[str, Dict[str, float]] = {}
+        for i in range(0, len(mints), 50):
+            d = self.get("/price/v3?ids=" + ",".join(mints[i:i + 50])) or {}
+            for m, v in d.items():
+                if isinstance(v, dict) and v.get("usdPrice"):
+                    out[m] = {"usd": float(v["usdPrice"]), "liq": float(v.get("liquidity") or 0)}
+        return out
+
+    def quote(self, in_mint: str, out_mint: str, amount: int) -> Optional[Dict[str, Any]]:
+        if amount <= 0:
+            return None
+        return self.get(f"/swap/v1/quote?inputMint={in_mint}&outputMint={out_mint}&amount={amount}&slippageBps=500")
+
+
+# ---------------------------------------------------------------- Quellen
+def tail(path: str, offset: int) -> Tuple[List[Dict[str, Any]], int]:
+    rows: List[Dict[str, Any]] = []
+    if not os.path.exists(path):
+        return rows, offset
+    with open(path, "rb") as fh:
+        if offset > os.path.getsize(path):
+            offset = 0                                  # Datei neu angelegt
+        fh.seek(offset)
+        data = fh.read()
+    end = data.rfind(b"\n")
+    if end < 0:
+        return rows, offset
+    for line in data[:end].splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            pass
+    return rows, offset + end + 1
+
+
+class Trader:
+    def __init__(self, a: argparse.Namespace) -> None:
+        self.a = a
+        self.state_f = os.path.join(a.folder, "state.json")
+        try:
+            self.state = json.load(open(self.state_f))
+        except (OSError, ValueError):
+            self.state = {}
+        self.state.setdefault("offsets", {})
+        self.state.setdefault("open", {})       # id -> Position
+        self.state.setdefault("lock", {})       # "quelle|mint" -> bis
+        self.state.setdefault("recent", {})     # mint -> [[ts, wallet], ...] (Konsens)
+        self.jup = Jup()
+        self.sol_usd = 0.0
+        self.pre = set(json.load(open(a.vorauswahl)).get("wallets", {})) if a.vorauswahl else set()
+        self.wallets = json.load(open(os.path.join(a.kol, "wallets.json")))
+        self.log_f = open(os.path.join(a.folder, "trades.jsonl"), "a", encoding="utf-8")
+        self.skip_f = open(os.path.join(a.folder, "skipped.jsonl"), "a", encoding="utf-8")
+
+    def save(self) -> None:
+        tmp = self.state_f + ".tmp"
+        json.dump(self.state, open(tmp, "w"))
+        os.replace(tmp, self.state_f)
+        self.log_f.flush()
+        self.skip_f.flush()
+
+    # -------------------------------------------------- Kandidaten einsammeln
+    def candidates(self, now: float) -> List[Dict[str, Any]]:
+        out: List[Dict[str, Any]] = []
+        hold_f = os.path.join(self.a.kol, "holdings.jsonl")
+        rows, self.state["offsets"]["hold"] = tail(hold_f, self.state["offsets"].get("hold", os.path.getsize(hold_f)
+                                                                                         if os.path.exists(hold_f) else 0))
+        for e in rows:
+            if e.get("kind") != "up" or not e.get("new") or now - e["ts"] > 600:
+                continue
+            w, m = e["wallet"], e["mint"]
+            info = {"ts": e["ts"], "mint": m, "wallet": w, "name": e.get("name"), "tokens": e["now"] - e["prev"]}
+            if w in self.pre:
+                out.append({**info, "src": "vorauswahl"})
+            if (self.wallets.get(w) or {}).get("group") == "fomo":
+                out.append({**info, "src": "fomo"})
+            rec = [x for x in self.state["recent"].get(m, []) if e["ts"] - x[0] <= CONSENSUS_S and x[1] != w]
+            if rec:
+                out.append({**info, "src": "konsens", "others": len({x[1] for x in rec})})
+            self.state["recent"][m] = (self.state["recent"].get(m, []) + [[e["ts"], w]])[-20:]
+        obs_f = os.path.join(self.a.papiertest, "beobachtungen.jsonl")
+        rows, self.state["offsets"]["obs"] = tail(obs_f, self.state["offsets"].get("obs", os.path.getsize(obs_f)
+                                                                                       if os.path.exists(obs_f) else 0))
+        for r in rows:
+            if r.get("signal") in ("BUY", "STRONG_BUY") and str(r.get("key", "")).startswith("solana:") \
+                    and now - r.get("ts", 0) <= 300:
+                out.append({"ts": r["ts"], "mint": r["key"].split(":", 1)[1], "src": "bot", "signal": r["signal"],
+                            "name": (r.get("market") or {}).get("symbol"), "tokens": None})
+        # Konsens-Gedächtnis klein halten
+        self.state["recent"] = {m: v for m, v in self.state["recent"].items() if now - v[-1][0] <= CONSENSUS_S}
+        return out
+
+    # -------------------------------------------------- Einstieg
+    def enter(self, c: Dict[str, Any], now: float) -> None:
+        key = f"{c['src']}|{c['mint']}"
+        if self.state["lock"].get(key, 0) > now:
+            return
+        self.state["lock"][key] = now + LOCK_S
+        pr = self.jup.prices([c["mint"]]).get(c["mint"])
+        why = None
+        if not pr:
+            why = "kein Jupiter-Preis"
+        elif pr["liq"] < MIN_LIQ:
+            why = f"Liquidität {pr['liq']:.0f} $"
+        elif c.get("tokens") is not None and c["tokens"] * pr["usd"] < MIN_USD:
+            why = f"Kauf der Wallet nur {c['tokens'] * pr['usd']:.0f} $"
+        stake_sol = STAKE_EUR * EUR_USD / self.sol_usd if self.sol_usd else 0
+        q = None if why else self.jup.quote(SOL, c["mint"], int(stake_sol * 1e9))
+        if not why and not q:
+            why = "keine Kauf-Route"
+        if not why:
+            impact = float(q.get("priceImpactPct") or 0)
+            if impact > MAX_IMPACT:
+                why = f"Preis-Auswirkung {impact:.1%}"
+        if why:
+            self.skip_f.write(json.dumps({"ts": now, **c, "why": why}) + "\n")
+            return
+        tokens = int(q["outAmount"])
+        mid_usd_raw = pr["usd"]
+        pid = f"{int(now)}-{c['src']}-{c['mint'][:8]}"
+        self.state["open"][pid] = {
+            "id": pid, "src": c["src"], "mint": c["mint"], "name": c.get("name"), "wallet": c.get("wallet"),
+            "signal_ts": c["ts"], "entry_ts": now, "stake_sol": stake_sol, "tokens": tokens,
+            "mid_at_entry": mid_usd_raw, "liq": pr["liq"], "impact": float(q.get("priceImpactPct") or 0),
+            "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES}}
+
+    # -------------------------------------------------- Verlauf und Ausstieg
+    def step(self, now: float) -> None:
+        if not self.state["open"]:
+            return
+        mints = sorted({p["mint"] for p in self.state["open"].values()})
+        px = self.jup.prices(mints)
+        for pid, pos in list(self.state["open"].items()):
+            info = px.get(pos["mint"])
+            age = now - pos["entry_ts"]
+            if not info:
+                if age > 3600:   # seit einer Stunde kein Preis: als Totalverlust schließen
+                    for k, st in pos["pol"].items():
+                        if st["held"] > 0:
+                            st["held"] = 0.0
+                            st["exit_why"] = "kein Preis mehr"
+                    self.close(pid, pos, now)
+                continue
+            # Gewinn seit Einstieg: Mittelkurs jetzt gegen Mittelkurs beim Einstieg (Kaufkosten stecken im Verkauf
+            # über die echte Quote)
+            r = info["usd"] / pos["mid_at_entry"] - 1
+            pos["last_r"], pos["peak_r"] = r, max(pos.get("peak_r", 0.0), r)
+            for k, st in pos["pol"].items():
+                if st["held"] <= 0:
+                    continue
+                frac = decide(POLICIES[k], st, r, age)
+                if frac > 0:
+                    qty = int(pos["tokens"] * st["held"] * min(1.0, frac)) if frac < 1 else int(pos["tokens"] * st["held"])
+                    q = self.jup.quote(pos["mint"], SOL, qty)
+                    sol = int(q["outAmount"]) / 1e9 if q else 0.0
+                    st["sol_back"] += sol
+                    st.setdefault("exits", []).append([round(age), round(r, 4), round(frac, 2), round(sol, 6)])
+                    st["held"] = st["held"] * (1 - frac) if frac < 1 else 0.0
+                    if st["held"] < 1e-6:
+                        st["held"] = 0.0
+            if all(st["held"] <= 0 for st in pos["pol"].values()):
+                self.close(pid, pos, now)
+
+    def close(self, pid: str, pos: Dict[str, Any], now: float) -> None:
+        res = {}
+        for k, st in pos["pol"].items():
+            ret = (st["sol_back"] - NET_FEE_SOL) / pos["stake_sol"] - 1 if pos["stake_sol"] else None
+            res[k] = {"ret": round(ret, 4) if ret is not None else None, "exits": st.get("exits", []),
+                      "why": st.get("exit_why")}
+        self.log_f.write(json.dumps({**{k: pos[k] for k in ("id", "src", "mint", "name", "wallet", "signal_ts",
+                                                             "entry_ts", "stake_sol", "liq", "impact")},
+                                     "close_ts": now, "peak_r": round(pos.get("peak_r", 0.0), 4), "pol": res}) + "\n")
+        del self.state["open"][pid]
+
+    # -------------------------------------------------- Schleife
+    def run(self) -> None:
+        end = time.time() + self.a.minuten * 60
+        last_sol = 0.0
+        n_loop = 0
+        while time.time() < end:
+            now = time.time()
+            if now - last_sol > 600 or not self.sol_usd:
+                p = self.jup.prices([SOL]).get(SOL)
+                if p:
+                    self.sol_usd = p["usd"]
+                last_sol = now
+            for c in self.candidates(now):
+                self.enter(c, time.time())
+            self.step(time.time())
+            n_loop += 1
+            if n_loop % 12 == 0:
+                self.save()
+                print(f"{time.strftime('%d.%m. %H:%M:%S', time.gmtime())} UTC: offen {len(self.state['open'])}, "
+                      f"Jupiter-Abrufe {self.jup.calls}, Fehler {self.jup.errors}", flush=True)
+            rest = self.a.takt - (time.time() - now)
+            if rest > 0:
+                time.sleep(rest)
+        self.save()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("folder")
+    ap.add_argument("--kol", required=True)
+    ap.add_argument("--papiertest", required=True)
+    ap.add_argument("--vorauswahl")
+    ap.add_argument("--minuten", type=float, default=115)
+    ap.add_argument("--takt", type=float, default=5)
+    a = ap.parse_args()
+    os.makedirs(a.folder, exist_ok=True)
+    Trader(a).run()
+
+
+if __name__ == "__main__":
+    main()

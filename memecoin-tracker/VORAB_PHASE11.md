@@ -46,3 +46,35 @@ Auswertung mit `koleval.py`. Gerechnet werden vier Varianten:
 
 Keine Regel und keine Wallet wird mit echtem Geld gehandelt, bevor sie die Bedingungen oben erfüllt. Die Entscheidung
 über echtes Geld und den Handelsplan liegt beim Nutzer.
+
+## C. Auto-Trader im Papiermodus (Nachtrag 10.12.2026, vor dem Start)
+
+Auf Wunsch des Nutzers: Automatisch handeln, und ab +50 % selbst entscheiden, ob noch mehr drin ist. Das Höchstziel
+liegt bei +150 %, früher raus ist erlaubt. Gerechnet wird nur auf Papier, aber zu echten Live-Preisen von Jupiter:
+- Kauf: echtes Kaufangebot für 15 €, inklusive Pool-Gebühren und Preis-Auswirkung.
+- Verlauf: alle 5 s.
+- Verkauf: echtes Verkaufsangebot.
+
+Kandidaten: Kaufsignale des Bots, Käufe der 17 vorausgewählten Wallets, Fomo-Trader, Konsens (mindestens 2
+beobachtete Wallets binnen 30 min). Filter: Wallet-Kauf mindestens 50 $, Pool mindestens 3.000 $, Preis-Auswirkung
+höchstens 5 %.
+
+Vier Ausstiegsregeln, gleichzeitig auf denselben Einstiegen gerechnet:
+
+| Regel | Beschreibung |
+|---|---|
+| fest50 | +50 % oder −25 % oder nach 10 min |
+| **nachziehen** (Hauptregel) | −25 % Notbremse. Wird +50 % nicht erreicht, raus nach 10 min. Ab +50 % Stopp 20 % unter dem Hoch, nie unter +30 %. Spätestens bei +150 % oder nach 30 min raus |
+| halb+nachziehen | Bei +50 % die Hälfte verkaufen, den Rest wie „nachziehen“ (Boden +25 %) |
+| schwung | Wie „nachziehen“, aber der Abstand zum Hoch hängt vom Tempo ab: 30 %, wenn +50 % binnen 2 min erreicht wurde, sonst 15 % |
+
+Rückblick auf 1.522 vergangene KOL-Käufe (Minutenkerzen, grob): „nachziehen“ war +1,3 Prozentpunkte (+0,2..+2,5)
+besser als fest +50 %. Feste Ziele von +100 % oder +150 % waren um 6–8 Prozentpunkte schlechter.
+
+Ausgewertet wird je Quelle und Regel: Ø je Trade nach allen Kosten mit 95-%-Spanne, Anteil im Plus, Ergebnis ohne den besten
+Trade und Kontoverlauf (100 €, 15 € je Trade, höchstens 4 Positionen). Getrennt ausgewiesen werden Pools ab 10.000 $ Liquidität. Die
+Bedingungen für echtes Geld sind dieselben wie in Teil A:
+1. Mindestens 50 Trades.
+2. Im Schnitt nach Kosten über 0.
+3. Untere Grenze der Spanne über −3 %.
+4. Ohne den besten Trade nicht negativ.
