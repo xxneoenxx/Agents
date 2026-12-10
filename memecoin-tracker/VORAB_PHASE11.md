@@ -78,3 +78,15 @@ Bedingungen für echtes Geld sind dieselben wie in Teil A:
 2. Im Schnitt nach Kosten über 0.
 3. Untere Grenze der Spanne über −3 %.
 4. Ohne den besten Trade nicht negativ.
+
+### Nachtrag 10.12.2026 07:52 UTC: zusätzliche Quellen im Auto-Trader (Nutzerwunsch: möglichst viele Varianten)
+
+Diese Quellen gelten erst ab diesem Zeitpunkt. Sie laufen neben den bestehenden Quellen und ändern diese nicht. Ausstiegsregeln und
+Bedingungen sind dieselben wie in Teil C.
+
+| Quelle | Kauf, wenn … |
+|---|---|
+| fomo-konsens | mindestens 2 Fomo-Trader denselben Coin binnen 30 min kaufen (Idee aus dem ersten Zwischenstand: drei +150-%-Treffer, die @pointfarmcap und @tvmx gleichzeitig kauften) |
+| konsens3 | mindestens 3 beobachtete Wallets denselben Coin binnen 30 min kaufen |
+| frueh-konsens | mindestens 2 Frühkäufer denselben Coin binnen 30 min kaufen |
+| alle-kol | irgendeine beobachtete Wallet kauft (Vergleichsmaßstab: so viel bringt blindes Nachkaufen) |

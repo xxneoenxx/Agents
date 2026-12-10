@@ -11,6 +11,8 @@ Kandidaten (Quellen):
   vorauswahl neue Käufe der vorausgewählten KOL-Wallets (VORAUSWAHL_KOL.md), erkannt über ihre Bestände
   fomo       neue Käufe der Fomo-Trader
   konsens    mind. 2 verschiedene beobachtete Wallets kaufen denselben Coin binnen 30 min (Einstieg bei der 2.)
+  Zusätzlich (Nachtrag 10.12.): konsens3 (mind. 3 Wallets), fomo-konsens (mind. 2 Fomo-Trader), frueh-konsens
+  (mind. 2 Frühkäufer), alle-kol (jeder erkannte Wallet-Kauf als Vergleich, mit --alle)
 Filter: Kauf der Wallet mind. 50 $ wert, Pool mind. 3.000 $ Liquidität (Jupiter; ausgewertet auch getrennt ab
 10.000 $), Preis-Auswirkung beim Kauf höchstens 5 %, je Coin und Quelle 1× pro 2 h.
 
@@ -181,13 +183,24 @@ class Trader:
                 continue
             w, m = e["wallet"], e["mint"]
             info = {"ts": e["ts"], "mint": m, "wallet": w, "name": e.get("name"), "tokens": e["now"] - e["prev"]}
+            group = lambda x: (self.wallets.get(x) or {}).get("group")
             if w in self.pre:
                 out.append({**info, "src": "vorauswahl"})
-            if (self.wallets.get(w) or {}).get("group") == "fomo":
+            if group(w) == "fomo":
                 out.append({**info, "src": "fomo"})
             rec = [x for x in self.state["recent"].get(m, []) if e["ts"] - x[0] <= CONSENSUS_S and x[1] != w]
-            if rec:
-                out.append({**info, "src": "konsens", "others": len({x[1] for x in rec})})
+            others = {x[1] for x in rec}
+            if others:
+                out.append({**info, "src": "konsens", "others": len(others)})
+            # Zusätzliche Varianten (Nachtrag 10.12., Nutzerwunsch: möglichst viele Vergleichspunkte)
+            if len(others) >= 2:
+                out.append({**info, "src": "konsens3", "others": len(others)})          # mind. 3 Wallets
+            if group(w) == "fomo" and any(group(o) == "fomo" for o in others):
+                out.append({**info, "src": "fomo-konsens"})                             # mind. 2 Fomo-Trader
+            if group(w) == "fruehkaeufer" and any(group(o) == "fruehkaeufer" for o in others):
+                out.append({**info, "src": "frueh-konsens"})                            # mind. 2 Frühkäufer
+            if self.a.alle:
+                out.append({**info, "src": "alle-kol"})                                 # jeder Kauf (Vergleich)
             self.state["recent"][m] = (self.state["recent"].get(m, []) + [[e["ts"], w]])[-20:]
         obs_f = os.path.join(self.a.papiertest, "beobachtungen.jsonl")
         rows, self.state["offsets"]["obs"] = tail(obs_f, self.state["offsets"].get("obs", os.path.getsize(obs_f)
@@ -333,6 +346,7 @@ def main() -> None:
     ap.add_argument("--vorauswahl")
     ap.add_argument("--minuten", type=float, default=115)
     ap.add_argument("--takt", type=float, default=5)
+    ap.add_argument("--alle", action="store_true", help="zusätzlich jeden erkannten Wallet-Kauf handeln (Vergleich)")
     a = ap.parse_args()
     os.makedirs(a.folder, exist_ok=True)
     Trader(a).run()
