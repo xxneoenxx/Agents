@@ -112,3 +112,14 @@ lagen sie bei +4 bis +7 %. Weil der Papier-Trader jeden Kandidaten handelt, läs
 Ergebnissen rechnen, ohne den Bot zu ändern: Neue Einstiege werden ausgesetzt, solange die letzten 20 abgeschlossenen
 Trades (alle Quellen, Hauptregel) im Schnitt unter −5 % liegen. Die Messung läuft ab diesem Zeitpunkt, je Quelle und
 gesamt, gegen das Ergebnis ohne Bremse.
+
+### Nachtrag 11.12.2026 06:10 UTC: Kombi-Quelle „fomo + konsens3 (Pools ab 10k $)“ (nachträglich berechnet)
+
+Beobachtung im Zwischenstand (Daten bis 11.12. 06:02 UTC, Hauptregel): Nur zwei Quellen liegen im Plus, „fomo“
+(24 Trades, Ø +23,6 %) und „konsens3“ (129 Trades, Ø +1,7 %, in Pools ab 10k $ 28 Trades Ø +4,6 %). Die Ausstiegsregel
+„schwung“ war über alle Quellen die beste (Ø −1,3 % gegen −2,2 % bei „nachziehen“). Daraus wird eine zusätzliche
+Variante, kein Ersatz: Einstieg nur bei Quelle „fomo“ oder bei „konsens3“ in Pools ab 10.000 $ Liquidität, jeder Coin
+einmal. Sie wird mit „nachziehen“ und mit „schwung“ ausgewiesen. Berechnet wird sie aus den Papier-Trades, der Bot bleibt
+unverändert. Es zählen nur Einstiege ab diesem Zeitpunkt, mit denselben Kriterien wie Teil A (mindestens 50 Trades,
+Ø > 0, untere Grenze des Vertrauensbereichs > −3 %, ohne den besten Trade nicht negativ). Die bisherigen Zahlen, aus
+denen die Idee stammt, zählen nicht mit.
