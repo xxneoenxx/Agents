@@ -196,3 +196,15 @@ Einstieg) und „konsens3 ab 5k“, jeweils mit „nachziehen“ und „schwung�
 unter und ab 5.000 $ ausgewiesen, weil ihre bisherigen Gewinne oft aus Pools um 5.000–6.000 $ kamen. Berechnet aus den
 Papier-Trades (Liquidität beim Einstieg laut Jupiter), Bot und Auto-Trader bleiben unverändert. Es zählen nur Einstiege
 ab diesem Zeitpunkt, mit denselben Kriterien wie Teil A. Die Zahlen oben, aus denen die Idee stammt, zählen nicht mit.
+
+### Nachtrag 12.12.2026 15:59 UTC: Nutzerwunsch „Depot nur mit den Plus-Quellen“ von 17:00 bis 21 Uhr
+
+Der Nutzer möchte bis zum 21-Uhr-Einblick nur die Quellen testen, die bisher im Plus liegen: fomo, fomo-konsens,
+fomo-neu und konsens3. Die drei schlechtesten Quellen (frueh-konsens, konsens, vorauswahl) sowie bot und alle-kol
+bleiben draußen. Danach gilt wieder alles wie vorher. Umsetzung: Im Papier-Auto-Trader beeinflussen sich die Quellen
+nicht (kein gemeinsames Budget, Sperre je Quelle und Coin). Die übrigen Quellen laufen deshalb im Hintergrund weiter,
+damit die Auswertung am 16.12. keine Lücke hat. Das Depot wird aus den Papier-Trades berechnet:
+Einstiege vom 12.12. 16:00:00 bis 19:49:59 UTC (17:00 bis 20:50 Uhr deutscher Zeit), jeder Coin einmal, mit
+„nachziehen“ und „schwung“. Zum Vergleich: alle Quellen im selben Zeitraum, beides zusätzlich mit dem Plan des
+Nutzers (höchstens 4 Positionen gleichzeitig, je 15 €). „fomo-roh“ wird getrennt geführt.
+Das ist ein kurzer Test über rund 4 Stunden. Sein Ergebnis beweist nichts und ändert keine bestehende Regel.
