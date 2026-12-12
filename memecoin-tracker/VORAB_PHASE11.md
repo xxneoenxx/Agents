@@ -181,3 +181,5 @@ Gesamtwertung „alle“, damit diese vergleichbar bleibt. Die Quellen „fomo�
 unverändert. Es zählen nur Einstiege ab dem ersten Auto-Trader-Abschnitt mit dem neuen Code (Neustart nach 14:15 UTC,
 genauer Zeitpunkt in auto/chunks.txt). Bewertet wird mit denselben Kriterien wie Teil A. Beim Zwischenstand wird
 zusätzlich angegeben, wie viele „fomo-roh“-Trades einen Wallet-Kauf unter 50 $ hatten und wie diese abschnitten.
+Ergänzung: Der erste Auto-Trader-Abschnitt mit dem neuen Code startete am 12.12.2026 um 14:31:36 UTC (1797085896).
+Ab diesem Zeitpunkt zählt „fomo-roh“.
