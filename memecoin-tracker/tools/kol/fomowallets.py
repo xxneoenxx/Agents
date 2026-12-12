@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Fomo-Wallets aus gekürzten Adressen finden (z. B. "2fhP…PQXd" von FomoRadar).
 
-Fomo-Trades werden von einem Fomo-Konto mitunterschrieben (Gebührenzahler, "Relayer"). Das Werkzeug liest dessen
-neue Transaktionen laufend mit, sammelt die zweite Unterschrift (die Wallet des Nutzers) und vergleicht sie mit den
-gekürzten Adressen (erste und letzte 4 Zeichen). Nur öffentliche On-Chain-Daten.
+Fomo-Transaktionen laufen über feste Fomo-Konten: Käufe und Verkäufe führt ein Ausführungskonto aus (9z332P…, die
+Wallet des Nutzers unterschreibt dabei nicht, sie ist nur Besitzerin der Token-Konten), Ein- und Auszahlungen
+unterschreibt ein Gebührenzahler zusammen mit der Wallet (AgmLJ…). Das Werkzeug liest neue Transaktionen dieser Konten
+laufend mit (bei mehr Transaktionen als Abrufen als Stichprobe), sammelt die beteiligten Wallets (Mitunterzeichner und
+Besitzer geänderter Token-Bestände) und vergleicht sie mit den gekürzten Adressen (erste und letzte 4 Zeichen). Nur
+öffentliche On-Chain-Daten.
 
 Aufruf: python3 fomowallets.py ORDNER --muster short.json [--minuten 115] [--rate 4] [--relayer ADR,ADR]
   short.json: {"handle": {"sol": [["2fhP", "PQXd"], ...]}, ...}
-Schreibt ORDNER/fomo_gesehen.json (alle gesehenen Fomo-Wallets) und ORDNER/fomo_treffer.json (handle -> Adresse).
+Schreibt ORDNER/fomo_gesehen.json (alle gesehenen Wallets, auch Pools) und ORDNER/fomo_treffer.json (handle -> Adresse).
 """
 import argparse
 import json
@@ -18,7 +21,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
-RELAYER = ["AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51", "4mStQDnZSBvayXUEBaAw4xzhE3YUK9amR78UeCEPUaHm"]
+RELAYER = ["9z332Pxs4xaz7CdE4sYPEHu9a9qrxcUTkbvMXVo1q1Q8", "AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51",
+           "HckQ93Xqjjo8mwt5pNPWvyCTZXQZ858rvzmm7ZRrZg9t", "oMcssxWxgooErb8bsRA4QN34VHhvfeEbdDjrwF6WH45"]
 SIG_RPC = "https://api.mainnet-beta.solana.com"
 TX_RPC = "https://solana-rpc.publicnode.com"
 
@@ -53,11 +57,20 @@ def rpc(url: str, method: str, params: List[Any], rate: Optional[Rate] = None) -
     return None
 
 
-def signers(tx: Optional[Dict[str, Any]]) -> List[str]:
+def wallets(tx: Optional[Dict[str, Any]]) -> List[str]:
+    """Mitunterzeichner und Besitzer von Token-Beständen, die sich in der Transaktion ändern."""
     if not tx:
         return []
     msg = tx["transaction"]["message"]
-    return msg["accountKeys"][:msg["header"]["numRequiredSignatures"]]
+    out = list(msg["accountKeys"][:msg["header"]["numRequiredSignatures"]])
+    meta = tx.get("meta") or {}
+    amt: Dict[Any, List[Any]] = {}
+    for i, key in enumerate(("preTokenBalances", "postTokenBalances")):
+        for b in meta.get(key) or []:
+            if b.get("owner"):
+                amt.setdefault((b["owner"], b["mint"]), [None, None])[i] = (b.get("uiTokenAmount") or {}).get("amount")
+    out += [o for (o, _), (a, b) in amt.items() if a != b]
+    return list(dict.fromkeys(out))
 
 
 def match(addr: str, muster: Dict[str, List[List[str]]]) -> Optional[str]:
@@ -92,7 +105,7 @@ def main() -> None:
             if not tx:
                 stats["leer"] += 1
                 return
-            for w in signers(tx):
+            for w in wallets(tx):
                 if w in relayer:
                     continue
                 e = seen.setdefault(w, {"n": 0, "first": tx.get("blockTime")})

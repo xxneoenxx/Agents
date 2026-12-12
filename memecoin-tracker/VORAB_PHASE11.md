@@ -151,3 +151,6 @@ wird nur übernommen, wenn sie in öffentlichen On-Chain-Daten genau dazu passt:
 Mitunterzeichner einer Fomo-Transaktion (Werkzeug tools/kol/fomowallets.py). Clans (Mitglieder nicht sichtbar), Trader
 ohne Solana-Wallet (basketbasket, Temurhan) und auf FomoRadar nicht gefundene Namen (BabyPepe, fireant_korea, minebuu,
 frogmanhaha, 397397, kyle) werden vorerst nicht aufgenommen. Erste aufgenommene Wallet: tibbiracer.
+Ergänzung 12.12. 08:00 UTC: Fomo-Käufe führt ein eigenes Fomo-Konto aus, ohne Unterschrift der Nutzer-Wallet. Das
+Werkzeug prüft deshalb auch die Besitzer der Token-Bestände, die sich in einer Fomo-Transaktion ändern. An den
+Kriterien ändert das nichts.
