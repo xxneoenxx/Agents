@@ -40,6 +40,8 @@ WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
 KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # ohne 0/O/1/I – leicht abzutippen
 
 # Nur an echte Push-Dienste senden (Apple, Google, Mozilla, Microsoft)
+# Platzhalter-Absender im VAPID-Token: Apple lehnt solche Tokens ab (403 BadJwtToken), dann ohne Push auf dem iPhone.
+PLACEHOLDER_CONTACTS = ("example.org", "example.com", "example.net", "localhost", "127.0.0.1")
 PUSH_HOST_SUFFIXES = ("push.apple.com", "fcm.googleapis.com", "android.googleapis.com",
                       "push.services.mozilla.com", "notify.windows.com")
 
@@ -130,6 +132,8 @@ class PushManager:
     def __init__(self, cfg: Dict[str, Any], secret: Dict[str, str]) -> None:
         self.path = cfg["push_subscriptions"]
         self.contact = cfg["server"]["push_contact"]
+        self.public_url = ""        # HTTPS-Adresse des Servers, setzt der Start; dient als Absender, wenn keiner gesetzt ist
+        self.preferred = ""         # Absender, mit dem zuletzt zugestellt wurde
         self.plan = cfg.get("trade_plan")
         self.track_record: Optional[Dict[str, Any]] = None   # bisherige Bilanz nach Plan, setzt die Scan-Schleife
         self.lock = threading.Lock()
@@ -169,7 +173,7 @@ class PushManager:
             min_signal = "BUY"
         entry = {"endpoint": endpoint, "keys": {"p256dh": keys["p256dh"], "auth": keys["auth"]},
                  "min_signal": min_signal, "created": time.strftime("%Y-%m-%d %H:%M:%S"),
-                 "device": user_agent[:120]}
+                 "device": user_agent[:120], "vapid": self.public_key}
         with self.lock:
             self.subs = [s for s in self.subs if s["endpoint"] != endpoint] + [entry]
             self._save()
@@ -185,13 +189,62 @@ class PushManager:
         with self.lock:
             return next((s for s in self.subs if s["endpoint"] == endpoint), None)
 
+    def contacts(self) -> List[str]:
+        """Absender für das VAPID-Token, der beste zuerst. Ein Platzhalter wie example.org kommt bei Apple nicht durch,
+        dann dient die eigene HTTPS-Adresse des Servers als Absender (RFC 8292 erlaubt mailto: und https:)."""
+        own = (self.contact or "").strip()
+        placeholder = not own or " " in own or any(p in own.lower() for p in PLACEHOLDER_CONTACTS)
+        url = (self.public_url or "").strip().rstrip("/")
+        public = url if url.startswith("https://") and not any(p in url.lower() for p in PLACEHOLDER_CONTACTS) else ""
+        out = ([own] if not placeholder else []) + ([public] if public else []) + ([own] if placeholder and own else [])
+        if self.preferred in out:
+            out.remove(self.preferred)
+            out.insert(0, self.preferred)
+        return out or [own]
+
     def send_to(self, sub: Dict[str, Any], payload: Dict[str, Any]) -> Tuple[int, str]:
         if not self.available:
             return 0, self.reason
-        status, text = webpush.send(sub, payload, self._key, self.contact)
+        cands = self.contacts()
+        status, text = 0, ""
+        for i, contact in enumerate(cands):
+            status, text = webpush.send(sub, payload, self._key, contact)
+            if 200 <= status < 300:
+                self.preferred = contact
+                break
+            if status != 403 or i + 1 == len(cands):  # nur ein abgelehntes Token mit dem nächsten Absender wiederholen
+                break
+        self._record(sub["endpoint"], status, text)
         if status in (404, 410):  # Gerät hat Push abgemeldet / App gelöscht
             self.unsubscribe(sub["endpoint"])
+        elif not 200 <= status < 300:
+            host = urllib.parse.urlparse(sub["endpoint"]).hostname or "?"
+            print(f"{time.strftime('%d.%m. %H:%M:%S')} Push an {host} fehlgeschlagen: {status} {text[:160]}", flush=True)
         return status, text
+
+    def _record(self, endpoint: str, status: int, text: str) -> None:
+        """Merkt sich je Gerät die letzte Zustellung, damit die App Fehler anzeigen kann."""
+        with self.lock:
+            for s in self.subs:
+                if s["endpoint"] == endpoint:
+                    s["last"] = {"ts": time.time(), "status": status,
+                                 "error": "" if 200 <= status < 300 else (text or "keine Antwort")[:200]}
+                    self._save()
+                    break
+
+    def key_ok(self, sub: Dict[str, Any]) -> bool:
+        """False, wenn das Gerät mit einem anderen Server-Schlüssel angemeldet ist (z. B. nach Neuinstallation)."""
+        if sub.get("vapid") and sub["vapid"] != self.public_key:
+            return False
+        err = ((sub.get("last") or {}).get("error") or "").lower()
+        return not any(m in err for m in ("vapidpkhashmismatch", "do not correspond", "mismatch"))
+
+    def status_info(self, endpoint: str) -> Dict[str, Any]:
+        sub = self.status(endpoint)
+        if not sub:
+            return {"subscribed": False, "minSignal": None}
+        return {"subscribed": True, "minSignal": sub.get("min_signal"), "keyOk": self.key_ok(sub),
+                "last": sub.get("last")}
 
     def notify(self, ev: Evaluation) -> int:
         return self.notify_payload(push_payload(ev, self.plan, record=self.track_record), ev.signal)
@@ -742,8 +795,7 @@ def make_handler(ctx: AppContext):
             elif path == "/api/push/unsubscribe":
                 self.send_json(200, {"ok": True, "removed": push.unsubscribe(endpoint)})
             elif path == "/api/push/status":
-                sub = push.status(endpoint)
-                self.send_json(200, {"subscribed": bool(sub), "minSignal": sub.get("min_signal") if sub else None})
+                self.send_json(200, push.status_info(endpoint))
             elif path == "/api/push/test":
                 sub = push.status(endpoint)
                 if not sub:

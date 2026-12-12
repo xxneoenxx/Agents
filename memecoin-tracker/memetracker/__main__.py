@@ -275,6 +275,7 @@ def cmd_server(args, cfg) -> int:
         public = setup_funnel(port, say) or ""
     if not public:
         public = tailscale_url() or ""  # Funnel läuft evtl. schon dauerhaft (z. B. als Dienst eingerichtet)
+    push.public_url = public  # Absender für Apple, falls server.push_contact nur der Platzhalter ist
     print(c("Meme Radar – Server läuft", "1;92"))
     print(f"  Zugangsschlüssel:  {c(key, '1;36')}")
     print(f"  Lokal öffnen:      http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/?key={key}")

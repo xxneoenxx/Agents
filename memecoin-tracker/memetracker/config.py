@@ -206,7 +206,7 @@ DEFAULTS: Dict[str, Any] = {
         "host": "127.0.0.1",          # 0.0.0.0 = auch im WLAN erreichbar
         "port": 8080,
         "public_url": "",             # z. B. https://mein-pc.tail1234.ts.net (nur für den Installations-Link)
-        "push_contact": "mailto:memeradar@example.org",  # Kontakt im VAPID-Token, gern eigene E-Mail
+        "push_contact": "mailto:memeradar@example.org",  # Kontakt im VAPID-Token; Platzhalter -> eigene HTTPS-Adresse
     },
     "json_report": "signale.json",
     "push_subscriptions": "push_subscriptions.json",

@@ -178,6 +178,45 @@ class SecretsAndPushManagerTest(TempDirTest):
         with mock.patch("memetracker.webpush.send", fake_send):
             self.assertEqual(push.notify(ev), 1)
 
+    def test_placeholder_contact_falls_back_to_public_url(self):
+        """Apple lehnt den Platzhalter-Absender ab (403 BadJwtToken): dann die eigene HTTPS-Adresse nehmen."""
+        push = PushManager(self.cfg, self.secret)
+        _, sub = receiver()
+        push.subscribe(sub, "BUY")
+        push.public_url = "https://mein-pc.tail1234.ts.net/"
+        self.assertEqual(push.contacts()[0], "https://mein-pc.tail1234.ts.net")
+        used = []
+
+        def fake_send(s, payload, key, contact, **kw):
+            used.append(contact)
+            return (201, "") if contact.startswith("https://") else (403, '{"reason":"BadJwtToken"}')
+
+        push.preferred = "mailto:memeradar@example.org"  # schlechter Absender zuerst -> Wiederholung mit dem nächsten
+        with mock.patch("memetracker.webpush.send", fake_send):
+            status, _ = push.send_to(push.subs[0], {"title": "t"})
+        self.assertEqual(status, 201)
+        self.assertEqual(used, ["mailto:memeradar@example.org", "https://mein-pc.tail1234.ts.net"])
+        self.assertEqual(push.preferred, "https://mein-pc.tail1234.ts.net")
+        info = push.status_info(APPLE)
+        self.assertEqual(info["last"]["status"], 201)
+        self.assertTrue(info["keyOk"])
+        # eigener Absender bleibt vorn, wenn er kein Platzhalter ist
+        push.contact, push.preferred = "mailto:ich@meinedomain.de", ""
+        self.assertEqual(push.contacts()[0], "mailto:ich@meinedomain.de")
+
+    def test_failed_delivery_is_recorded_and_key_mismatch_detected(self):
+        push = PushManager(self.cfg, self.secret)
+        _, sub = receiver()
+        push.subscribe(sub, "BUY")
+        with mock.patch("memetracker.webpush.send", lambda *a, **k: (400, '{"reason":"VapidPkHashMismatch"}')):
+            self.assertEqual(push.send_to(push.subs[0], {"title": "t"})[0], 400)
+        info = PushManager(self.cfg, self.secret).status_info(APPLE)  # auch nach Neustart gespeichert
+        self.assertEqual(info["last"]["status"], 400)
+        self.assertFalse(info["keyOk"])
+        push.subs[0]["vapid"] = "anderer-schluessel"
+        push.subs[0]["last"] = None
+        self.assertFalse(push.key_ok(push.subs[0]))
+
     def test_payload_is_small_and_links_to_token(self):
         ev = evaluate(make_market(), clean_report(), self.cfg)
         payload = push_payload(ev)
@@ -324,7 +363,8 @@ class ServerHttpTest(TempDirTest):
         status, _, _ = self.request("/api/push/subscribe", body={"subscription": sub, "minSignal": "STRONG_BUY"})
         self.assertEqual(status, 200)
         status, _, body = self.request("/api/push/status", body={"endpoint": APPLE})
-        self.assertEqual(json.loads(body), {"subscribed": True, "minSignal": "STRONG_BUY"})
+        info = json.loads(body)
+        self.assertEqual((info["subscribed"], info["minSignal"], info["keyOk"]), (True, "STRONG_BUY", True))
         status, _, body = self.request("/api/push/key")
         self.assertEqual(webpush.b64url_decode(json.loads(body)["publicKey"])[0], 4)  # unkomprimierter Punkt
         with mock.patch("memetracker.webpush.send", lambda *a, **k: (201, "")):

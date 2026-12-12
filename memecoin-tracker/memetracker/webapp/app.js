@@ -760,7 +760,29 @@ async function readPushState() {
     try { server = await api('/api/push/status', { method: 'POST', body: { endpoint: sub.endpoint } }); } catch (e) { server = null; }
   }
   return { supported: true, permission: Notification.permission, sub, subscribed: !!(sub && server && server.subscribed),
-    minSignal: (server && server.minSignal) || store.get('minSignal', 'BUY') };
+    minSignal: (server && server.minSignal) || store.get('minSignal', 'BUY'),
+    keyOk: !server || server.keyOk !== false, last: (server && server.last) || null };
+}
+
+// Hält die Anmeldung aktuell, ohne dass man etwas tippen muss: Kennt der Server dieses Gerät nicht mehr (z. B. nach
+// einer Neuinstallation) oder passt der Server-Schlüssel nicht mehr, meldet die App das Gerät neu an.
+async function syncPush() {
+  try {
+    if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window)
+      || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const info = S.push.key || (S.push.key = await api('/api/push/key'));
+    if (!info.available) return;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    let server = sub ? await api('/api/push/status', { method: 'POST', body: { endpoint: sub.endpoint } }) : null;
+    if (sub && server && server.subscribed && server.keyOk !== false) return;
+    if (!sub && !store.get('pushWanted', false)) return;
+    if (sub && server && server.keyOk === false) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(info.publicKey) });
+    await api('/api/push/subscribe', { method: 'POST',
+      body: { subscription: sub.toJSON(), minSignal: store.get('minSignal', 'BUY') } });
+    store.set('pushWanted', true);
+  } catch (e) { /* still: Einstellungen zeigen den Zustand, dort lässt sich Push neu aktivieren */ }
 }
 
 async function refreshPush() {
@@ -791,12 +813,18 @@ async function enablePush() {
     if (sub) {
       const current = sub.options && sub.options.applicationServerKey
         ? new Uint8Array(sub.options.applicationServerKey) : null;
-      if (current && current.join() !== appKey.join()) { await sub.unsubscribe(); sub = null; }
+      let stale = current && current.join() !== appKey.join();
+      if (!stale && !current) {  // Safari liefert den Schlüssel nicht immer mit: dann fragt die App den Server
+        const server = await api('/api/push/status', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => null);
+        stale = !!(server && server.keyOk === false);
+      }
+      if (stale) { await sub.unsubscribe(); sub = null; }
     }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
     await api('/api/push/subscribe', { method: 'POST',
       body: { subscription: sub.toJSON(), minSignal: store.get('minSignal', 'BUY') } });
-    toast('Push ist aktiv ✓');
+    store.set('pushWanted', true);
+    toast('Push ist aktiv ✓ – tippe auf „Test-Push“');
   } catch (e) {
     if (!handleError(e)) toast(`Push konnte nicht aktiviert werden: ${e.message}`);
   } finally {
@@ -815,6 +843,7 @@ async function disablePush() {
       await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {});
       await sub.unsubscribe();
     }
+    store.set('pushWanted', false);
     toast('Push ausgeschaltet');
   } finally {
     S.push.busy = false;
@@ -839,8 +868,17 @@ async function testPush() {
   if (!st || !st.sub) return;
   try {
     await api('/api/push/test', { method: 'POST', body: { endpoint: st.sub.endpoint } });
-    toast('Test-Push gesendet – kommt in wenigen Sekunden');
-  } catch (e) { if (!handleError(e)) toast(e.message); }
+    toast('Test-Push vom Dienst angenommen – kommt in wenigen Sekunden');
+  } catch (e) { if (!handleError(e)) toast(`Test-Push fehlgeschlagen: ${e.message}`); }
+  await refreshPush();
+}
+
+function lastDelivery(last) {
+  if (!last || !last.ts) return '';
+  const when = new Date(last.ts * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const ok = last.status >= 200 && last.status < 300;
+  return `<div class="setting"><div><b>Letzte Zustellung</b><small>${ok ? `✓ angenommen am ${esc(when)}`
+    : `✗ ${esc(when)}: Fehler ${esc(last.status || 'ohne Antwort')} ${esc(last.error || '')}`}</small></div></div>`;
 }
 
 function viewSettings() {
@@ -864,7 +902,9 @@ function viewSettings() {
         <div class="seg"><button data-min="BUY" class="${min === 'BUY' ? 'on' : ''}">Kaufsignal</button><button data-min="STRONG_BUY" class="${min === 'STRONG_BUY' ? 'on' : ''}">Nur stark</button></div>
       </div>
       ${st.subscribed ? `<div class="setting"><div><b>Test</b><small>Prüft, ob Mitteilungen ankommen</small></div>
-        <button class="btn secondary" data-action="push-test">Test-Push</button></div>` : ''}`;
+        <button class="btn secondary" data-action="push-test">Test-Push</button></div>` : ''}
+      ${st.subscribed && !st.keyOk ? '<div class="callout warn">Der Server hat einen neuen Schlüssel. Bitte „Ausschalten“ und dann wieder „Aktivieren“ tippen.</div>' : ''}
+      ${st.subscribed ? lastDelivery(st.last) : ''}`;
   }
   const install = isStandalone() ? '' : `
     <h3 class="section-title">Als App installieren</h3>
@@ -1024,5 +1064,6 @@ if ('serviceWorker' in navigator) {
 // Start
 render();
 loadSignals({ quiet: true });
+syncPush();
 setInterval(() => { if (document.visibilityState === 'visible') loadSignals({ quiet: true }); }, 30000);
 setInterval(() => { if (document.visibilityState === 'visible') { updateStatus(); tickBuyWindows(); } }, 1000);
