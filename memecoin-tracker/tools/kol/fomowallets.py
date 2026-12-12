@@ -125,7 +125,7 @@ def main() -> None:
     end, next_save = time.time() + a.minuten * 60, time.time() + 60
     pool = ThreadPoolExecutor(max_workers=4)
     try:
-        while time.time() < end and len(hits) < len(muster):
+        while time.time() < end and sum(1 for h in muster if h in hits) < len(muster):
             for r in relayer:
                 p: Dict[str, Any] = {"limit": 200}
                 if last[r]:
@@ -144,11 +144,12 @@ def main() -> None:
                 save()
                 next_save = time.time() + 60
                 print(f"{time.strftime('%H:%M:%S', time.gmtime())} UTC: {stats['tx']} Transaktionen, "
-                      f"{len(seen)} Fomo-Wallets, Treffer {len(hits)}/{len(muster)}", flush=True)
+                      f"{len(seen)} Fomo-Wallets, Treffer {sum(1 for h in muster if h in hits)}/{len(muster)}", flush=True)
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
     save()
-    print(f"Ende: {stats['tx']} Transaktionen, {len(seen)} Fomo-Wallets, Treffer {len(hits)}/{len(muster)}: "
+    print(f"Ende: {stats['tx']} Transaktionen, {len(seen)} Fomo-Wallets, "
+          f"Treffer {sum(1 for h in muster if h in hits)}/{len(muster)}: "
           + ", ".join(f"@{h}" for h in hits), flush=True)
 
 
