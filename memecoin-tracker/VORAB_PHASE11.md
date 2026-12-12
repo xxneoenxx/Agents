@@ -183,3 +183,16 @@ genauer Zeitpunkt in auto/chunks.txt). Bewertet wird mit denselben Kriterien wie
 zusätzlich angegeben, wie viele „fomo-roh“-Trades einen Wallet-Kauf unter 50 $ hatten und wie diese abschnitten.
 Ergänzung: Der erste Auto-Trader-Abschnitt mit dem neuen Code startete am 12.12.2026 um 14:31:36 UTC (1797085896).
 Ab diesem Zeitpunkt zählt „fomo-roh“.
+
+### Nachtrag 12.12.2026 16:00 UTC: Zusatzvariante „Mindest-Liquidität 5.000 $“ (nachträglich berechnet)
+
+Beobachtung (Daten bis 12.12. 15:50 UTC, Hauptregel „nachziehen“, jeder Coin einmal, ohne „fomo-roh“): Fast der gesamte
+Verlust kommt aus Pools mit 3.000–5.000 $ Liquidität: 859 Trades, Ø −8,1 %, zusammen −1.042 €. Davon endeten 144 Trades
+schlechter als −40 % (meist Liquiditätsabzug). Pools mit 5.000–10.000 $ lagen bei Ø −1,8 % (550 Trades, −148 €),
+10.000–20.000 $ bei Ø +1,1 % (150 Trades). Über 10.000 $ gab es nur noch 5 Trades schlechter als −40 %.
+
+Zusätzliche Varianten, kein Ersatz: „alle ab 5k“ (jeder Coin einmal, nur Einstiege in Pools ab 5.000 $ Liquidität beim
+Einstieg) und „konsens3 ab 5k“, jeweils mit „nachziehen“ und „schwung“. Die Fomo-Quellen werden zusätzlich getrennt nach
+unter und ab 5.000 $ ausgewiesen, weil ihre bisherigen Gewinne oft aus Pools um 5.000–6.000 $ kamen. Berechnet aus den
+Papier-Trades (Liquidität beim Einstieg laut Jupiter), Bot und Auto-Trader bleiben unverändert. Es zählen nur Einstiege
+ab diesem Zeitpunkt, mit denselben Kriterien wie Teil A. Die Zahlen oben, aus denen die Idee stammt, zählen nicht mit.
