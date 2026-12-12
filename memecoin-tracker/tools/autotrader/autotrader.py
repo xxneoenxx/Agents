@@ -193,7 +193,9 @@ class Trader:
                 out.append({**info, "src": "vorauswahl"})
             if group(w) == "fomo":
                 out.append({**info, "src": "fomo"})
-            rec = [x for x in self.state["recent"].get(m, []) if e["ts"] - x[0] <= CONSENSUS_S and x[1] != w]
+            if group(w) == "fomo-neu":
+                out.append({**info, "src": "fomo-neu"})     # Fomo-Ranglisten vom 12.12. (Nachtrag), eigene Quelle
+            rec =[x for x in self.state["recent"].get(m, []) if e["ts"] - x[0] <= CONSENSUS_S and x[1] != w]
             others = {x[1] for x in rec}
             if others:
                 out.append({**info, "src": "konsens", "others": len(others)})

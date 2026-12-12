@@ -3,7 +3,11 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "autotrader"))
-from autotrader import POLICIES, decide  # noqa: E402
+from autotrader import POLICIES, Trader, decide  # noqa: E402
+import argparse  # noqa: E402
+import json  # noqa: E402
+import tempfile  # noqa: E402
+import time  # noqa: E402
 
 
 def run(policy, path):
@@ -49,6 +53,29 @@ class DecideTest(unittest.TestCase):
         slow = [(400, .55), (430, 1.0), (460, .65)]   # +50 % erst nach 400 s: Abstand 15 % → Stopp bei +70 %
         self.assertEqual(run("schwung", slow), [(460, .65, 1.0)])
 
+
+
+class SourceTest(unittest.TestCase):
+    def test_fomo_neu_is_own_source(self):
+        """Ranglisten-Wallets (Gruppe fomo-neu) bekommen eine eigene Quelle und mischen sich nicht in "fomo"."""
+        with tempfile.TemporaryDirectory() as d:
+            kol, pt, out = (os.path.join(d, x) for x in ("kol", "pt", "out"))
+            for x in (kol, pt, out):
+                os.makedirs(x)
+            json.dump({"A": {"group": "fomo-neu"}, "B": {"group": "fomo"}, "C": {"group": "fomo-neu"}},
+                      open(os.path.join(kol, "wallets.json"), "w"))
+            now = time.time()
+            with open(os.path.join(kol, "holdings.jsonl"), "w") as f:
+                for w in ("A", "C"):
+                    f.write(json.dumps({"kind": "up", "new": True, "ts": now, "wallet": w, "mint": "M",
+                                        "now": 10, "prev": 0}) + "\n")
+            a = argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True)
+            t = Trader(a)
+            t.state["offsets"] = {"hold": 0, "obs": 0}
+            srcs = [c["src"] for c in t.candidates(now)]
+            self.assertEqual(srcs.count("fomo-neu"), 2)
+            self.assertNotIn("fomo", srcs)
+            self.assertNotIn("fomo-konsens", srcs)
 
 if __name__ == "__main__":
     unittest.main()

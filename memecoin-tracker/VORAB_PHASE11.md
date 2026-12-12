@@ -135,3 +135,19 @@ fomo, fruehkaeufer) ausgewiesen. Dazu kommt eine zusätzliche Variante, kein Ers
 jeder Coin einmal, mit „nachziehen“ und „schwung“. Berechnet wird sie aus den Papier-Trades, der Bot bleibt unverändert.
 Es zählen nur Einstiege ab diesem Zeitpunkt, mit denselben Kriterien wie Teil A. Die bisherigen Zahlen, aus denen die
 Idee stammt, zählen nicht mit.
+
+### Nachtrag 12.12.2026 06:40 UTC: Neue Quelle „fomo-neu“ aus den Fomo-Ranglisten des Nutzers
+
+Der Nutzer hat am 12.12. um 07:05 Uhr Screenshots der Fomo-Ranglisten geschickt (Trader 24 h, 7 Tage, 30 Tage, Alle sowie
+Clans). 11 der Namen sind schon in der Gruppe „fomo“ (aus FomoRadar, Stand 3.12.): unipcs, 0xavast, pointfarmcap, tvmx,
+kv4rl, leo, milliardi, pikachu34, gtsb, deliveryydriver, monke365. Sie bleiben unverändert in „fomo“. Alle übrigen
+Namen bekommen die Gruppe „fomo-neu“ und im Auto-Trader eine eigene Quelle „fomo-neu“ (jeder Coin einmal). Sie zählen
+nicht zu „fomo“ oder „fomo-konsens“, damit diese Messungen sauber bleiben. Wie jede neue Wallet fließen sie zusätzlich
+in „konsens“, „konsens3“ und „alle-kol“ ein. Jede Wallet zählt erst ab dem Zeitpunkt ihrer Aufnahme (Feld „added“).
+Bewertet wird mit denselben Kriterien wie Teil A.
+
+Adressen: FomoRadar zeigt bei diesen Tradern nur gekürzte Solana-Adressen (erste und letzte 4 Zeichen). Die volle Adresse
+wird nur übernommen, wenn sie in öffentlichen On-Chain-Daten genau dazu passt: in den eigenen Daten oder als
+Mitunterzeichner einer Fomo-Transaktion (Werkzeug tools/kol/fomowallets.py). Clans (Mitglieder nicht sichtbar), Trader
+ohne Solana-Wallet (basketbasket, Temurhan) und auf FomoRadar nicht gefundene Namen (BabyPepe, fireant_korea, minebuu,
+frogmanhaha, 397397, kyle) werden vorerst nicht aufgenommen. Erste aufgenommene Wallet: tibbiracer.

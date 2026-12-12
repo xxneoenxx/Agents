@@ -984,9 +984,11 @@ class DailyReportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             state = AlertState(os.path.join(tmp, "state.json"))
             cfg = {"daily_report_hour": 21}
-            evening = time.mktime((2026, 12, 4, 21, 5, 0, 0, 0, -1))
+            # Datum relativ zu heute: das Alarm-Gedächtnis verwirft Einträge, die älter als 7 Tage sind
+            y = time.localtime(time.time() - 86400)
+            evening = time.mktime((y.tm_year, y.tm_mon, y.tm_mday, 21, 5, 0, 0, 0, -1))
             self.assertIsNone(daily_report_due(state, cfg, now=evening - 3600))
-            self.assertEqual(daily_report_due(state, cfg, now=evening), "2026-12-04")
+            self.assertEqual(daily_report_due(state, cfg, now=evening), time.strftime("%Y-%m-%d", y))
             self.assertIsNone(daily_report_due(state, cfg, now=evening + 600))
             self.assertIsNone(daily_report_due(state, {"daily_report_hour": None}, now=evening + 86400))
 
