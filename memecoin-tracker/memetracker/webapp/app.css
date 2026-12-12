@@ -180,7 +180,7 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--safe-bott
 .disclaimer { color: var(--muted); font-size: 12px; text-align: center; margin: 22px 8px 0; }
 
 /* Tab-Leiste */
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr);
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--tab); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
   border-top: 1px solid var(--line); padding: 6px 4px calc(var(--safe-bottom) + 6px); }
 .tabs a { display: grid; justify-items: center; gap: 2px; text-decoration: none; color: var(--muted); font-size: 10.5px;
@@ -254,3 +254,7 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--safe-bott
 .hist { margin: 4px 0 10px; padding-left: 18px; font-size: 13.5px; }
 .hist li { margin: 2px 0; }
 
+
+.seg.wide { display: flex; margin: 12px 0 4px; }
+.seg.wide button { flex: 1; }
+.setting .right { text-align: right; display: grid; gap: 2px; }

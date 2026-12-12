@@ -188,10 +188,11 @@ function render() {
   const tab = r.name === 'token' ? (r.args[2] === 'b' ? 'bilanz' : r.args[2] === 'p' ? 'pruefen' : 'signale') : r.name;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
   $('#back').hidden = r.name !== 'token';
-  const titles = { signale: 'Signale', pruefen: 'Token prüfen', bilanz: 'Bilanz', einstellungen: 'Einstellungen' };
+  const titles = { signale: 'Signale', pruefen: 'Token prüfen', bilanz: 'Bilanz', auto: 'Auto-Trader (Papier)', einstellungen: 'Einstellungen' };
   if (r.name === 'token') view.innerHTML = viewToken(r.args[0], r.args[1]);
   else if (r.name === 'pruefen') view.innerHTML = viewCheck();
   else if (r.name === 'bilanz') view.innerHTML = viewBilanz();
+  else if (r.name === 'auto') view.innerHTML = viewAuto();
   else if (r.name === 'einstellungen') view.innerHTML = viewSettings();
   else view.innerHTML = viewSignals();
   if (r.name !== 'token') $('#title').textContent = titles[r.name] || 'Signale';
@@ -733,6 +734,79 @@ async function loadBilanz() {
 }
 
 // ---------------------------------------------------------------------------
+// Auto-Trader (Papier)
+// ---------------------------------------------------------------------------
+const SRC_NAMES = {
+  fomo: 'Fomo-Trader', 'fomo-konsens': 'Fomo-Konsens (2+ Fomo-Trader)', 'fomo-neu': 'Fomo-Ranglisten (neu)',
+  konsens3: 'Konsens (3+ Wallets)', konsens: 'Konsens (2+ Wallets)', 'frueh-konsens': 'Frühkäufer-Konsens',
+  vorauswahl: 'Vorauswahl-Wallets', bot: 'Bot-Kaufsignale', 'alle-kol': 'Jeder Wallet-Kauf (Vergleich)',
+};
+const srcName = (s) => SRC_NAMES[s] || s;
+function eur(x) {
+  if (x == null) return '–';
+  return `${x > 0 ? '+' : ''}${x.toFixed(2).replace('.', ',')} €`;
+}
+function hhmm(ts) {
+  return ts ? new Date(ts * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
+}
+
+async function loadAuto() {
+  try { S.auto = await api('/api/autotrader'); } catch (e) { if (!handleError(e)) S.auto = { error: e.message }; }
+  if (route().name === 'auto') render();
+}
+
+function viewAuto() {
+  if (!S.auto) { setTimeout(loadAuto, 0); return '<div class="empty">Lade den Auto-Trader …</div>'; }
+  const a = S.auto;
+  if (a.error) return `<div class="callout warn">${esc(a.error)}</div>`;
+  if (!a.enabled) {
+    return `<div class="callout info">Der Auto-Trader ist aus. Er startet mit dem Server, wenn in <code>config.json</code> unter
+      <code>"autotrader"</code> der Wert <code>"enabled": true</code> steht (Standard). Danach den Server neu starten.</div>`;
+  }
+  const pol = store.get('autoPol', 'nachziehen');
+  const P = a.policies[pol] || { total: { n: 0 }, sources: [] };
+  const T = P.total;
+  const D = (a.day || {})[pol] || { n: 0 };
+  const run = a.running || {};
+  const dot = (on) => `<span class="badge ${on ? 's-BUY' : 's-AVOID'}">${on ? 'läuft' : 'aus'}</span>`;
+  const groups = Object.entries((a.wallets || {}).groups || {}).map(([g, n]) => `${esc(g)} ${n}`).join(' · ');
+  const rows = P.sources.map((r) => `
+    <div class="setting"><div><b>${esc(srcName(r.src))}</b><small>${r.n} Trades · ${r.wins} im Plus</small></div>
+      <div class="right"><b class="${cls(r.sum_eur)}">${esc(eur(r.sum_eur))}</b><small class="${cls(r.avg)}">Ø ${esc(pct(r.avg))}</small></div></div>`).join('');
+  const open = (a.open || []).map((o) => `
+    <div class="setting"><div><b>$${esc(o.name || (o.mint || '').slice(0, 6))}</b><small>${esc(srcName(o.src))} · seit ${esc(ago(o.entry_ts).replace('vor ', ''))}</small></div>
+      <a class="btn secondary" href="#/token/solana/${encodeURIComponent(o.mint)}">Ansehen</a></div>`).join('');
+  const recent = (a.recent || []).map((t) => `
+    <div class="setting"><div><b>$${esc(t.name || t.mint.slice(0, 6))}</b><small>${esc(hhmm(t.entry_ts))} · ${esc(srcName(t.src))}${t.peak != null ? ` · Hoch ${esc(pct(t.peak * 100))}` : ''}</small></div>
+      <b class="${cls(t[pol])}">${esc(pct(t[pol]))}</b></div>`).join('');
+  return `
+    <div class="callout info">Papiermodus: Der Auto-Trader kauft nichts echt. Er rechnet jeden erkannten Kauf der beobachteten
+      Wallets mit echten Jupiter-Kursen und ${esc(String(a.stake_eur).replace('.', ','))} € Einsatz nach. Er läuft nur, solange dein Laptop an ist.</div>
+    <div class="seg wide"><button data-autopol="nachziehen" class="${pol === 'nachziehen' ? 'on' : ''}">Hauptregel „nachziehen“</button><button data-autopol="schwung" class="${pol === 'schwung' ? 'on' : ''}">„schwung“</button></div>
+    <div class="grid4">
+      <div class="tile"><span>Trades</span><b>${T.n}</b></div>
+      <div class="tile"><span>Ø je Trade</span><b class="${cls(T.avg)}">${esc(pct(T.avg))}</b></div>
+      <div class="tile"><span>Summe</span><b class="${cls(T.sum_eur)}">${esc(Math.abs(T.sum_eur || 0) >= 100
+        ? `${T.sum_eur > 0 ? '+' : ''}${Math.round(T.sum_eur)} €` : eur(T.sum_eur))}</b></div>
+      <div class="tile"><span>Im Plus</span><b>${T.n ? Math.round((T.wins / T.n) * 100) : 0} %</b></div>
+    </div>
+    <p class="note">Jeder Coin einmal (in 2 h). Letzte 24 h: ${D.n} Trades, ${esc(eur(D.sum_eur))}. Seit ${esc(hhmm(a.since))}.</p>
+    <h3 class="section-title">Nach Quelle</h3>
+    <div class="panel">${rows || '<p class="note">Noch keine abgeschlossenen Trades. Der erste Kauf kommt, sobald eine beobachtete Wallet kauft.</p>'}</div>
+    <h3 class="section-title">Offen (${(a.open || []).length})</h3>
+    <div class="panel">${open || '<p class="note">Gerade keine offene Position.</p>'}</div>
+    <h3 class="section-title">Letzte Trades</h3>
+    <div class="panel">${recent || '<p class="note">Noch keine.</p>'}</div>
+    <h3 class="section-title">Status</h3>
+    <div class="panel">
+      <div class="setting"><div><b>Wallet-Beobachtung</b><small>${(a.wallets || {}).total || 0} Wallets · ${groups}</small></div>${dot(run.kol)}</div>
+      <div class="setting"><div><b>Auto-Trader</b><small>${a.started ? `gestartet ${esc(ago(a.started))}` : '–'}${a.restarts ? ` · ${a.restarts}× neu gestartet` : ''}</small></div>${dot(run.auto)}</div>
+    </div>
+    <div class="callout warn">Keine Anlageberatung. Bisher ist keine Quelle als dauerhaft profitabel bewiesen; die Prüfung nach
+      den vorab festgelegten Regeln kommt am 16. und 23.12.</div>`;
+}
+
+// ---------------------------------------------------------------------------
 // Push-Benachrichtigungen
 // ---------------------------------------------------------------------------
 function b64ToBytes(b64) {
@@ -993,9 +1067,12 @@ document.addEventListener('toggle', (e) => {
 }, true);
 
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-filter],[data-copy],[data-recheck],[data-action],[data-min]');
+  const el = e.target.closest('[data-filter],[data-copy],[data-recheck],[data-action],[data-min],[data-autopol]');
   if (!el) return;
-  if (el.dataset.filter) {
+  if (el.dataset.autopol) {
+    store.set('autoPol', el.dataset.autopol);
+    render();
+  } else if (el.dataset.filter) {
     S.filter = el.dataset.filter;
     store.set('filter', S.filter);
     render();
@@ -1039,7 +1116,7 @@ document.addEventListener('error', (e) => {
   if (img && img.tagName === 'IMG' && img.hasAttribute('data-fallback')) img.remove();
 }, true);
 
-$('#refresh').addEventListener('click', () => loadSignals());
+$('#refresh').addEventListener('click', () => { loadSignals(); if (route().name === 'auto') loadAuto(); });
 $('#back').addEventListener('click', () => {
   const r = route();
   if (history.length > 1) history.back();
@@ -1065,5 +1142,9 @@ if ('serviceWorker' in navigator) {
 render();
 loadSignals({ quiet: true });
 syncPush();
-setInterval(() => { if (document.visibilityState === 'visible') loadSignals({ quiet: true }); }, 30000);
+setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  loadSignals({ quiet: true });
+  if (route().name === 'auto') loadAuto();
+}, 30000);
 setInterval(() => { if (document.visibilityState === 'visible') { updateStatus(); tickBuyWindows(); } }, 1000);

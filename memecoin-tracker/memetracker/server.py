@@ -290,6 +290,7 @@ class AppContext:
         self.scanning = False
         self.last_error: Optional[str] = None
         self.next_scan_at: Optional[float] = None
+        self.paper = None   # Auto-Trader (Papier), setzt der Server-Start (papertrader.PaperTrader)
         self.payload: Dict[str, Any] = {"generated_at": None, "stats": {}, "tokens": []}
         self._check_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
         self._check_slots = threading.Semaphore(2)
@@ -591,6 +592,8 @@ def scan_loop(ctx: AppContext, telegram: bool, on_result: Callable[[ScanResult],
             result = ctx.scanner.scan()
             update_news(ctx.news, result, say)
             ctx.wallets.update(result.evaluations, say=say)
+            if ctx.paper is not None:
+                ctx.paper.record_signals(result.evaluations)
             ctx.recorder.start()
             ctx.recorder.record(result)
             ctx.set_payload(build_payload(result, ctx.news))
@@ -753,6 +756,8 @@ def make_handler(ctx: AppContext):
                 self.send_json(200, ctx.bilanz())
             elif path == "/api/journal":
                 self.send_json(200, ctx.journal_summary())
+            elif path == "/api/autotrader":
+                self.send_json(200, ctx.paper.summary() if ctx.paper is not None else {"enabled": False})
             elif path == "/api/push/key":
                 self.send_json(200, {"available": ctx.push.available, "reason": ctx.push.reason,
                                      "publicKey": ctx.push.public_key})

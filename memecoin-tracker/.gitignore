@@ -22,3 +22,5 @@ __pycache__/
 *.pyc
 .venv/
 tools/caller/obs/*.json
+# Auto-Trader (Papier) aus dem Server
+autotrader_daten/

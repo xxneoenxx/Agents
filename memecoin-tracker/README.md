@@ -9,6 +9,18 @@ Begründung aus. Ob du kaufst, entscheidest du: Die Contract-Adresse kopieren un
 Push-Benachrichtigungen bei neuen Kaufsignalen. Die Einrichtung steht im Abschnitt
 [iPhone-App](#iphone-app-mit-push-benachrichtigungen).
 
+**Neu seit dem 12. Dezember** (Server einmal neu starten):
+- **Auto-Trader in der App (Reiter „Auto“):** Der Server startet die Beobachtung von rund 350 KOL- und Fomo-Wallets
+  und den Auto-Trader im Papiermodus mit. Die App zeigt das Ergebnis je Quelle, offene Positionen und die letzten
+  Trades. Kein echtes Geld; er läuft nur, solange der Rechner an ist. Abschalten: in `config.json` unter
+  `"autotrader"` den Wert `"enabled": false` setzen.
+- **Push repariert:** Ohne eigene Absender-Adresse (`server.push_contact`) weist sich der Server bei Apple jetzt mit
+  seiner HTTPS-Adresse aus; den Platzhalter `example.org` hat Apple abgelehnt. Die App meldet das iPhone beim Öffnen
+  automatisch neu an, wenn nötig, und zeigt unter Einstellungen → „Letzte Zustellung“, ob Apple die Mitteilung
+  angenommen hat oder mit welchem Fehler nicht.
+- **Beim Aktualisieren nicht löschen:** `.memetracker_server.json` (Zugangsschlüssel und Push-Schlüssel),
+  `push_subscriptions.json`, `config.json` und `autotrader_daten/`. Neue Dateien einfach darüber kopieren.
+
 **Neu seit dem 4. Dezember** (nach dem Update den Server einmal neu starten, die App aktualisiert sich selbst):
 
 - **Sicherer:** Rug-Risiko-Ampel, Sperre für verdächtig gleichmäßig verteilte Coins (FLAT), mindestens 1.000

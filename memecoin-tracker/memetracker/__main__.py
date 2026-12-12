@@ -262,6 +262,8 @@ def cmd_server(args, cfg) -> int:
     scanner = Scanner(cfg)
     push = PushManager(cfg, secret)
     ctx = AppContext(cfg, scanner, push, secret["access_key"], interval)
+    from .papertrader import PaperTrader
+    ctx.paper = PaperTrader(cfg)
     try:
         httpd = create_server(ctx, host, port)
     except OSError as exc:
@@ -300,6 +302,8 @@ def cmd_server(args, cfg) -> int:
         print_stats(result.stats, c)
         print_table(result.evaluations, c, show_all=False, limit=args.limit)
 
+    if ctx.paper.start():
+        print(f"  Auto-Trader:       läuft (Papier, kein echtes Geld) · Daten in {ctx.paper.folder}")
     loop = threading.Thread(target=scan_loop, daemon=True, args=(ctx, telegram, on_result, say))
     loop.start()
     try:
@@ -308,6 +312,7 @@ def cmd_server(args, cfg) -> int:
         print(c("\nBeendet.", "90"))
     finally:
         ctx.stop.set()
+        ctx.paper.stop()
         httpd.server_close()
     return 0
 

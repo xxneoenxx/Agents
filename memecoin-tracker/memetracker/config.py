@@ -208,6 +208,11 @@ DEFAULTS: Dict[str, Any] = {
         "public_url": "",             # z. B. https://mein-pc.tail1234.ts.net (nur für den Installations-Link)
         "push_contact": "mailto:memeradar@example.org",  # Kontakt im VAPID-Token; Platzhalter -> eigene HTTPS-Adresse
     },
+    # --- Auto-Trader (Papier) in der App: KOL-/Fomo-Wallets beobachten und jeden Kauf mit echten Kursen nachrechnen ---
+    "autotrader": {
+        "enabled": True,              # startet mit dem Server: Wallet-Beobachtung + Auto-Trader, kein echtes Geld
+        "folder": "autotrader_daten",  # Daten (Trades, Bestände, Logs)
+    },
     "json_report": "signale.json",
     "push_subscriptions": "push_subscriptions.json",
     "server_secrets": ".memetracker_server.json",
