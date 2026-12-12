@@ -154,3 +154,14 @@ frogmanhaha, 397397, kyle) werden vorerst nicht aufgenommen. Erste aufgenommene 
 Ergänzung 12.12. 08:00 UTC: Fomo-Käufe führt ein eigenes Fomo-Konto aus, ohne Unterschrift der Nutzer-Wallet. Das
 Werkzeug prüft deshalb auch die Besitzer der Token-Bestände, die sich in einer Fomo-Transaktion ändern. An den
 Kriterien ändert das nichts.
+
+### Nachtrag 12.12.2026 11:00 UTC: Variante „alle Fomo-Quellen, jeder Coin einmal“ (nachträglich berechnet)
+
+Beobachtung (12.12. 09:35–09:54 UTC): unipcs, leo und frankdegods kauften innerhalb von 20 Minuten dieselben 4 frischen
+Coins (Pools 5–6k $). Alle stiegen in Minuten um rund 150 %. Die Quellen „fomo“, „fomo-konsens“ und „fomo-neu“ zählten
+dieselben 4 Coins dreifach (12 Trades). Damit die Fomo-Ergebnisse nicht durch solche Häufungen größer wirken, als sie für
+einen echten Käufer wären, kommt eine zusätzliche Variante dazu: „fomo-alle“ = Vereinigung von „fomo“, „fomo-konsens“ und
+„fomo-neu“, jeder Coin höchstens einmal in 2 Stunden (der erste Einstieg zählt), mit „nachziehen“ und „schwung“.
+Berechnet aus den Papier-Trades, der Bot bleibt unverändert. Es zählen nur Einstiege ab diesem Zeitpunkt, mit denselben
+Kriterien wie Teil A. Beim Zwischenstand wird für die Fomo-Quellen zusätzlich angegeben, wie viele verschiedene Coins
+hinter den Trades stehen.
