@@ -39,6 +39,8 @@ NET_FEE_SOL = 0.0001          # Netzwerk + Priority-Gebühr für Kauf und Verkau
 MIN_USD, MIN_LIQ = 50.0, 3_000.0   # Auswertung zusätzlich getrennt nach Liquidität ab 10.000 $
 MAX_IMPACT = 0.05             # mehr als 5 % Preis-Auswirkung beim Kauf: nicht handeln
 LOCK_S = 7200
+NO_MIN_USD = {"fomo-roh"}          # Zusatzvariante ohne Mindestkauf der Wallet (Nachtrag 12.12. 14:15 UTC)
+NOT_IN_ALL = {"fomo-roh"}          # zählt nicht in die Gesamtwertung "alle"
 CONSENSUS_S = 1800
 DELAY_S = 10
 
@@ -195,6 +197,8 @@ class Trader:
                 out.append({**info, "src": "fomo"})
             if group(w) == "fomo-neu":
                 out.append({**info, "src": "fomo-neu"})     # Fomo-Ranglisten vom 12.12. (Nachtrag), eigene Quelle
+            if group(w) in ("fomo", "fomo-neu"):
+                out.append({**info, "src": "fomo-roh"})     # Nachtrag 12.12. 14:15: ohne 50-$-Mindestkauf, nicht in "alle"
             rec =[x for x in self.state["recent"].get(m, []) if e["ts"] - x[0] <= CONSENSUS_S and x[1] != w]
             others = {x[1] for x in rec}
             if others:
@@ -233,7 +237,7 @@ class Trader:
             why = "kein Jupiter-Preis"
         elif pr["liq"] < MIN_LIQ:
             why = f"Liquidität {pr['liq']:.0f} $"
-        elif c.get("tokens") is not None and c["tokens"] * pr["usd"] < MIN_USD:
+        elif c.get("tokens") is not None and c["src"] not in NO_MIN_USD and c["tokens"] * pr["usd"] < MIN_USD:
             why = f"Kauf der Wallet nur {c['tokens'] * pr['usd']:.0f} $"
         stake_sol = STAKE_EUR * EUR_USD / self.sol_usd if self.sol_usd else 0
         q = None if why else self.jup.quote(SOL, c["mint"], int(stake_sol * 1e9))

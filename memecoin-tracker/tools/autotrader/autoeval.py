@@ -13,6 +13,7 @@ import statistics
 import time
 
 STAKE_EUR = 15.0
+NOT_IN_ALL = {"fomo-roh"}   # Zusatzvarianten, die nicht in "alle" zählen (Nachtrag 12.12. 14:15 UTC)
 
 
 def ci(xs, n=3000):
@@ -59,6 +60,8 @@ def main() -> None:
         # "alle": jeder Coin nur einmal (erster Einstieg je Coin und 2 h), auch wenn ihn mehrere Quellen meldeten
         firsts, seen = set(), {}
         for t in sorted(trades, key=lambda t: t["entry_ts"]):
+            if t["src"] in NOT_IN_ALL:      # Zusatzvarianten (z. B. fomo-roh) zählen nicht in "alle"
+                continue
             if t["entry_ts"] >= seen.get(t["mint"], 0):
                 seen[t["mint"]] = t["entry_ts"] + 7200
                 firsts.add(t["id"])

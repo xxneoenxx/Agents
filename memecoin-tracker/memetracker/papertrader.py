@@ -24,6 +24,7 @@ VORAUSWAHL = os.path.join(ROOT, "tools", "kol", "vorauswahl_10-12.json")
 POLICIES = ("nachziehen", "schwung")       # Hauptregel und beste andere Ausstiegsregel (Stand 12.12.)
 STAKE_EUR = 15.0
 DEDUPE_S = 7200                            # "alle": jeder Coin höchstens einmal in 2 Stunden
+NOT_IN_ALL = {"fomo-roh"}                  # Zusatzvarianten, die nicht in die Gesamtwertung zählen
 
 
 def read_jsonl(path: str, limit_bytes: int = 20_000_000) -> List[Dict[str, Any]]:
@@ -46,6 +47,7 @@ def read_jsonl(path: str, limit_bytes: int = 20_000_000) -> List[Dict[str, Any]]
 
 
 def dedupe(trades: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    trades = [t for t in trades if t.get("src") not in NOT_IN_ALL]
     last: Dict[str, float] = {}
     out = []
     for t in sorted(trades, key=lambda t: t.get("entry_ts", 0)):

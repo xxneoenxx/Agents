@@ -740,6 +740,7 @@ const SRC_NAMES = {
   fomo: 'Fomo-Trader', 'fomo-konsens': 'Fomo-Konsens (2+ Fomo-Trader)', 'fomo-neu': 'Fomo-Ranglisten (neu)',
   konsens3: 'Konsens (3+ Wallets)', konsens: 'Konsens (2+ Wallets)', 'frueh-konsens': 'Frühkäufer-Konsens',
   vorauswahl: 'Vorauswahl-Wallets', bot: 'Bot-Kaufsignale', 'alle-kol': 'Jeder Wallet-Kauf (Vergleich)',
+  'fomo-roh': 'Fomo ohne Mindestkauf (Test)',
 };
 const srcName = (s) => SRC_NAMES[s] || s;
 function eur(x) {

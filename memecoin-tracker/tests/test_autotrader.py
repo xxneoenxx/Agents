@@ -76,6 +76,37 @@ class SourceTest(unittest.TestCase):
             self.assertEqual(srcs.count("fomo-neu"), 2)
             self.assertNotIn("fomo", srcs)
             self.assertNotIn("fomo-konsens", srcs)
+            self.assertEqual(srcs.count("fomo-roh"), 2)     # Zusatzvariante (Nachtrag 12.12. 14:15 UTC)
+
+    def test_fomo_roh_skips_min_buy_only(self):
+        """fomo-roh nimmt auch kleine Fomo-Käufe, die übrigen Quellen behalten den 50-$-Mindestkauf."""
+        class Jup:
+            def prices(self, mints):
+                return {m: {"usd": 1.0, "liq": 8000.0} for m in mints}
+
+            def quote(self, a, b, amount):
+                return {"outAmount": "1000", "priceImpactPct": "0.01"}
+        with tempfile.TemporaryDirectory() as d:
+            kol, pt, out = (os.path.join(d, x) for x in ("kol", "pt", "out"))
+            for x in (kol, pt, out):
+                os.makedirs(x)
+            json.dump({}, open(os.path.join(kol, "wallets.json"), "w"))
+            t = Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True))
+            t.jup, t.sol_usd = Jup(), 150.0
+            now = time.time()
+            for src in ("fomo", "fomo-roh"):
+                t.enter({"ts": now, "mint": "M", "wallet": "A", "src": src, "tokens": 20}, now)   # Kauf 20 $
+            self.assertEqual([p["src"] for p in t.state["open"].values()], ["fomo-roh"])
+            t.skip_f.flush()
+            skipped = [json.loads(l) for l in open(os.path.join(out, "skipped.jsonl"))]
+            self.assertEqual([(r["src"], r["why"]) for r in skipped], [("fomo", "Kauf der Wallet nur 20 $")])
+
+
+class NotInAllTest(unittest.TestCase):
+    def test_fomo_roh_not_in_total(self):
+        from memetracker.papertrader import dedupe
+        trades = [{"src": "fomo-roh", "mint": "X", "entry_ts": 1}, {"src": "konsens", "mint": "Y", "entry_ts": 2}]
+        self.assertEqual([t["src"] for t in dedupe(trades)], ["konsens"])
 
 if __name__ == "__main__":
     unittest.main()

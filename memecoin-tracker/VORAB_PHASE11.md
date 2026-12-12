@@ -165,3 +165,19 @@ einen echten Käufer wären, kommt eine zusätzliche Variante dazu: „fomo-alle
 Berechnet aus den Papier-Trades, der Bot bleibt unverändert. Es zählen nur Einstiege ab diesem Zeitpunkt, mit denselben
 Kriterien wie Teil A. Beim Zwischenstand wird für die Fomo-Quellen zusätzlich angegeben, wie viele verschiedene Coins
 hinter den Trades stehen.
+
+### Nachtrag 12.12.2026 14:15 UTC: Zusatzvariante „fomo-roh“ (Fomo-Käufe ohne 50-$-Mindestkauf)
+
+Beobachtung (Daten bis 12.12. 14:00 UTC): Die Fomo-Quellen sind bisher die einzigen klar positiven (fomo 44 Trades
+Ø +42,5 %, fomo-konsens 18 Trades Ø +77,9 %, fomo-neu 4 Trades Ø +91,9 %, Hauptregel). Von den Fomo-Signalen wurden
+aber 17 übersprungen, weil der Kauf der Wallet unter 50 $ lag, 12 wegen zu wenig Liquidität, 5 ohne Jupiter-Preis und
+1 wegen zu hoher Preis-Auswirkung. Fomo-Trader kaufen oft kleine Beträge. Ob der 50-$-Filter bei ihnen gute Trades
+wegfiltert, ist offen.
+
+Zusätzliche Quelle, kein Ersatz: „fomo-roh“ = jeder erkannte Kauf eines neuen Coins durch eine Wallet der Gruppen „fomo“
+oder „fomo-neu“, ohne den Mindestkauf von 50 $. Alle anderen Filter bleiben gleich (Liquidität mind. 3.000 $,
+Preis-Auswirkung höchstens 5 %, je Coin 1× pro 2 h), ebenso die Ausstiegsregeln. „fomo-roh“ zählt nicht in die
+Gesamtwertung „alle“, damit diese vergleichbar bleibt. Die Quellen „fomo“, „fomo-konsens“ und „fomo-neu“ bleiben
+unverändert. Es zählen nur Einstiege ab dem ersten Auto-Trader-Abschnitt mit dem neuen Code (Neustart nach 14:15 UTC,
+genauer Zeitpunkt in auto/chunks.txt). Bewertet wird mit denselben Kriterien wie Teil A. Beim Zwischenstand wird
+zusätzlich angegeben, wie viele „fomo-roh“-Trades einen Wallet-Kauf unter 50 $ hatten und wie diese abschnitten.
