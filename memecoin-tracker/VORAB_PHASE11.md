@@ -123,3 +123,15 @@ einmal. Sie wird mit „nachziehen“ und mit „schwung“ ausgewiesen. Berechn
 unverändert. Es zählen nur Einstiege ab diesem Zeitpunkt, mit denselben Kriterien wie Teil A (mindestens 50 Trades,
 Ø > 0, untere Grenze des Vertrauensbereichs > −3 %, ohne den besten Trade nicht negativ). Die bisherigen Zahlen, aus
 denen die Idee stammt, zählen nicht mit.
+
+### Nachtrag 12.12.2026 04:10 UTC: „alle-kol“ nach Wallet-Gruppe und Variante „ohne kolscan“ (nachträglich berechnet)
+
+Beobachtung im Zwischenstand (Daten bis 12.12. 03:50 UTC, Hauptregel, Quelle „alle-kol“, Gruppe laut wallets.json):
+Die Verluste kommen vor allem aus den Wallets der kolscan-Rangliste (510 Trades, zusammen −655 €, nachts Ø −10,5 %).
+Die selbst gefundenen Frühkäufer von Gewinner-Coins lagen im Plus (195 Trades, +133 €), Radar-Wallets leicht im Minus
+(287 Trades, −121 €). Die Nacht vom 11. auf den 12.12. war die bisher schlechteste (303 Trades, Ø −10,6 %), vor allem in
+Pools unter 10.000 $ Liquidität. Ab diesem Zeitpunkt wird „alle-kol“ zusätzlich je Wallet-Gruppe (kolscan, radar,
+fomo, fruehkaeufer) ausgewiesen. Dazu kommt eine zusätzliche Variante, kein Ersatz: „alle-kol ohne kolscan-Wallets“,
+jeder Coin einmal, mit „nachziehen“ und „schwung“. Berechnet wird sie aus den Papier-Trades, der Bot bleibt unverändert.
+Es zählen nur Einstiege ab diesem Zeitpunkt, mit denselben Kriterien wie Teil A. Die bisherigen Zahlen, aus denen die
+Idee stammt, zählen nicht mit.
