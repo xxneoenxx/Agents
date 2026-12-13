@@ -208,3 +208,17 @@ Einstiege vom 12.12. 16:00:00 bis 19:49:59 UTC (17:00 bis 20:50 Uhr deutscher Ze
 „nachziehen“ und „schwung“. Zum Vergleich: alle Quellen im selben Zeitraum, beides zusätzlich mit dem Plan des
 Nutzers (höchstens 4 Positionen gleichzeitig, je 15 €). „fomo-roh“ wird getrennt geführt.
 Das ist ein kurzer Test über rund 4 Stunden. Sein Ergebnis beweist nichts und ändert keine bestehende Regel.
+
+### Nachtrag 13.12.2026 04:00 UTC: Zusatzvariante „Fomo nur 5.000–10.000 $ Liquidität“ (nachträglich berechnet)
+
+Beobachtung (Daten bis 13.12. 03:50 UTC, Fomo-Quellen fomo, fomo-konsens und fomo-neu, jeder Coin einmal, Hauptregel
+„nachziehen“): Der gesamte Fomo-Gewinn kommt aus Pools mit 5.000–10.000 $ Liquidität beim Einstieg: 28 Trades,
+Ø +101,6 %, 22 im Plus, zusammen +427 €. Außerhalb davon lag kein Bereich im Plus: unter 5.000 $ 4 Trades
+(Ø −26,7 %), 10.000–20.000 $ 7 Trades (Ø −11,3 %, keiner im Plus), ab 20.000 $ 9 Trades (Ø −6,6 %).
+Vermutung: Bei 5–10k sind die Coins noch ganz am Anfang, größere Pools haben den Anstieg schon hinter sich.
+Das sind nur 48 Coins und die Idee stammt aus genau diesen Zahlen, sie kann also Zufall sein.
+
+Zusätzliche Variante, kein Ersatz: „Fomo 5–10k“ (Fomo-Quellen wie oben, jeder Coin einmal, nur Einstiege bei
+5.000–9.999 $ Liquidität laut Jupiter) gegen „Fomo übrige“ (alle anderen Fomo-Einstiege), jeweils mit „nachziehen“
+und „schwung“. Berechnet aus den Papier-Trades, Bot und Auto-Trader bleiben unverändert. Es zählen nur Einstiege ab
+13.12.2026 04:00:00 UTC (1797134400), mit denselben Kriterien wie Teil A. Die Zahlen oben zählen nicht mit.
