@@ -222,3 +222,35 @@ Zusätzliche Variante, kein Ersatz: „Fomo 5–10k“ (Fomo-Quellen wie oben, j
 5.000–9.999 $ Liquidität laut Jupiter) gegen „Fomo übrige“ (alle anderen Fomo-Einstiege), jeweils mit „nachziehen“
 und „schwung“. Berechnet aus den Papier-Trades, Bot und Auto-Trader bleiben unverändert. Es zählen nur Einstiege ab
 13.12.2026 04:00:00 UTC (1797134400), mit denselben Kriterien wie Teil A. Die Zahlen oben zählen nicht mit.
+
+### Nachtrag 13.12.2026 16:40 UTC: Zusatzvariante „migriert“ (Frühsignal frisch migrierter Coins), Nutzerwunsch
+
+Anlass: Der Nutzer möchte Signale früher bekommen (Punch am 13.12.: Pump ab 16:00 Uhr, starkes Signal erst 16:20 Uhr)
+und schlug die Fomo-Tabs „Migriert“ und „Trending“ vor. Fomos eigene Listen sind von hier nicht abrufbar
+(fomo.family im Netz dieser Umgebung gesperrt, keine öffentliche Schnittstelle). Migrationen von pump.fun zu PumpSwap
+erscheinen aber als neue Pools bei GeckoTerminal, die der Tracker schon heute liest (Quelle „gt-neu“).
+
+Vorher geprüft und verworfen (keine Variante): „Ruhephase, dann Ausbruch“. Auf den 30-s-Kursen des Papiertests
+(580 Solana-Coins, 9.–13.12.): 60 min Spanne ≤ 35 %, dann Kurs ≥ 20 % über dem Median und über dem Hoch: 193 Signale,
+Ø −4,8 % (Plan 10 min) bis −8,9 % je Trade bei 2 % Kosten. Bei 111 der 193 stieg der Kurs danach nicht mehr über +10 %.
+Alle 9 geprüften Einstellungen negativ, mit gleichzeitigem Wallet-Kauf nicht besser.
+
+Rückblick „frisch migriert“ (Daten 9.–13.12., Einstieg beim ersten Auftauchen im Tracker, Kosten 5 % je Trade):
+178 Coins mit PumpSwap-Pool ≤ 30 min alt und ≥ 5.000 $ Liquidität. Plan (+50 %/−25 %, 10 min): Ø +7,2 %
+(95-%-Spanne −0,3 … +15,0 %), Ziel 59×, Stopp 63×; mit 60 min Haltezeit Ø +11,3 %. Einstieg 60 s später: Ø +5,0 %,
+120 s später: Ø −0,6 %. Pool 0–10 min alt: 143 Coins, Ø +7,8 %; 10–30 min: 35 Coins, Ø +4,6 %. 4 von 5 Tagen im Plus.
+Die Idee stammt aus diesen Zahlen, sie zählen nicht mit.
+
+Zusätzliche Quelle im Papier-Auto-Trader, kein Ersatz: „migriert“. Kandidat ist eine neue Zeile des Papiertests
+(beobachtungen.jsonl) mit einem Solana-Coin, Börse PumpSwap, Pool beim Auftauchen höchstens 10 Minuten alt
+(Zeitpunkt der Zeile minus Pool-Erstellung), Liquidität laut Tracker mindestens 5.000 $; die Zeile darf beim Einlesen
+höchstens 120 s alt sein. Danach gelten die üblichen Filter des Auto-Traders (Jupiter-Liquidität ≥ 3.000 $,
+Preis-Auswirkung ≤ 5 %, je Coin 1× in 2 h). Kein Sicherheitsfilter, wie im Rückblick. Gerechnet mit allen vier
+Ausstiegsregeln; Hauptregel dieser Variante ist „fest50“ (= Plan des Nutzers: +50 %, −25 %, nach 10 min raus),
+daneben „nachziehen“. „migriert“ zählt nicht in „alle“ und ändert keine bestehende Quelle oder Regel.
+Es zählen Einstiege ab 13.12.2026 17:30:00 UTC (1797183000), der Code greift ab dem nächsten Neustart des Auto-Traders.
+
+Bewertung am 16.12. (Zwischenstand) und spätestens 23.12. (Schluss), jeder Coin einmal, Regel „fest50“:
+bestätigt, wenn mindestens 40 Trades vorliegen, Ø > 0 % und die untere Grenze der 95-%-Spanne > 0 %;
+„nicht widerlegt, weiter testen“, wenn Ø > 0 % aber die Spanne 0 einschließt; verworfen bei Ø ≤ 0 %.
+Ein Push in der App folgt nur, wenn der Nutzer es ausdrücklich will, und dann als „Test, noch nicht bewiesen“ markiert.
