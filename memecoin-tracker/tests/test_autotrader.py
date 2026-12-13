@@ -102,11 +102,55 @@ class SourceTest(unittest.TestCase):
             self.assertEqual([(r["src"], r["why"]) for r in skipped], [("fomo", "Kauf der Wallet nur 20 $")])
 
 
+class MigratedTest(unittest.TestCase):
+    """Quelle "migriert" (Nachtrag 13.12. 16:40 UTC): frisch zu PumpSwap migrierte Coins."""
+
+    @staticmethod
+    def row(now, key="solana:M", dex="pumpswap", pool_age=120, liq=9000, row_age=5, signal=None):
+        ts = now - row_age
+        return {"ts": ts, "key": key, "signal": signal, "stage": "rejected",
+                "market": {"dex": dex, "created_at_ms": (ts - pool_age) * 1000, "liquidity_usd": liq,
+                           "symbol": "JEMO"}}
+
+    def test_rule(self):
+        from autotrader import migrated
+        now = time.time()
+        self.assertTrue(migrated(self.row(now), now))
+        self.assertTrue(migrated(self.row(now, pool_age=599), now))
+        self.assertFalse(migrated(self.row(now, pool_age=601), now))           # Pool älter als 10 min
+        self.assertFalse(migrated(self.row(now, liq=4999), now))               # zu wenig Liquidität
+        self.assertFalse(migrated(self.row(now, dex="pumpfun"), now))          # noch auf der Bonding-Curve
+        self.assertFalse(migrated(self.row(now, key="base:0xM"), now))         # nur Solana
+        self.assertFalse(migrated(self.row(now, row_age=121), now))            # zu spät eingelesen
+        self.assertFalse(migrated({"ts": now, "key": "solana:M", "market": {"dex": "pumpswap"}}, now))
+
+    def test_candidate_from_paper_test_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            kol, pt, out = (os.path.join(d, x) for x in ("kol", "pt", "out"))
+            for x in (kol, pt, out):
+                os.makedirs(x)
+            json.dump({}, open(os.path.join(kol, "wallets.json"), "w"))
+            now = time.time()
+            with open(os.path.join(pt, "beobachtungen.jsonl"), "w") as f:
+                f.write(json.dumps(self.row(now)) + "\n")
+                f.write(json.dumps(self.row(now, key="solana:OLD", pool_age=3600)) + "\n")
+                f.write(json.dumps(self.row(now, key="solana:B", signal="BUY", pool_age=3600, dex="raydium")) + "\n")
+            t = Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True))
+            t.state["offsets"] = {"hold": 0, "obs": 0}
+            got = sorted((c["src"], c["mint"]) for c in t.candidates(now))
+            self.assertEqual(got, [("bot", "B"), ("migriert", "M")])
+
+
 class NotInAllTest(unittest.TestCase):
     def test_fomo_roh_not_in_total(self):
         from memetracker.papertrader import dedupe
         trades = [{"src": "fomo-roh", "mint": "X", "entry_ts": 1}, {"src": "konsens", "mint": "Y", "entry_ts": 2}]
         self.assertEqual([t["src"] for t in dedupe(trades)], ["konsens"])
+
+    def test_migriert_not_in_total(self):
+        from memetracker.papertrader import dedupe
+        trades = [{"src": "migriert", "mint": "X", "entry_ts": 1}, {"src": "fomo", "mint": "Y", "entry_ts": 2}]
+        self.assertEqual([t["src"] for t in dedupe(trades)], ["fomo"])
 
 if __name__ == "__main__":
     unittest.main()

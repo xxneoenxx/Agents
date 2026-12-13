@@ -13,7 +13,7 @@ import statistics
 import time
 
 STAKE_EUR = 15.0
-NOT_IN_ALL = {"fomo-roh"}   # Zusatzvarianten, die nicht in "alle" zählen (Nachtrag 12.12. 14:15 UTC)
+NOT_IN_ALL = {"fomo-roh", "migriert"}   # Zusatzvarianten, die nicht in "alle" zählen (Nachträge 12.12. 14:15 und 13.12. 16:40 UTC)
 
 
 def ci(xs, n=3000):

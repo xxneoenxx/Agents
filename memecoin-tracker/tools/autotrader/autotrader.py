@@ -13,6 +13,8 @@ Kandidaten (Quellen):
   konsens    mind. 2 verschiedene beobachtete Wallets kaufen denselben Coin binnen 30 min (Einstieg bei der 2.)
   Zusätzlich (Nachtrag 10.12.): konsens3 (mind. 3 Wallets), fomo-konsens (mind. 2 Fomo-Trader), frueh-konsens
   (mind. 2 Frühkäufer), alle-kol (jeder erkannte Wallet-Kauf als Vergleich, mit --alle)
+  migriert   (Nachtrag 13.12. 16:40 UTC) frisch zu PumpSwap migrierte Coins: Pool beim ersten Auftauchen im Papiertest
+             höchstens 10 min alt, Liquidität ab 5.000 $; zählt nicht in „alle“
 Filter: Kauf der Wallet mind. 50 $ wert, Pool mind. 3.000 $ Liquidität (Jupiter; ausgewertet auch getrennt ab
 10.000 $), Preis-Auswirkung beim Kauf höchstens 5 %, je Coin und Quelle 1× pro 2 h.
 
@@ -40,9 +42,23 @@ MIN_USD, MIN_LIQ = 50.0, 3_000.0   # Auswertung zusätzlich getrennt nach Liquid
 MAX_IMPACT = 0.05             # mehr als 5 % Preis-Auswirkung beim Kauf: nicht handeln
 LOCK_S = 7200
 NO_MIN_USD = {"fomo-roh"}          # Zusatzvariante ohne Mindestkauf der Wallet (Nachtrag 12.12. 14:15 UTC)
-NOT_IN_ALL = {"fomo-roh"}          # zählt nicht in die Gesamtwertung "alle"
+NOT_IN_ALL = {"fomo-roh", "migriert"}   # zählt nicht in die Gesamtwertung "alle"
 CONSENSUS_S = 1800
 DELAY_S = 10
+# Quelle "migriert" (Nachtrag 13.12. 16:40 UTC): Pool-Alter, Mindest-Liquidität laut Tracker, höchstes Zeilenalter
+MIGRATED_DEX = "pumpswap"
+MIGRATED_MAX_AGE_S, MIGRATED_MIN_LIQ, MIGRATED_MAX_DELAY_S = 600, 5_000.0, 120
+
+
+def migrated(r: Dict[str, Any], now: float) -> bool:
+    """Zeile des Papiertests = frisch zu PumpSwap migrierter Solana-Coin, der noch rechtzeitig gekauft werden kann."""
+    m = r.get("market") or {}
+    created = m.get("created_at_ms")
+    if not str(r.get("key", "")).startswith("solana:") or m.get("dex") != MIGRATED_DEX or not created:
+        return False
+    ts = r.get("ts", 0)
+    return (0 <= ts - created / 1000 <= MIGRATED_MAX_AGE_S and (m.get("liquidity_usd") or 0) >= MIGRATED_MIN_LIQ
+            and now - ts <= MIGRATED_MAX_DELAY_S)
 
 # ---------------------------------------------------------------- Ausstiegsregeln
 # sl: Notbremse (Anteil); base_hold: ohne +arm nach so vielen Sekunden raus; arm: ab hier "Gewinnmodus";
@@ -220,6 +236,9 @@ class Trader:
             if r.get("signal") in ("BUY", "STRONG_BUY") and str(r.get("key", "")).startswith("solana:") \
                     and now - r.get("ts", 0) <= 300:
                 out.append({"ts": r["ts"], "mint": r["key"].split(":", 1)[1], "src": "bot", "signal": r["signal"],
+                            "name": (r.get("market") or {}).get("symbol"), "tokens": None})
+            if migrated(r, now):
+                out.append({"ts": r["ts"], "mint": r["key"].split(":", 1)[1], "src": "migriert",
                             "name": (r.get("market") or {}).get("symbol"), "tokens": None})
         # Konsens-Gedächtnis klein halten
         self.state["recent"] = {m: v for m, v in self.state["recent"].items() if now - v[-1][0] <= CONSENSUS_S}
