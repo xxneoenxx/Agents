@@ -102,6 +102,33 @@ class SourceTest(unittest.TestCase):
             self.assertEqual([(r["src"], r["why"]) for r in skipped], [("fomo", "Kauf der Wallet nur 20 $")])
 
 
+class FastFomoTest(unittest.TestCase):
+    def test_fast_source_takes_recent_fomo_buys_only(self):
+        """fomo-schnell (Nachtrag 14.12. 12:00 UTC): genaue Käufe der Fomo-Wallets aus der schnellen Beobachtung."""
+        with tempfile.TemporaryDirectory() as d:
+            kol, pt, out, fast = (os.path.join(d, x) for x in ("kol", "pt", "out", "fast"))
+            for x in (kol, pt, out, fast):
+                os.makedirs(x)
+            json.dump({"A": {"group": "fomo"}, "B": {"group": "fomo-neu"}, "C": {"group": "radar"}},
+                      open(os.path.join(kol, "wallets.json"), "w"))
+            now = time.time()
+            with open(os.path.join(fast, "trades.jsonl"), "w") as f:
+                for w, kind, age in (("A", "buy", 20), ("B", "buy", 5), ("C", "buy", 5), ("A", "sell", 5),
+                                     ("B", "buy", 900)):
+                    f.write(json.dumps({"ts": now - age, "wallet": w, "mint": "M" + w, "kind": kind,
+                                        "tokens": 100.0}) + "\n")
+            t = Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True,
+                                          schnell=fast))
+            t.state["offsets"] = {"hold": 0, "obs": 0, "schnell": 0}
+            got = sorted((c["src"], c["mint"]) for c in t.candidates(now))
+            self.assertEqual(got, [("fomo-schnell", "MA"), ("fomo-schnell", "MB")])
+
+    def test_fast_source_not_in_total(self):
+        from memetracker.papertrader import dedupe
+        trades = [{"src": "fomo-schnell", "mint": "X", "entry_ts": 1}, {"src": "fomo", "mint": "Y", "entry_ts": 2}]
+        self.assertEqual([t["src"] for t in dedupe(trades)], ["fomo"])
+
+
 class MigratedTest(unittest.TestCase):
     """Quelle "migriert" (Nachtrag 13.12. 16:40 UTC): frisch zu PumpSwap migrierte Coins."""
 

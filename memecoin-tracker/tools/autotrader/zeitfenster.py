@@ -25,7 +25,7 @@ BLOCKS = list(range(24 // BLOCK_H))
 MIN_N = 15                      # so viele Trades braucht ein Block, damit er selbst entscheidet
 MIGRIERT_START = 1797183000     # 13.12.2026 17:30 UTC (Nachtrag 13.12. 16:40 UTC)
 STAKE_EUR = 15.0
-NOT_IN_ALL = {"fomo-roh", "migriert"}
+NOT_IN_ALL = {"fomo-roh", "migriert", "fomo-schnell"}
 
 
 def main_policy(src: str) -> str:

@@ -340,3 +340,31 @@ Offenlegung: Vorher bekannt waren die Ergebnisse von Migriert bis 14.12. 10:53 U
 Adress-Endung (pump/bonk/andere). Diese Aufteilung ist nachträglich angesehen und wird nicht als Regel verwendet.
 Bei 8 rückblickend geprüften Coins lag die Pool-Sperre jeweils bei 100 %. Die Großhalter-Anteile von damals waren
 nicht mehr abrufbar, also habe ich die Grenze nicht an alten Daten ausgerichtet.
+
+### Nachtrag 14.12.2026 12:00 UTC: Fomo-Tag und Quelle „fomo-schnell“ (Nutzerwunsch)
+
+Der Nutzer möchte, dass ich mich für den Rest des 14.12. (bis 0 Uhr deutscher Zeit, 23:00 UTC) nur mit den Fomo-Quellen
+beschäftige. Ziel: mehr Fomo-Trades bekommen. Stehen sie am Ende des Tages mit Trades im Plus, wird als Nächstes daran
+weitergearbeitet.
+
+- **Berichte:** Die Einblicke am 14.12. um 15, 17 und 21 Uhr zeigen nur die Fomo-Quellen (fomo, fomo-konsens, fomo-neu,
+  fomo-schnell). Um 0 Uhr kommt eine Tagesbilanz der Fomo-Quellen für den 14.12. (0–24 Uhr deutscher Zeit). Ab dem
+  15.12. laufen die Einblicke wieder normal.
+- **Andere Quellen:** Sie laufen im Hintergrund unverändert weiter. Die vorab festgelegten Prüfungen (16.12., 23.12.,
+  Zeitfenster-Auswahl am 15.12.) brauchen lückenlose Daten. Der Nutzer bekommt diese Zahlen heute nicht gezeigt.
+- **Neue Quelle „fomo-schnell“:** Eine zweite Wallet-Beobachtung prüft nur die 32 Fomo-Wallets (Gruppen fomo und
+  fomo-neu) und liest nur deren genaue Käufe (`kolwatch.py watch ORDNER --nur-genau --intervall 15 --rate 2`). Eine Runde
+  dauert etwa 20 s statt etwa 4 min. Der Auto-Trader handelt jeden solchen Kauf, der höchstens 10 min alt ist, als Quelle
+  „fomo-schnell“ (`--schnell ORDNER`). Es gelten dieselben Filter (Mindestkauf der Wallet 50 $, Liquidität,
+  Preis-Auswirkung) und dieselben Ausstiegsregeln, Hauptregel „nachziehen“. Die Quelle zählt nicht in „alle“. Die
+  bisherigen Quellen fomo, fomo-konsens und fomo-neu bleiben unverändert, damit ihre Prüfung sauber bleibt.
+- **Start fomo-schnell:** Es zählen nur Trades ab 14.12.2026 12:00 UTC.
+- **Bewertung fomo-schnell:** Am 16.12. werden die Zahlen nur gezeigt. Am 23.12. gelten die Bedingungen aus Teil C:
+  mindestens 50 Trades, Ø > 0, untere Grenze > −3 %, ohne den besten Trade nicht negativ. Zusätzlich wird gezeigt, wie
+  viele Trades fomo-schnell gegenüber fomo und fomo-neu zusätzlich findet und wie viel früher es einsteigt.
+- **Tagesbilanz 14.12.:** Sie ist eine Beobachtung und kein Urteil. „Im Plus“ heißt: Die Summe der Fomo-Trades des Tages
+  (jeder Coin einmal, Hauptregel) liegt über 0. Ein echtes Geld-Urteil gibt es erst nach den Regeln oben.
+
+Offenlegung: Bekannt waren die Fomo-Ergebnisse bis 14.12. 12:40 Uhr. Heute lagen alle 11 Fomo-Coins bis auf einen im
+Plus. Mehrere Fomo-Wallets (@leo, @unipcs, @change) kaufen oft innerhalb weniger Minuten dieselben Coins in kleinen
+Pools (5.000–8.000 $ Liquidität).

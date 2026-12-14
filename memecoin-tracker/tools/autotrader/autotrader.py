@@ -42,7 +42,10 @@ MIN_USD, MIN_LIQ = 50.0, 3_000.0   # Auswertung zusätzlich getrennt nach Liquid
 MAX_IMPACT = 0.05             # mehr als 5 % Preis-Auswirkung beim Kauf: nicht handeln
 LOCK_S = 7200
 NO_MIN_USD = {"fomo-roh"}          # Zusatzvariante ohne Mindestkauf der Wallet (Nachtrag 12.12. 14:15 UTC)
-NOT_IN_ALL = {"fomo-roh", "migriert"}   # zählt nicht in die Gesamtwertung "alle"
+NOT_IN_ALL = {"fomo-roh", "migriert", "fomo-schnell"}   # zählt nicht in die Gesamtwertung "alle"
+# Quelle "fomo-schnell" (Nachtrag 14.12. 12:00 UTC): genaue Käufe der Fomo-Wallets aus einer eigenen, schnellen
+# Beobachtung (kolwatch.py watch ORDNER --nur-genau, Runde ~20 s statt ~4 min)
+FAST_GROUPS = ("fomo", "fomo-neu")
 CONSENSUS_S = 1800
 DELAY_S = 10
 # Quelle "migriert" (Nachtrag 13.12. 16:40 UTC): Pool-Alter, Mindest-Liquidität laut Tracker, höchstes Zeilenalter
@@ -229,6 +232,17 @@ class Trader:
             if self.a.alle:
                 out.append({**info, "src": "alle-kol"})                                 # jeder Kauf (Vergleich)
             self.state["recent"][m] = (self.state["recent"].get(m, []) + [[e["ts"], w]])[-20:]
+        if getattr(self.a, "schnell", None):
+            fast_f = os.path.join(self.a.schnell, "trades.jsonl")
+            rows, self.state["offsets"]["schnell"] = tail(fast_f, self.state["offsets"].get(
+                "schnell", os.path.getsize(fast_f) if os.path.exists(fast_f) else 0))
+            for e in rows:
+                if e.get("kind") != "buy" or not e.get("ts") or now - e["ts"] > 600:
+                    continue
+                if (self.wallets.get(e["wallet"]) or {}).get("group") not in FAST_GROUPS:
+                    continue
+                out.append({"ts": e["ts"], "mint": e["mint"], "wallet": e["wallet"], "src": "fomo-schnell",
+                            "name": e.get("name"), "tokens": e.get("tokens")})
         obs_f = os.path.join(self.a.papiertest, "beobachtungen.jsonl")
         rows, self.state["offsets"]["obs"] = tail(obs_f, self.state["offsets"].get("obs", os.path.getsize(obs_f)
                                                                                        if os.path.exists(obs_f) else 0))
@@ -394,6 +408,7 @@ def main() -> None:
     ap.add_argument("--minuten", type=float, default=115)
     ap.add_argument("--takt", type=float, default=5)
     ap.add_argument("--alle", action="store_true", help="zusätzlich jeden erkannten Wallet-Kauf handeln (Vergleich)")
+    ap.add_argument("--schnell", help="Ordner der schnellen Fomo-Beobachtung (Quelle fomo-schnell)")
     a = ap.parse_args()
     os.makedirs(a.folder, exist_ok=True)
     Trader(a).run()

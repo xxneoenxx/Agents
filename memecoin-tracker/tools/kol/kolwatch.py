@@ -15,6 +15,7 @@ Nur öffentliche Daten (öffentliche Solana-RPC-Knoten), kein API-Schlüssel. Zw
 Aufrufe (ORDNER enthält wallets.json):
   python3 kolwatch.py backfill ORDNER [--sigs 400] [--tage 7]       genaue Trades der Vergangenheit (Weg 1)
   python3 kolwatch.py watch ORDNER [--minuten 115] [--intervall 120]  laufend: Bestände (Weg 2) + genaue Trades
+  python3 kolwatch.py watch ORDNER --nur-genau --intervall 15          laufend nur genaue Trades (schnell, wenige Wallets)
 
 wallets.json: {"<adresse>": {"name": "...", "group": "kolscan" | "radar" | ...}, ...}
 """
@@ -313,6 +314,8 @@ def main() -> None:
     ap.add_argument("--intervall", type=float, default=120)
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--rate", type=float, default=6.0)
+    ap.add_argument("--nur-genau", action="store_true",
+                    help="nur genaue Käufe/Verkäufe, keine Bestände (schnelle Runde für wenige Wallets)")
     a = ap.parse_args()
     rpc = Rpc(a.rate)
     wt = Watcher(a.folder, rpc)
@@ -344,7 +347,7 @@ def main() -> None:
         wt.flush()
         while time.time() < end:
             t0 = time.time()
-            n_hold = sum(ex.map(wt.poll_holdings, ws))
+            n_hold = 0 if a.nur_genau else sum(ex.map(wt.poll_holdings, ws))
             n_ex = sum(ex.map(lambda w: wt.exact(w, 300, time.time() - 6 * 3600), [w for w in ws if not spam[w]]))
             wt.flush()
             print(f"{stamp()} UTC: {n_hold} Bestandsänderungen, {n_ex} genaue Käufe/Verkäufe, "
