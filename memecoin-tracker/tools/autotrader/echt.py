@@ -408,7 +408,24 @@ class Echt:
             if fremd:
                 self.log(f"WARNUNG: Bestand ohne offene Position (spät bestätigter Kauf?): {fremd}")
 
+    def lock(self) -> bool:
+        """Nur ein Händler pro Wallet-Ordner: zwei gleichzeitig könnten doppelt kaufen."""
+        lf = os.path.join(self.a.folder, "lock.pid")
+        try:
+            pid = int(open(lf).read().strip())
+            if pid != os.getpid():
+                os.kill(pid, 0)                       # läuft der andere noch?
+                self.log(f"Abbruch: ein anderer Händler (PID {pid}) läuft schon für diesen Ordner")
+                return False
+        except (OSError, ValueError):
+            pass
+        with open(lf, "w") as fh:
+            fh.write(str(os.getpid()))
+        return True
+
     def run(self) -> None:
+        if not self.lock():
+            return
         end = min(self.a.bis + 900, time.time() + self.a.minuten * 60)
         self.log(f"Start: Wallet {self.wallet.pubkey}, {self.chain.balance(self.wallet.pubkey) / 1e9:.4f} SOL, "
                  f"{len(self.state['open'])} offen{' (TROCKEN)' if self.a.trocken else ''}")

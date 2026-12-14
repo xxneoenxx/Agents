@@ -130,6 +130,14 @@ class EchtTest(unittest.TestCase):
         logs = open(os.path.join(self.a.folder, "log.jsonl")).read()
         self.assertIn("Fehler in der Runde", logs)
 
+    def test_second_trader_refuses_to_start(self):
+        with open(os.path.join(self.a.folder, "lock.pid"), "w") as fh:
+            fh.write("1")                                                       # PID 1 läuft immer
+        ran = []
+        self.e.loop_once = lambda n: ran.append(n)
+        self.e.run()
+        self.assertEqual(ran, [])
+
     def test_no_buy_after_buy_deadline(self):
         self.a.kauf_bis = time.time() - 1
         self.e.maybe_buy(self.cand("fomo", "A"), time.time(), {})
