@@ -308,3 +308,31 @@ Offenlegung: Vor dieser Festlegung bekannt waren:
 
 Die Ergebnisse je Block habe ich vor der Festlegung nicht angesehen. Die Auswahl folgt allein der Regel oben, und
 bewertet wird sie nur auf neuen Daten.
+
+### Nachtrag 14.12.2026 11:00 UTC: Migriert ohne Großhalter (Zusatzvariante)
+
+Anlass: Migriert ist am Vormittag des 14.12. gekippt (seit 8:52 Uhr 142 Trades, bereinigt Ø −8,9 %). Dahinter stehen
+71 Totalverluste „kein Preis mehr“. Laut DexScreener ist die Liquidität dieser Coins wirklich auf 0 gefallen. Die
+Pools waren zu 100 % gesperrt, also wurde nicht die Liquidität abgezogen. Rugcheck meldet bei den geprüften Fällen
+„Single holder ownership“. Der Verdacht: Ein einzelner Großhalter verkauft alles in den Pool.
+
+Neue Zusatzvariante, an den bestehenden Regeln ändert sich nichts (Werkzeug: tools/autotrader/holderlog.py,
+Tests: tests/test_holderlog.py):
+
+- **Messung:** Für jeden Kauf der Quelle „migriert“ holt `holderlog.py ORDNER messen` einmal den Rugcheck-Bericht.
+  Gespeichert wird der Anteil des größten Halters, ohne die Konten der Pools. Der Auto-Trader handelt unverändert.
+- **Variante:** „migriert ohne Großhalter“ kauft nur, wenn der größte Halter höchstens 20 % besitzt. Die Grenze ist vorab
+  festgelegt und wird nicht nachträglich verschoben.
+- **Gezählt:** wie bei Migriert: Hauptregel fest50, jeder Coin einmal in 2 h, ohne „verdächtige“ Trades.
+  Eine Messung zählt nur, wenn sie höchstens 90 s nach dem Einstieg abgerufen wurde. Trades ohne gültige Messung werden
+  getrennt gezeigt und zählen für keine der beiden Gruppen.
+- **Start:** Es zählen nur Trades ab 14.12.2026 11:20 UTC (1797247200). Davor gab es keine Messung, also auch keine
+  Rückrechnung.
+- **Bewertung** am 16.12. nur zeigen. Am 23.12. gelten dieselben Bedingungen wie für migriert: mindestens 40 Trades,
+  Ø > 0, untere Grenze der 95-%-Spanne > 0. „Hilft nachweisbar“ heißt zusätzlich, dass „ohne Großhalter“ im Ø über
+  „mit Großhalter“ liegt und sich die 95-%-Spannen nicht überschneiden.
+
+Offenlegung: Vorher bekannt waren die Ergebnisse von Migriert bis 14.12. 10:53 UTC und die Aufteilung nach der
+Adress-Endung (pump/bonk/andere). Diese Aufteilung ist nachträglich angesehen und wird nicht als Regel verwendet.
+Bei 8 rückblickend geprüften Coins lag die Pool-Sperre jeweils bei 100 %. Die Großhalter-Anteile von damals waren
+nicht mehr abrufbar, also habe ich die Grenze nicht an alten Daten ausgerichtet.
