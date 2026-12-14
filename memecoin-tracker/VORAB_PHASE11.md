@@ -420,3 +420,37 @@ der Arbeitsumgebung, nicht im Repo.
   werden gezeigt, mit und ohne diese Korrektur.
   Stand 14.12. für die Fomo-Quellen: 19 der 21 Coins hatten keine Freeze-Authority, im Papier +168 €. 2 Coins waren
   Honeypots, im Papier +45 €, korrigiert −30 €.
+
+### Nachtrag 14.12.2026 14:50 UTC: Varianten „fomo-sicher“ und „fomo-sicher-lp“ und Entscheidungsregel für neues echtes Geld
+
+Der Nutzer möchte 2–3 Tage weiter auf Papier testen. Liegen die Fomo-Quellen dann weiter im Plus, will er wieder echtes
+Geld einsetzen. Dafür gilt ab jetzt:
+
+- **Neue Papier-Quellen** (tools/autotrader/autotrader.py, Tests in tests/test_autotrader.py). Sie nehmen dieselben
+  Kandidaten wie fomo, fomo-konsens, fomo-neu und fomo-schnell, jeder Coin einmal in 2 h, mit denselben Filtern und
+  Ausstiegsregeln, Hauptregel „nachziehen“. Gekauft wird nur, wenn die Prüfung **im Moment des Einstiegs** besteht:
+  - **fomo-sicher:** Der Coin hat keine Freeze-Authority, keine Mint-Authority und keine gefährliche
+    Token-2022-Erweiterung (permanentDelegate, transferHook, pausableConfig, defaultAccountState, nonTransferable,
+    transferFeeConfig, confidentialTransferMint).
+  - **fomo-sicher-lp:** wie fomo-sicher. Zusätzlich müssen laut Rugcheck im größten Pool mindestens 90 % der
+    Liquidität gesperrt oder verbrannt sein. Ist Rugcheck nicht erreichbar oder kennt den Pool nicht, wird nicht
+    gekauft.
+  - Beide zählen nicht in „alle“. Es zählen nur Trades ab 14.12.2026 14:50 UTC (1797259800).
+- **Beobachtung:** Bei beiden Honeypots wurde die Freeze-Authority nach dem Einfrieren abgegeben. Darum muss die Prüfung
+  beim Einstieg stattfinden, eine spätere Prüfung erkennt sie nicht mehr. Beide hätten auch die LP-Prüfung nicht
+  bestanden, denn ihr Pool war ein meteora_damm_v2 mit 0 % gesperrter Liquidität.
+- **Entscheidung am 17.12.2026 um 18:00 UTC (19 Uhr deutscher Zeit).** Am 16.12. wird nur ein Zwischenstand gezeigt.
+  Je Variante gelten diese Bedingungen:
+  1. mindestens 30 Trades seit Start;
+  2. Ø je Trade minus 3 Prozentpunkte Abschlag für echte Ausführung (Verzögerung, Gebühren, schlechtere Kurse) > 0;
+  3. Summe ohne den besten Trade > 0;
+  4. Honeypot-Korrektur angewendet (Nachtrag 14:35 UTC: eingefrorenes Konto der kopierten Wallet → −100 %);
+  5. die Rechnung mit 30 € Budget, höchstens 2 Positionen und 15 € Einsatz endet über 30 €.
+  Erfüllt eine Variante alle fünf Bedingungen, empfehle ich einen neuen echten Versuch mit genau dieser Variante. Die
+  Prüfungen sind dann im echten Händler eingebaut, die LP-Prüfung kommt bei Bedarf dazu. Wie viel Geld er einsetzt und
+  wie hoch der Einsatz pro Trade ist, entscheidet der Nutzer. Erfüllt keine Variante die Bedingungen, rate ich davon
+  ab. Fließt neues echtes Geld, dann nur mit ausdrücklicher Zustimmung des Nutzers.
+
+Offenlegung: Vorher bekannt waren die Fomo-Ergebnisse bis 14.12. 14:45 UTC und der Rückblick: Von 89 Fomo-Trades seit dem
+10.12. hatten 11 heute eine Freeze- oder Mint-Authority. Die übrigen lagen im Papier bei etwa +700 €, darunter aber
+Coins, deren Authority erst nachträglich abgegeben wurde. Die neuen Varianten werden nur auf neuen Trades bewertet.

@@ -15,7 +15,7 @@ import statistics
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
-FOMO = ("fomo", "fomo-konsens", "fomo-neu", "fomo-schnell")
+FOMO = ("fomo", "fomo-konsens", "fomo-neu", "fomo-schnell", "fomo-sicher", "fomo-sicher-lp")
 TAG_AB, TAG_BIS = 1797202800, 1797289200     # 14.12.2026 00:00 bis 24:00 Uhr deutscher Zeit
 EINSATZ, BUDGET, MAX_OFFEN = 15.0, 100.0, 4
 
@@ -69,7 +69,7 @@ def bericht(rows: List[Dict[str, Any]], offen: List[Dict[str, Any]], ab: float, 
     per = {s: dedupe([r for r in rows if r["src"] == s]) for s in FOMO}
     for s in FOMO:
         out.append(zeile(s, per[s]))
-    alle = dedupe(rows)
+    alle = dedupe([r for r in rows if r["src"] not in ("fomo-sicher", "fomo-sicher-lp")])
     out.append(zeile("Fomo gesamt", alle) + "  ← jeder Coin einmal")
     real = realistisch(alle)
     xs = [ret(r) for r in real]

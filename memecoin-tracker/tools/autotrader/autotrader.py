@@ -42,11 +42,65 @@ MIN_USD, MIN_LIQ = 50.0, 3_000.0   # Auswertung zusätzlich getrennt nach Liquid
 MAX_IMPACT = 0.05             # mehr als 5 % Preis-Auswirkung beim Kauf: nicht handeln
 LOCK_S = 7200
 NO_MIN_USD = {"fomo-roh"}          # Zusatzvariante ohne Mindestkauf der Wallet (Nachtrag 12.12. 14:15 UTC)
-NOT_IN_ALL = {"fomo-roh", "migriert", "fomo-schnell"}   # zählt nicht in die Gesamtwertung "alle"
+NOT_IN_ALL = {"fomo-roh", "migriert", "fomo-schnell", "fomo-sicher", "fomo-sicher-lp"}   # zählt nicht in die Gesamtwertung "alle"
 # Quelle "fomo-schnell" (Nachträge 14.12. 12:00 und 13:45 UTC): Käufe der Fomo-Wallets aus einer eigenen, schnellen
 # Beobachtung nur dieser Wallets (kolwatch.py watch ORDNER, Runde ~30 s statt ~4 min): neue Bestände wie bei "fomo"
 # und zusätzlich genaue Käufe
 FAST_GROUPS = ("fomo", "fomo-neu")
+# Quellen "fomo-sicher" und "fomo-sicher-lp" (Nachtrag 14.12. 14:50 UTC, nach dem Honeypot-Verlust im echten Test):
+# dieselben Kandidaten wie fomo, fomo-konsens, fomo-neu und fomo-schnell, jeder Coin einmal in 2 h, aber nur, wenn der
+# Coin beim Einstieg sicher aussieht (mint_danger). "-lp" verlangt zusätzlich, dass laut Rugcheck mindestens 90 % der
+# Liquidität im größten Pool gesperrt oder verbrannt sind.
+FOMO_ALL = ("fomo", "fomo-konsens", "fomo-neu", "fomo-schnell")
+SAFE_SOURCES = ("fomo-sicher", "fomo-sicher-lp")
+RPC_URL = "https://api.mainnet-beta.solana.com"
+BAD_EXT = {"permanentDelegate", "transferHook", "pausableConfig", "defaultAccountState", "nonTransferable",
+           "transferFeeConfig", "confidentialTransferMint"}
+LP_MIN_LOCKED = 90.0
+
+
+def _get_json(url: str, body: Optional[Dict[str, Any]] = None, timeout: float = 15) -> Any:
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "Accept": "application/json",
+                                                         "User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def mint_danger(mint: str) -> Optional[str]:
+    """Grund, den Coin nicht zu kaufen (Freeze-/Mint-Authority, gefährliche Token-2022-Erweiterung), sonst None."""
+    try:
+        v = _get_json(RPC_URL, {"jsonrpc": "2.0", "id": 1, "method": "getAccountInfo",
+                                "params": [mint, {"encoding": "jsonParsed"}]})["result"]["value"]
+    except Exception as exc:  # noqa: BLE001
+        return f"Coin-Prüfung nicht möglich ({type(exc).__name__})"
+    if not v:
+        return "Coin-Konto nicht gefunden"
+    info = (v.get("data") or {}).get("parsed", {}).get("info", {})
+    if info.get("freezeAuthority"):
+        return "Freeze-Authority (Honeypot-Gefahr)"
+    if info.get("mintAuthority"):
+        return "Mint-Authority (Nachdrucken möglich)"
+    ext = {e.get("extension") for e in info.get("extensions") or []} & BAD_EXT
+    if ext:
+        return f"Token-2022 {sorted(ext)}"
+    return None
+
+
+def lp_danger(mint: str) -> Optional[str]:
+    """Grund, wenn im größten Pool (Rugcheck) weniger als LP_MIN_LOCKED % der Liquidität gesperrt sind."""
+    try:
+        d = _get_json(f"https://api.rugcheck.xyz/v1/tokens/{mint}/report", timeout=20)
+    except Exception as exc:  # noqa: BLE001
+        return f"Rugcheck nicht erreichbar ({type(exc).__name__})"
+    mk = [m for m in d.get("markets") or [] if m.get("lp")]
+    if not mk:
+        return "Rugcheck kennt keinen Pool"
+    top = max(mk, key=lambda m: float((m["lp"].get("quoteUSD") or 0)) + float(m["lp"].get("baseUSD") or 0))
+    locked = float(top["lp"].get("lpLockedPct") or 0)
+    if locked < LP_MIN_LOCKED:
+        return f"Liquidität nur {locked:.0f} % gesperrt ({top.get('marketType')})"
+    return None
 CONSENSUS_S = 1800
 DELAY_S = 10
 # Quelle "migriert" (Nachtrag 13.12. 16:40 UTC): Pool-Alter, Mindest-Liquidität laut Tracker, höchstes Zeilenalter
@@ -265,11 +319,24 @@ class Trader:
             if migrated(r, now):
                 out.append({"ts": r["ts"], "mint": r["key"].split(":", 1)[1], "src": "migriert",
                             "name": (r.get("market") or {}).get("symbol"), "tokens": None})
+        # Sichere Fomo-Varianten (Nachtrag 14.12. 14:50 UTC): dieselben Kandidaten, Prüfung beim Einstieg
+        out += [{**c, "src": s} for c in list(out) if c["src"] in FOMO_ALL for s in SAFE_SOURCES]
         # Konsens-Gedächtnis klein halten
         self.state["recent"] = {m: v for m, v in self.state["recent"].items() if now - v[-1][0] <= CONSENSUS_S}
         return out
 
     # -------------------------------------------------- Einstieg
+    def safe_check(self, mint: str, now: float, lp: bool) -> Optional[str]:
+        """Sicherheitsprüfung einmal je Coin und Minute zwischenspeichern (beide Varianten fragen denselben Coin ab)."""
+        cache = self.__dict__.setdefault("_safe", {})
+        key = (mint, lp)
+        if key not in cache or now - cache[key][0] > 60:
+            why = mint_danger(mint)
+            if not why and lp:
+                why = lp_danger(mint)
+            cache[key] = (now, why)
+        return cache[key][1]
+
     def enter(self, c: Dict[str, Any], now: float) -> None:
         key = f"{c['src']}|{c['mint']}"
         if self.state["lock"].get(key, 0) > now:
@@ -283,6 +350,8 @@ class Trader:
             why = f"Liquidität {pr['liq']:.0f} $"
         elif c.get("tokens") is not None and c["src"] not in NO_MIN_USD and c["tokens"] * pr["usd"] < MIN_USD:
             why = f"Kauf der Wallet nur {c['tokens'] * pr['usd']:.0f} $"
+        if not why and c["src"] in SAFE_SOURCES:
+            why = self.safe_check(c["mint"], now, lp=c["src"] == "fomo-sicher-lp")
         stake_sol = STAKE_EUR * EUR_USD / self.sol_usd if self.sol_usd else 0
         q = None if why else self.jup.quote(SOL, c["mint"], int(stake_sol * 1e9))
         if not why and not q:

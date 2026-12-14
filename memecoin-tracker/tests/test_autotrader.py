@@ -125,12 +125,55 @@ class FastFomoTest(unittest.TestCase):
                     f.write(json.dumps({"kind": "up", "new": new, "ts": now - 30, "wallet": w, "mint": mint,
                                         "now": 10, "prev": 0}) + "\n")
             t.state["offsets"]["schnell_hold"] = 0
-            got = sorted((c["src"], c["mint"]) for c in t.candidates(now))
+            got = sorted((c["src"], c["mint"]) for c in t.candidates(now) if c["src"] == "fomo-schnell")
             self.assertEqual(got, [("fomo-schnell", "H1"), ("fomo-schnell", "MA"), ("fomo-schnell", "MB")])
 
     def test_fast_source_not_in_total(self):
         from memetracker.papertrader import dedupe
         trades = [{"src": "fomo-schnell", "mint": "X", "entry_ts": 1}, {"src": "fomo", "mint": "Y", "entry_ts": 2}]
+        self.assertEqual([t["src"] for t in dedupe(trades)], ["fomo"])
+
+
+class SafeFomoTest(unittest.TestCase):
+    def test_safe_sources_copy_fomo_candidates_and_check_on_entry(self):
+        import autotrader as at
+        class Jup:
+            def prices(self, mints):
+                return {m: {"usd": 1.0, "liq": 8000.0} for m in mints}
+
+            def quote(self, a, b, amount):
+                return {"outAmount": "1000", "priceImpactPct": "0.01"}
+        with tempfile.TemporaryDirectory() as d:
+            kol, pt, out = (os.path.join(d, x) for x in ("kol", "pt", "out"))
+            for x in (kol, pt, out):
+                os.makedirs(x)
+            json.dump({"A": {"group": "fomo"}}, open(os.path.join(kol, "wallets.json"), "w"))
+            now = time.time()
+            with open(os.path.join(kol, "holdings.jsonl"), "w") as f:
+                f.write(json.dumps({"kind": "up", "new": True, "ts": now, "wallet": "A", "mint": "M",
+                                    "now": 100, "prev": 0}) + "\n")
+            t = Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=False))
+            t.state["offsets"] = {"hold": 0, "obs": 0}
+            srcs = sorted(c["src"] for c in t.candidates(now))
+            self.assertEqual(srcs, ["fomo", "fomo-roh", "fomo-sicher", "fomo-sicher-lp"])
+            t.jup, t.sol_usd = Jup(), 150.0
+            orig = (at.mint_danger, at.lp_danger)
+            try:
+                at.mint_danger = lambda m: None
+                at.lp_danger = lambda m: "Liquidität nur 0 % gesperrt"
+                for src in ("fomo-sicher", "fomo-sicher-lp"):
+                    t.enter({"ts": now, "mint": "M", "wallet": "A", "src": src, "tokens": 100}, now)
+                self.assertEqual([p["src"] for p in t.state["open"].values()], ["fomo-sicher"])
+                at.mint_danger = lambda m: "Freeze-Authority (Honeypot-Gefahr)"
+                t.enter({"ts": now, "mint": "N", "wallet": "A", "src": "fomo-sicher", "tokens": 100}, now)
+                self.assertEqual(len(t.state["open"]), 1)
+            finally:
+                at.mint_danger, at.lp_danger = orig
+
+    def test_safe_sources_not_in_total(self):
+        from memetracker.papertrader import dedupe
+        trades = [{"src": "fomo-sicher", "mint": "X", "entry_ts": 1}, {"src": "fomo-sicher-lp", "mint": "Z", "entry_ts": 1},
+                  {"src": "fomo", "mint": "Y", "entry_ts": 2}]
         self.assertEqual([t["src"] for t in dedupe(trades)], ["fomo"])
 
 
