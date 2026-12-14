@@ -403,3 +403,20 @@ der Arbeitsumgebung, nicht im Repo.
 - **Bedeutung:** Der Test ist keine Bewertung im Sinne dieser Vorab-Festlegung. Wenige Stunden mit höchstens 2
   Positionen beweisen nichts. Er zeigt aber, wie weit echte Ausführung (Verzögerung, Gebühren, Ausführungspreis) vom
   Papier abweicht. Dafür werden die echten Trades den Papier-Trades derselben Coins gegenübergestellt.
+
+### Nachtrag 14.12.2026 14:35 UTC: echter Test gestoppt – beide Käufe waren Honeypots
+
+- **Was passiert ist:** Der echte Test kaufte um 14:13 und 14:14 UTC die Coins FhpJE6gc… (0,2817 SOL) und
+  32o6aR8P… (0,2242 SOL). Danach wurden die Token-Konten aller Käufer eingefroren, also auch unsere und die der Fomo-
+  Wallets @leo, @unipcs, @change und @AvgJoesCrypto. Jeder Verkauf scheiterte mit „AccountFrozen“ (Custom 17). Bei
+  FhpJE6gc gab der Ersteller das Einfrier-Recht danach ab, die Sperre ist damit endgültig. Verlust: etwa 0,506 SOL
+  (rund 27 €). Frei verfügbar blieben 0,0107 SOL. Der Bot wurde um 14:24 UTC gestoppt und nicht wieder gestartet.
+- **Fehler:** Vor dem Kauf wurde die Freeze-Authority nicht geprüft. Behoben in echt.py (`mint_danger`): Coins mit
+  Freeze-Authority, Mint-Authority oder gefährlichen Token-2022-Erweiterungen werden nicht mehr gekauft.
+- **Folge für die Papier-Auswertung (Messfehler, kein Regelwechsel):** Papier-Quotes sehen eingefrorene Konten nicht.
+  Diese beiden Coins stehen im Papier mit etwa +45 € Gewinn, obwohl man sie nicht verkaufen kann. Für die Auswertungen
+  am 16.12. und 23.12. gilt daher in allen Quellen: Ein Trade zählt als −100 %, wenn das Token-Konto der kopierten Wallet
+  für diesen Coin eingefroren ist oder der Coin beim Einstieg nachweislich eine Freeze-Authority hatte. Beide Zahlen
+  werden gezeigt, mit und ohne diese Korrektur.
+  Stand 14.12. für die Fomo-Quellen: 19 der 21 Coins hatten keine Freeze-Authority, im Papier +168 €. 2 Coins waren
+  Honeypots, im Papier +45 €, korrigiert −30 €.

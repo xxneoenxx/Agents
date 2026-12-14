@@ -273,6 +273,26 @@ class Echt:
         return usd / EUR_USD
 
     # ------------------------------------------------------------ Einstieg
+    def mint_danger(self, mint: str) -> Optional[str]:
+        """Honeypot-Schutz (nach dem Verlust am 14.12.): Coins, deren Ersteller Bestände einfrieren kann, nie kaufen.
+        Ebenso Coins, die noch nachgedruckt werden können, und Token-2022-Coins mit Sonderfunktionen."""
+        try:
+            v = self.chain.call("getAccountInfo", [mint, {"encoding": "jsonParsed"}])["value"]
+        except Exception as exc:  # noqa: BLE001
+            return f"Coin-Prüfung nicht möglich ({exc})"
+        if not v:
+            return "Coin-Konto nicht gefunden"
+        info = (v.get("data") or {}).get("parsed", {}).get("info", {})
+        if info.get("freezeAuthority"):
+            return "Ersteller kann Bestände einfrieren (Honeypot-Gefahr)"
+        if info.get("mintAuthority"):
+            return "Coin kann nachgedruckt werden"
+        bad = {"permanentDelegate", "transferHook", "pausableConfig", "defaultAccountState", "nonTransferable"}
+        ext = {e.get("extension") for e in info.get("extensions") or []}
+        if ext & bad:
+            return f"Token-2022-Sonderfunktion {sorted(ext & bad)}"
+        return None
+
     def maybe_buy(self, c: Dict[str, Any], now: float, prices: Dict[str, float]) -> None:
         if c["src"] not in FOMO_SRC or len(self.state["open"]) >= MAX_OPEN or now >= self.a.kauf_bis:
             return
@@ -288,6 +308,8 @@ class Echt:
             why = f"Liquidität {pr['liq']:.0f} $"
         elif c.get("tokens") is not None and c["tokens"] * pr["usd"] < MIN_USD:
             why = f"Kauf der Wallet nur {c['tokens'] * pr['usd']:.0f} $"
+        if not why:
+            why = self.mint_danger(m)
         eq = self.equity_eur(prices)
         if not why and eq < self.a.stopp:
             why = f"Konto {eq:.2f} € unter {self.a.stopp:.0f} € (Abbruchgrenze)"

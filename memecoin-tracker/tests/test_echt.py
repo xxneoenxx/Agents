@@ -17,7 +17,12 @@ _spec.loader.exec_module(echt)
 
 class FakeChain:
     def __init__(self, lamports):
-        self.lam, self.tokens = lamports, {}
+        self.lam, self.tokens, self.freeze = lamports, {}, set()
+
+    def call(self, method, params):
+        assert method == "getAccountInfo"
+        info = {"freezeAuthority": "X" if params[0] in self.freeze else None, "mintAuthority": None}
+        return {"value": {"data": {"parsed": {"info": info}}}}
 
     def balance(self, owner):
         return self.lam
@@ -137,6 +142,13 @@ class EchtTest(unittest.TestCase):
         self.e.loop_once = lambda n: ran.append(n)
         self.e.run()
         self.assertEqual(ran, [])
+
+    def test_never_buys_freezable_coin(self):
+        self.chain.freeze.add("F")
+        self.e.maybe_buy(self.cand("fomo", "F"), time.time(), {})
+        self.assertEqual(self.swaps, [])
+        logs = open(os.path.join(self.a.folder, "log.jsonl")).read()
+        self.assertIn("einfrieren", logs)
 
     def test_no_buy_after_buy_deadline(self):
         self.a.kauf_bis = time.time() - 1
