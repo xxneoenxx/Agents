@@ -43,8 +43,9 @@ MAX_IMPACT = 0.05             # mehr als 5 % Preis-Auswirkung beim Kauf: nicht h
 LOCK_S = 7200
 NO_MIN_USD = {"fomo-roh"}          # Zusatzvariante ohne Mindestkauf der Wallet (Nachtrag 12.12. 14:15 UTC)
 NOT_IN_ALL = {"fomo-roh", "migriert", "fomo-schnell"}   # zählt nicht in die Gesamtwertung "alle"
-# Quelle "fomo-schnell" (Nachtrag 14.12. 12:00 UTC): genaue Käufe der Fomo-Wallets aus einer eigenen, schnellen
-# Beobachtung (kolwatch.py watch ORDNER --nur-genau, Runde ~20 s statt ~4 min)
+# Quelle "fomo-schnell" (Nachträge 14.12. 12:00 und 13:45 UTC): Käufe der Fomo-Wallets aus einer eigenen, schnellen
+# Beobachtung nur dieser Wallets (kolwatch.py watch ORDNER, Runde ~30 s statt ~4 min): neue Bestände wie bei "fomo"
+# und zusätzlich genaue Käufe
 FAST_GROUPS = ("fomo", "fomo-neu")
 CONSENSUS_S = 1800
 DELAY_S = 10
@@ -233,6 +234,16 @@ class Trader:
                 out.append({**info, "src": "alle-kol"})                                 # jeder Kauf (Vergleich)
             self.state["recent"][m] = (self.state["recent"].get(m, []) + [[e["ts"], w]])[-20:]
         if getattr(self.a, "schnell", None):
+            fh_f = os.path.join(self.a.schnell, "holdings.jsonl")
+            rows, self.state["offsets"]["schnell_hold"] = tail(fh_f, self.state["offsets"].get(
+                "schnell_hold", os.path.getsize(fh_f) if os.path.exists(fh_f) else 0))
+            for e in rows:
+                if e.get("kind") != "up" or not e.get("new") or now - e["ts"] > 600:
+                    continue
+                if (self.wallets.get(e["wallet"]) or {}).get("group") not in FAST_GROUPS:
+                    continue
+                out.append({"ts": e["ts"], "mint": e["mint"], "wallet": e["wallet"], "src": "fomo-schnell",
+                            "name": e.get("name"), "tokens": e["now"] - e["prev"]})
             fast_f = os.path.join(self.a.schnell, "trades.jsonl")
             rows, self.state["offsets"]["schnell"] = tail(fast_f, self.state["offsets"].get(
                 "schnell", os.path.getsize(fast_f) if os.path.exists(fast_f) else 0))

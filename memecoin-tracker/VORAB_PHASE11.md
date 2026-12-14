@@ -368,3 +368,19 @@ weitergearbeitet.
 Offenlegung: Bekannt waren die Fomo-Ergebnisse bis 14.12. 12:40 Uhr. Heute lagen alle 11 Fomo-Coins bis auf einen im
 Plus. Mehrere Fomo-Wallets (@leo, @unipcs, @change) kaufen oft innerhalb weniger Minuten dieselben Coins in kleinen
 Pools (5.000–8.000 $ Liquidität).
+
+### Nachtrag 14.12.2026 13:45 UTC: fomo-schnell liest auch Bestände (Fehler in der ersten Fassung)
+
+Die erste Fassung von fomo-schnell las nur genaue Käufe aus der Transaktionsliste der Wallets. Ein Vergleich nach
+knapp 2 Stunden zeigt: Die meisten Fomo-Käufe tauchen dort gar nicht auf. Sichtbar werden sie nur über die Bestände der
+Wallet, so wie bei der Quelle „fomo“. Fomo handelt vermutlich über einen eigenen Dienst. Ein Beispiel: @unipcs, @leo
+und @change kauften um 14:07–14:12 Uhr denselben Coin, und die erste Fassung fand keinen dieser Käufe. Insgesamt fand
+sie 4 Käufe, die langsame Bestandsabfrage im selben Zeitraum über 40.
+
+Neu ab 14.12.2026 13:35 UTC (1797255316):
+- Die schnelle Beobachtung der 32 Fomo-Wallets fragt die Bestände und die genauen Käufe ab
+  (`kolwatch.py watch ORDNER --intervall 15 --rate 3`). Eine Runde dauert etwa 33 s statt etwa 3,5 min.
+- fomo-schnell handelt neue Bestände nach derselben Regel wie „fomo“: neuer Coin in der Wallet, höchstens 10 min alt,
+  Mindestkauf 50 $. Zusätzlich handelt sie wie bisher genaue Käufe. Jeder Coin zählt einmal in 2 h.
+- Für die Bewertung am 23.12. zählen nur Trades ab 13:35 UTC. Den einen Trade davor rechne ich nicht mit.
+- Alles Übrige aus dem Nachtrag 12:00 UTC gilt unverändert.

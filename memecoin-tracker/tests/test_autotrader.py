@@ -120,8 +120,13 @@ class FastFomoTest(unittest.TestCase):
             t = Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True,
                                           schnell=fast))
             t.state["offsets"] = {"hold": 0, "obs": 0, "schnell": 0}
+            with open(os.path.join(fast, "holdings.jsonl"), "w") as f:
+                for w, mint, new in (("A", "H1", True), ("C", "H2", True), ("B", "H3", False)):
+                    f.write(json.dumps({"kind": "up", "new": new, "ts": now - 30, "wallet": w, "mint": mint,
+                                        "now": 10, "prev": 0}) + "\n")
+            t.state["offsets"]["schnell_hold"] = 0
             got = sorted((c["src"], c["mint"]) for c in t.candidates(now))
-            self.assertEqual(got, [("fomo-schnell", "MA"), ("fomo-schnell", "MB")])
+            self.assertEqual(got, [("fomo-schnell", "H1"), ("fomo-schnell", "MA"), ("fomo-schnell", "MB")])
 
     def test_fast_source_not_in_total(self):
         from memetracker.papertrader import dedupe
