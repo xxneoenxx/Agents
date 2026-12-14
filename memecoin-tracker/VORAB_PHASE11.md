@@ -254,3 +254,22 @@ Bewertung am 16.12. (Zwischenstand) und spätestens 23.12. (Schluss), jeder Coin
 bestätigt, wenn mindestens 40 Trades vorliegen, Ø > 0 % und die untere Grenze der 95-%-Spanne > 0 %;
 „nicht widerlegt, weiter testen“, wenn Ø > 0 % aber die Spanne 0 einschließt; verworfen bei Ø ≤ 0 %.
 Ein Push in der App folgt nur, wenn der Nutzer es ausdrücklich will, und dann als „Test, noch nicht bewiesen“ markiert.
+
+### Nachtrag 14.12.2026 04:00 UTC: Robustheitsprüfung „unplausible Verkaufsangebote“
+
+Anlass: Der beste Trade der Variante „migriert“ (WEIGHTS, 2UPCFtgW…pump, 14.12. 03:15 UTC, fest50 +364 %) ist ein
+Messfehler. Der Mittelkurs fiel um 75 %, aber das Jupiter-Verkaufsangebot für dieselbe Menge lag beim 4,6-Fachen des
+Einsatzes. Fünf Positionen auf diesen Coin wurden in derselben Sekunde verkauft, mit Angeboten zwischen −6 % und +364 %.
+Solche Angebote kommen in sehr dünnen Pools vor und wären real kaum zu bekommen.
+
+Festlegung: Ein Trade gilt als „verdächtig“, wenn er unter fest50 in einem Schritt ganz verkauft wurde und das
+Verkaufsangebot (zurückerhaltene SOL ÷ Einsatz − 1) mehr als 50 Prozentpunkte über dem Mittelkurs-Ergebnis im selben
+Moment liegt. Stand 14.12. 03:50 UTC trifft das auf 44 von 4.511 Trades zu (1 %). Alle lagen in Pools unter 7.000 $
+Liquidität, davon 19 alle-kol, 11 konsens, 8 konsens3, 4 migriert, 2 frueh-konsens; die Fomo-Quellen haben keinen.
+
+Bei den Auswertungen am 16.12. und 23.12. weise ich jede Quelle und jede Variante zusätzlich ohne die verdächtigen
+Trades aus. Das Urteil nach den bisherigen Regeln bleibt unverändert. Hängt ein positives Urteil aber nur an
+verdächtigen Trades, sage ich das ausdrücklich und empfehle die Variante nicht für Echtgeld oder einen Push.
+
+Offenlegung: Festgelegt, nachdem ich die Wirkung auf „migriert“ gesehen habe (seit 13.12. 17:30 UTC 86 Trades,
+fest50 Ø +3,3 % mit, −3,0 % ohne die 4 verdächtigen).
