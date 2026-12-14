@@ -484,14 +484,61 @@ def verkaufen(a: argparse.Namespace) -> None:
     print(f"jetzt {ch.balance(w.pubkey) / 1e9:.6f} SOL")
 
 
+def ata_of(owner: str, mint: str, prog: str = TOKEN_PROGS[0]) -> str:
+    from solders.pubkey import Pubkey
+    return str(Pubkey.find_program_address([bytes(Pubkey.from_string(owner)), bytes(Pubkey.from_string(prog)),
+                                            bytes(Pubkey.from_string(mint))], Pubkey.from_string(ATA_PROG))[0])
+
+
+def usdc_transfer_ixs(src_owner: str, dest_owner: str, amount: int, create_dest: bool) -> list:
+    """USDC von unserem Token-Konto an das (ggf. neu angelegte) Token-Konto des Empfängers."""
+    from solders.instruction import AccountMeta, Instruction
+    from solders.pubkey import Pubkey
+    P = Pubkey.from_string
+    tok, mint = P(TOKEN_PROGS[0]), P(USDC)
+    src, dest = P(ata_of(src_owner, USDC)), P(ata_of(dest_owner, USDC))
+    ixs = []
+    if create_dest:                                   # CreateIdempotent des ATA-Programms
+        ixs.append(Instruction(P(ATA_PROG), bytes([1]), [
+            AccountMeta(P(src_owner), True, True), AccountMeta(dest, False, True), AccountMeta(P(dest_owner), False, False),
+            AccountMeta(mint, False, False), AccountMeta(P("11111111111111111111111111111111"), False, False),
+            AccountMeta(tok, False, False)]))
+    ixs.append(Instruction(tok, bytes([12]) + amount.to_bytes(8, "little") + bytes([6]), [
+        AccountMeta(src, False, True), AccountMeta(mint, False, False), AccountMeta(dest, False, True),
+        AccountMeta(P(src_owner), True, False)]))
+    return ixs
+
+
 def zurueck(a: argparse.Namespace) -> None:
+    """Guthaben an den Nutzer zurück. --als usdc (Standard): SOL über Jupiter Ultra in USDC tauschen und die USDC
+    schicken, danach das leere USDC-Konto schließen und den SOL-Rest hinterher. --simulieren: nur prüfen."""
     from solders.pubkey import Pubkey
     from solders.system_program import TransferParams, transfer
     ch, w = Chain(), Wallet(a.wallet)
+    if a.als == "usdc":
+        bal = ch.balance(w.pubkey)
+        if not a.simulieren and bal > 3_000_000:
+            r = ultra_swap(w, SOL, USDC, bal - 3_000_000)          # 0,003 SOL bleiben für Gebühren
+            print("SOL → USDC:", r["ok"], r.get("sig"), r.get("err"))
+            time.sleep(3)
+        usdc = ch.token_raw(w.pubkey, USDC)
+        dest_ata = ata_of(a.an, USDC)
+        dest_exists = ch.token_balance(a.an, USDC)[1] is not None
+        print(f"USDC {usdc / 1e6:.6f} an {a.an} (Token-Konto {dest_ata}, {'vorhanden' if dest_exists else 'wird angelegt'})")
+        tx = w.legacy_tx(usdc_transfer_ixs(w.pubkey, a.an, usdc, not dest_exists), ch.blockhash())
+        if a.simulieren:
+            sim = ch.call("simulateTransaction", [base64.b64encode(tx).decode(), {"encoding": "base64", "sigVerify": True}])
+            print("Simulation:", sim["value"].get("err"), (sim["value"].get("logs") or [])[-3:])
+            return
+        if usdc > 0:
+            sig = ch.send(tx)
+            print(f"USDC gesendet: {sig} {ch.confirm(sig)}")
+            time.sleep(2)
+        aufraeumen(a)
     bal = ch.balance(w.pubkey)
-    lam = bal - 10_000                    # Netzgebühr bleibt zurück
-    if lam <= 0:
-        print("nichts zu senden")
+    lam = bal - 5_000                     # Netzgebühr bleibt zurück, danach ist das Wallet leer
+    if lam <= 0 or a.simulieren:
+        print(f"SOL-Rest {bal / 1e9:.6f}" + (" (Simulation, nichts gesendet)" if a.simulieren else ", nichts zu senden"))
         return
     ix = transfer(TransferParams(from_pubkey=w.kp.pubkey(), to_pubkey=Pubkey.from_string(a.an), lamports=lam))
     sig = ch.send(w.legacy_tx([ix], ch.blockhash()))
@@ -512,6 +559,8 @@ def main() -> None:
     ap.add_argument("--minuten", type=float, default=115)
     ap.add_argument("--trocken", action="store_true")
     ap.add_argument("--an")
+    ap.add_argument("--als", choices=["usdc", "sol"], default="usdc")
+    ap.add_argument("--simulieren", action="store_true")
     a = ap.parse_args()
     os.makedirs(a.folder, exist_ok=True)
     {"handeln": lambda: Echt(a).run(), "status": lambda: status(a), "testtausch": lambda: testtausch(a),

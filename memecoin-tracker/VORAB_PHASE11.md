@@ -384,3 +384,22 @@ Neu ab 14.12.2026 13:35 UTC (1797255316):
   Mindestkauf 50 $. Zusätzlich handelt sie wie bisher genaue Käufe. Jeder Coin zählt einmal in 2 h.
 - Für die Bewertung am 23.12. zählen nur Trades ab 13:35 UTC. Den einen Trade davor rechne ich nicht mit.
 - Alles Übrige aus dem Nachtrag 12:00 UTC gilt unverändert.
+
+### Nachtrag 14.12.2026 14:20 UTC: echter Kleinst-Test mit 30 € (Entscheidung des Nutzers)
+
+Der Nutzer hat ausdrücklich entschieden, die Fomo-Quellen für den Rest des 14.12. mit echtem Geld zu testen. Er hat
+29,80 USDC auf ein eigenes Test-Wallet geschickt, das nur für diesen Test angelegt wurde. Der Schlüssel liegt nur in
+der Arbeitsumgebung, nicht im Repo.
+
+- **Ablauf:** Die USDC wurden über Jupiter Ultra ohne SOL-Gebühren in 0,5172 SOL getauscht. Ein Probetausch mit
+  0,002 SOL hin und zurück hat das Signieren und Senden bestätigt. Werkzeug: tools/autotrader/echt.py, Tests:
+  tests/test_echt.py.
+- **Regeln:** Gehandelt wird wie im Papier: dieselben Kandidaten (fomo, fomo-konsens, fomo-neu, fomo-schnell),
+  dieselben Filter und die Ausstiegsregel „nachziehen“.
+  - Einsatz 15 €, höchstens 2 Positionen gleichzeitig, je Coin einmal in 2 h.
+  - Kein neuer Kauf unter 15 € Kontostand und nicht nach 23:30 Uhr.
+  - Ab 0 Uhr wird alles verkauft. Danach wird das Guthaben als USDC an die Herkunftsadresse zurückgeschickt, aber
+    nur, wenn der Nutzer diese Adresse bestätigt hat.
+- **Bedeutung:** Der Test ist keine Bewertung im Sinne dieser Vorab-Festlegung. Wenige Stunden mit höchstens 2
+  Positionen beweisen nichts. Er zeigt aber, wie weit echte Ausführung (Verzögerung, Gebühren, Ausführungspreis) vom
+  Papier abweicht. Dafür werden die echten Trades den Papier-Trades derselben Coins gegenübergestellt.
