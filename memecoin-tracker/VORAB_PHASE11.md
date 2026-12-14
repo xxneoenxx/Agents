@@ -454,3 +454,27 @@ Geld einsetzen. Dafür gilt ab jetzt:
 Offenlegung: Vorher bekannt waren die Fomo-Ergebnisse bis 14.12. 14:45 UTC und der Rückblick: Von 89 Fomo-Trades seit dem
 10.12. hatten 11 heute eine Freeze- oder Mint-Authority. Die übrigen lagen im Papier bei etwa +700 €, darunter aber
 Coins, deren Authority erst nachträglich abgegeben wurde. Die neuen Varianten werden nur auf neuen Trades bewertet.
+
+### Nachtrag 14.12.2026 15:10 UTC: Rückblick mit Honeypot-Korrektur – die Fomo-Gewinne waren größtenteils nicht echt
+
+Werkzeug: tools/autotrader/sicher_eval.py, Tests: tests/test_sicher_eval.py. Die Korrekturregel aus dem Nachtrag 14:35
+UTC wurde auf alle Fomo-Trades seit dem 10.12. angewendet. Ist das Token-Konto der kopierten Wallet für den Coin
+eingefroren, zählt der Trade −100 %.
+
+| Quelle | Trades | davon Honeypots | Summe korrigiert (15 €/Trade) | vorher (Papier) |
+|---|---|---|---|---|
+| fomo | 78 | 38 | −619 € | +484 € |
+| fomo-konsens | 39 | 34 | −503 € | +417 € |
+| fomo-neu | 30 | 25 | −372 € | +225 € |
+| fomo-schnell | 9 | 4 | −55 € | – |
+
+- **Zeitpunkt des Einfrierens:** Bei unserem echten Kauf fror der Bot des Ersteller 1 s nach dem Kauf ein. Bei 4 von 6
+  Stichproben älterer Fomo-Trades (11.–13.12.) wurde das Konto der Fomo-Wallet 5–7 s nach ihrem Kauf eingefroren
+  (@leo, @unipcs, @change, @frankdegods). Unser Papier-Einstieg kam immer später und wäre ebenso eingefroren worden.
+  Die Korrektur ist also kein Rechentrick, diese Trades hätten wirklich nicht verkauft werden können.
+- **Folgerung:** Der scheinbare Vorsprung der Fomo-Quellen ist größtenteils ein Messfehler. Die Papier-Quotes haben
+  eingefrorene Konten nicht erkannt. Mehrere der meistkopierten Fomo-Wallets kaufen regelmäßig Honeypots. Ihre Gewinne
+  in der Fomo-Rangliste beruhen vermutlich auf eingefrorenen Beständen, deren Kurs weiter hochgetrieben wird.
+- **Weiter:** Die Varianten fomo-sicher und fomo-sicher-lp laufen wie festgelegt ab 14:50 UTC und werden am 17.12. nach
+  der Regel oben bewertet. Bei den Auswertungen am 16.12. und 23.12. wird die Honeypot-Korrektur in **allen** Quellen
+  angewendet, mit und ohne Korrektur gezeigt.
