@@ -287,7 +287,8 @@ class Echt:
             return "Ersteller kann Bestände einfrieren (Honeypot-Gefahr)"
         if info.get("mintAuthority"):
             return "Coin kann nachgedruckt werden"
-        bad = {"permanentDelegate", "transferHook", "pausableConfig", "defaultAccountState", "nonTransferable"}
+        bad = {"permanentDelegate", "transferHook", "pausableConfig", "defaultAccountState", "nonTransferable",
+               "transferFeeConfig", "confidentialTransferMint"}         # Gebühr beim Verkauf / verdeckte Überweisungen
         ext = {e.get("extension") for e in info.get("extensions") or []}
         if ext & bad:
             return f"Token-2022-Sonderfunktion {sorted(ext & bad)}"
