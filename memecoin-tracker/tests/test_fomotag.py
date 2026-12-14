@@ -20,7 +20,7 @@ class FomoTagTest(unittest.TestCase):
         out = "\n".join(ft.bericht(rows, [], ft.TAG_AB, ft.TAG_BIS))
         self.assertIn("Fomo gesamt       2 Trades", out)           # A und B, C ist keine Fomo-Quelle, D ist von gestern
         self.assertIn("1 Coins zusätzlich", out)                    # B nur über fomo-schnell
-        self.assertIn("+2.0 min früher", out)                       # A: fomo-schnell 120 s vor fomo
+        self.assertIn("2.0 min früher", out)                       # A: fomo-schnell 120 s vor fomo
 
     def test_realistisch_max_four_open(self):
         rows = [tr("fomo", str(i), 100 + i, 0.1, dauer=1000) for i in range(6)]

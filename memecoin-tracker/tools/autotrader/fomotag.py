@@ -91,7 +91,8 @@ def bericht(rows: List[Dict[str, Any]], offen: List[Dict[str, Any]], ab: float, 
     if per["fomo-schnell"]:
         s = f"  fomo-schnell: {extra} Coins zusätzlich (von fomo/fomo-neu nicht gehandelt)"
         if frueher:
-            s += f", sonst im Mittel {statistics.median(frueher) / 60:+.1f} min früher eingestiegen"
+            m = statistics.median(frueher) / 60
+            s += f", bei gleichen Coins im Mittel {abs(m):.1f} min {'früher' if m >= 0 else 'später'} eingestiegen"
         out.append(s)
     n_offen = [p for p in offen if p.get("src") in FOMO]
     if n_offen:
