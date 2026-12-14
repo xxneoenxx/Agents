@@ -273,3 +273,38 @@ verdächtigen Trades, sage ich das ausdrücklich und empfehle die Variante nicht
 
 Offenlegung: Festgelegt, nachdem ich die Wirkung auf „migriert“ gesehen habe (seit 13.12. 17:30 UTC 86 Trades,
 fest50 Ø +3,3 % mit, −3,0 % ohne die 4 verdächtigen).
+
+### Nachtrag 14.12.2026 08:20 UTC: Zeitfenster je Quelle (Nutzerwunsch)
+
+Anlass: Der Nutzer möchte, dass ich den Migriert-Tab und alle anderen Quellen 1–2 Tage beobachte, danach je Quelle die
+lohnenden Uhrzeiten bestimme und nur zu diesen Zeiten mit den Strategien handle. Damit das kein Heraussuchen im
+Nachhinein wird, gilt Folgendes (Werkzeug: tools/autotrader/zeitfenster.py, Tests: tests/test_zeitfenster.py):
+
+- **Blöcke:** 6 Blöcke zu 4 Stunden deutscher Zeit (0–4, 4–8, 8–12, 12–16, 16–20, 20–24 Uhr), nach Einstiegszeit.
+- **Gezählt:** je Quelle jeder Coin einmal in 2 h, ohne „verdächtige“ Trades (Nachtrag 14.12. 04:00 UTC).
+  Hauptregel „fest50“ für migriert, sonst „nachziehen“.
+- **Lernzeit:** alle Trades vor dem 15.12.2026 18:00:00 UTC (1797357600, 19 Uhr deutscher Zeit). Für migriert sind das gut 2 Tage
+  (ab 13.12. 17:30 UTC), für die übrigen Quellen alles seit ihrem Start.
+- **Auswahlregel:** Ein Block mit mindestens 15 Trades ist „an“, wenn sein Ø > 0 % ist. Ein Block mit weniger als 15
+  Trades ist „an“, wenn die Quelle insgesamt Ø > 0 % hat (zu wenig Daten für eine eigene Entscheidung). Die Auswahl wird
+  am 15.12. kurz nach 18:00 UTC mit `zeitfenster.py ORDNER lernen --bis 1797357600 --aus zeitfenster.json` berechnet,
+  gespeichert und dem Nutzer mitgeteilt. Danach wird sie nicht mehr geändert.
+- **Handeln:** Ab 15.12. 18:00 UTC ist „mit Zeitfenster“ die Variante, die für den Nutzer zählt (Papier). Der
+  Auto-Trader rechnet weiterhin rund um die Uhr, damit messbar bleibt, ob die Zeiten außerhalb wirklich schlechter
+  sind. Ein Push oder echtes Geld kommt nur nach den bisherigen Regeln und nur, wenn der Nutzer es ausdrücklich will.
+- **Prüfzeit:** nur Trades ab 15.12. 18:00 UTC (`zeitfenster.py ORDNER pruefen --fenster zeitfenster.json`).
+  Beim Zwischenstand am 16.12. werden diese Zahlen nur gezeigt, nicht bewertet (unter 1 Tag).
+- **Bewertung am 23.12.** je Quelle, nur auf der Prüfzeit:
+  - „Zeitfenster lohnt sich“, wenn die Trades im Fenster die bisherigen Bedingungen der Quelle erfüllen (Teil C:
+    mindestens 50 Trades, Ø > 0, untere Grenze > −3 %, ohne den besten nicht negativ; migriert: mindestens 40 Trades,
+    Ø > 0, untere Grenze > 0) und ihr Ø nicht unter dem Ø ohne Zeitfenster liegt.
+  - „hilft nachweisbar“, wenn zusätzlich die 95-%-Spanne des Unterschieds (im Fenster minus außerhalb) über 0 liegt.
+  - Sonst gilt: kein Nachweis, das Zeitfenster wird nicht verwendet.
+  - Eine Quelle, bei der kein Block „an“ ist, bleibt aus.
+
+Offenlegung: Vor dieser Festlegung bekannt waren:
+- migriert lag in der Nacht 13./14.12. im Minus und am Morgen des 14.12. (4:52–8:52 Uhr) bereinigt bei Ø +10,5 %;
+- der Tageszeit-Vergleich 6–14 Uhr gegen die übrige Zeit (Nachtrag 10.12. 15:51 UTC) für alle Quellen.
+
+Die Ergebnisse je Block habe ich vor der Festlegung nicht angesehen. Die Auswahl folgt allein der Regel oben, und
+bewertet wird sie nur auf neuen Daten.
