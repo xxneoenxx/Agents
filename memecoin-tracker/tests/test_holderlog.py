@@ -30,9 +30,9 @@ class HolderLogTest(unittest.TestCase):
         trades = [trade("a", "M1", t0, 0.2), trade("b", "M2", t0 + 10, -1.0), trade("c", "M3", t0 + 20, 0.1),
                   trade("d", "M1", t0 + 600, 0.5),          # gleicher Coin innerhalb 2 h: zählt nicht
                   trade("e", "M4", t0 + 30, 0.0), trade("f", "M5", hl.START_TS - 10, 0.3)]
-        holder = {"a": {"id": "a", "entry_ts": t0, "ts": t0 + 5, "top1_pct": 10.0},
-                  "b": {"id": "b", "entry_ts": t0 + 10, "ts": t0 + 20, "top1_pct": 60.0},
-                  "c": {"id": "c", "entry_ts": t0 + 20, "ts": t0 + 200, "top1_pct": 5.0}}  # zu spät gemessen
+        holder = {"M1": [{"mint": "M1", "ts": t0 - 3, "top1_pct": 10.0}],
+                  "M2": [{"mint": "M2", "ts": t0 + 20, "top1_pct": 60.0}],
+                  "M3": [{"mint": "M3", "ts": t0 + 200, "top1_pct": 5.0}]}  # zu weit vom Einstieg entfernt
         g = hl.gruppen(trades, holder, hl.START_TS)
         self.assertEqual(g["ohne Großhalter"], [0.2])
         self.assertEqual(g["mit Großhalter"], [-1.0])

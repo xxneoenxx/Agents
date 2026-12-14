@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Großhalter beim Einstieg mitschreiben (Nachtrag 14.12.2026 11:20 UTC in VORAB_PHASE11.md).
 
-Liest die offenen Positionen des Papier-Auto-Traders (ORDNER/state.json). Für jede neue Position der Quelle
-"migriert" holt es einmal den Rugcheck-Bericht und schreibt nach ORDNER/holder.jsonl:
-  id, mint, entry_ts, ts (Abrufzeit), top1_pct (größter Halter ohne Pool-Konten), top10_pct, holders, risks.
-Am Handeln des Auto-Traders ändert das nichts; ausgewertet wird es mit `holderlog.py ORDNER auswerten`.
+Liest dieselben Migriert-Kaufsignale wie der Papier-Auto-Trader (neue Zeilen in PAPIERTEST/beobachtungen.jsonl,
+gleiche Auswahl `autotrader.migrated`). Für jeden Coin holt es höchstens einmal in 2 h den Rugcheck-Bericht und schreibt
+nach ORDNER/holder.jsonl: mint, sig_ts, ts (Abrufzeit), top1_pct (größter Halter ohne Pool-Konten), top10_pct, holders,
+risks. Zugeordnet wird beim Auswerten über Coin und Zeit (Abruf höchstens 90 s vom Einstieg entfernt).
+Am Handeln des Auto-Traders ändert das nichts.
 
-  python3 holderlog.py ORDNER messen --minuten 115
+  python3 holderlog.py ORDNER messen --papiertest PAPIERTEST --minuten 115
   python3 holderlog.py ORDNER auswerten [--ab TS]
 """
 import argparse
@@ -19,7 +20,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 GRENZE_PCT = 20.0      # vorab festgelegt: größter Einzelhalter (ohne Pool) über 20 % -> Variante kauft nicht
-MAX_VERZUG_S = 90      # Abruf mehr als 90 s nach dem Einstieg zählt nicht (Stand wäre nicht mehr der beim Kauf)
+MAX_VERZUG_S = 90      # Abruf mehr als 90 s vom Einstieg entfernt zählt nicht (Stand wäre nicht mehr der beim Kauf)
 START_TS = 1797247200  # 14.12.2026 11:20 UTC: ab hier zählt die Variante
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 
@@ -50,38 +51,51 @@ def fetch(mint: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def messen(folder: str, minuten: float) -> None:
+def messen(folder: str, papiertest: str, minuten: float) -> None:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from autotrader import migrated  # gleiche Auswahl wie der Auto-Trader
     out_f = os.path.join(folder, "holder.jsonl")
-    done = set()
+    obs_f = os.path.join(papiertest, "beobachtungen.jsonl")
+    last: Dict[str, float] = {}
     if os.path.exists(out_f):
         for line in open(out_f):
             try:
-                done.add(json.loads(line)["id"])
+                rec = json.loads(line)
+                last[rec["mint"]] = max(last.get(rec["mint"], 0), rec["ts"])
             except (ValueError, KeyError):
                 pass
+    off = os.path.getsize(obs_f) if os.path.exists(obs_f) else 0
     end = time.time() + minuten * 60
     n = 0
     while time.time() < end:
-        try:
-            st = json.load(open(os.path.join(folder, "state.json")))
-        except (OSError, ValueError):
-            time.sleep(5)
-            continue
-        neu = [p for p in st.get("open", {}).values() if p.get("src") == "migriert" and p["id"] not in done]
-        for p in sorted(neu, key=lambda p: p["entry_ts"]):
-            done.add(p["id"])
+        rows = []
+        if os.path.exists(obs_f) and os.path.getsize(obs_f) > off:
+            with open(obs_f, "rb") as f:
+                f.seek(off)
+                data = f.read()
+            cut = data.rfind(b"\n") + 1
+            off += cut
+            for line in data[:cut].splitlines():
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    pass
+        for r in rows:
             now = time.time()
-            if now - p["entry_ts"] > MAX_VERZUG_S:
-                continue          # zu spät gesehen (z. B. beim Neustart): nicht nachholen
-            rep = fetch(p["mint"])
-            rec = {"id": p["id"], "mint": p["mint"], "entry_ts": p["entry_ts"], "ts": round(time.time(), 1)}
+            if not migrated(r, now):
+                continue
+            mint = r["key"].split(":", 1)[1]
+            if now - last.get(mint, 0) < 7200:
+                continue
+            last[mint] = now
+            rep = fetch(mint)
+            rec = {"mint": mint, "sig_ts": r.get("ts"), "ts": round(time.time(), 1)}
             rec.update(holder_stats(rep) if rep else {"fehler": True})
             with open(out_f, "a") as f:
                 f.write(json.dumps(rec) + "\n")
             n += 1
-            time.sleep(1.5)
-        time.sleep(5)
-    print(f"{time.strftime('%d.%m. %H:%M:%S', time.gmtime())} UTC: {n} Migriert-Käufe gemessen")
+        time.sleep(3)
+    print(f"{time.strftime('%d.%m. %H:%M:%S', time.gmtime())} UTC: {n} Migriert-Signale gemessen")
 
 
 def verdaechtig(r: Dict[str, Any]) -> bool:
@@ -89,7 +103,7 @@ def verdaechtig(r: Dict[str, Any]) -> bool:
     return len(ex) == 1 and ex[0][3] / r["stake_sol"] - 1 - ex[0][1] > 0.5
 
 
-def gruppen(trades: List[Dict[str, Any]], holder: Dict[str, Dict[str, Any]], ab: float) -> Dict[str, List[float]]:
+def gruppen(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], ab: float) -> Dict[str, List[float]]:
     """Migriert-Trades (fest50, bereinigt, jeder Coin einmal je 2 h) nach Großhalter-Messung aufteilen."""
     rows = sorted((r for r in trades if r.get("src") == "migriert" and r["entry_ts"] >= ab
                    and (r.get("pol") or {}).get("fest50", {}).get("ret") is not None), key=lambda r: r["entry_ts"])
@@ -101,9 +115,10 @@ def gruppen(trades: List[Dict[str, Any]], holder: Dict[str, Dict[str, Any]], ab:
         seen[r["mint"]] = r["entry_ts"]
         if verdaechtig(r):
             continue
-        h = holder.get(r["id"])
+        hs = [h for h in holder.get(r["mint"], []) if abs(h["ts"] - r["entry_ts"]) <= MAX_VERZUG_S]
+        h = min(hs, key=lambda h: abs(h["ts"] - r["entry_ts"])) if hs else None
         ret = r["pol"]["fest50"]["ret"]
-        if not h or h.get("fehler") or h["ts"] - h["entry_ts"] > MAX_VERZUG_S:
+        if not h or h.get("fehler"):
             g["nicht gemessen"].append(ret)
         elif h["top1_pct"] > GRENZE_PCT:
             g["mit Großhalter"].append(ret)
@@ -123,12 +138,12 @@ def ci(xs: List[float], n: int = 2000) -> str:
 
 def auswerten(folder: str, ab: float) -> None:
     trades = [json.loads(l) for l in open(os.path.join(folder, "trades.jsonl"))]
-    holder = {}
+    holder: Dict[str, List[Dict[str, Any]]] = {}
     hf = os.path.join(folder, "holder.jsonl")
     if os.path.exists(hf):
         for line in open(hf):
             rec = json.loads(line)
-            holder[rec["id"]] = rec
+            holder.setdefault(rec["mint"], []).append(rec)
     alle: List[float] = []
     for name, xs in gruppen(trades, holder, max(ab, START_TS)).items():
         alle += xs
@@ -145,10 +160,11 @@ def main() -> None:
     ap.add_argument("folder")
     ap.add_argument("modus", choices=["messen", "auswerten"])
     ap.add_argument("--minuten", type=float, default=115)
+    ap.add_argument("--papiertest", default="")
     ap.add_argument("--ab", type=float, default=0)
     a = ap.parse_args()
     if a.modus == "messen":
-        messen(a.folder, a.minuten)
+        messen(a.folder, a.papiertest, a.minuten)
     else:
         auswerten(a.folder, a.ab)
 

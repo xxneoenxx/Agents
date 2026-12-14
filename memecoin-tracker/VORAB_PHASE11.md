@@ -319,12 +319,16 @@ Pools waren zu 100 % gesperrt, also wurde nicht die Liquidität abgezogen. Rugch
 Neue Zusatzvariante, an den bestehenden Regeln ändert sich nichts (Werkzeug: tools/autotrader/holderlog.py,
 Tests: tests/test_holderlog.py):
 
-- **Messung:** Für jeden Kauf der Quelle „migriert“ holt `holderlog.py ORDNER messen` einmal den Rugcheck-Bericht.
-  Gespeichert wird der Anteil des größten Halters, ohne die Konten der Pools. Der Auto-Trader handelt unverändert.
+- **Messung:** `holderlog.py ORDNER messen --papiertest PAPIERTEST` liest dieselben Migriert-Signale wie der Auto-Trader
+  (gleiche Auswahl). Für jeden Coin holt es höchstens einmal in 2 h den Rugcheck-Bericht. Gespeichert wird der Anteil
+  des größten Halters, ohne die Konten der Pools. Einem Trade wird die Messung über Coin und Zeit zugeordnet. Der
+  Auto-Trader handelt unverändert. (Die erste Fassung las die offenen Positionen; diese speichert der Auto-Trader aber
+  nur etwa jede Minute, sodass schnell geschlossene Trades nie gemessen worden wären. Umgestellt am 14.12. um
+  11:05 UTC, also vor dem Start.)
 - **Variante:** „migriert ohne Großhalter“ kauft nur, wenn der größte Halter höchstens 20 % besitzt. Die Grenze ist vorab
   festgelegt und wird nicht nachträglich verschoben.
 - **Gezählt:** wie bei Migriert: Hauptregel fest50, jeder Coin einmal in 2 h, ohne „verdächtige“ Trades.
-  Eine Messung zählt nur, wenn sie höchstens 90 s nach dem Einstieg abgerufen wurde. Trades ohne gültige Messung werden
+  Eine Messung zählt nur, wenn sie höchstens 90 s vor oder nach dem Einstieg abgerufen wurde. Trades ohne gültige Messung werden
   getrennt gezeigt und zählen für keine der beiden Gruppen.
 - **Start:** Es zählen nur Trades ab 14.12.2026 11:20 UTC (1797247200). Davor gab es keine Messung, also auch keine
   Rückrechnung.
