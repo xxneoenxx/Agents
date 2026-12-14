@@ -28,6 +28,9 @@ class FakeChain:
     def token_raw(self, owner, mint):
         return self.tokens.get(mint, 0)
 
+    def token_balance(self, owner, mint):
+        return self.tokens.get(mint, 0), 6
+
 
 class FakeWallet:
     pubkey = "W"
@@ -113,6 +116,19 @@ class EchtTest(unittest.TestCase):
         self.assertEqual(self.e.state["open"], {})
         rows = [json.loads(l) for l in open(os.path.join(self.a.folder, "trades.jsonl"))]
         self.assertEqual([r["why"] for r in rows][-1], "Tagesende")
+
+    def test_error_in_round_does_not_stop(self):
+        calls = []
+
+        def boom(n):
+            calls.append(n)
+            raise RuntimeError("RPC 429")
+        self.e.loop_once = boom
+        self.a.minuten = 0.0005                                                   # 0,03 s
+        self.e.run()
+        self.assertTrue(calls)
+        logs = open(os.path.join(self.a.folder, "log.jsonl")).read()
+        self.assertIn("Fehler in der Runde", logs)
 
     def test_no_buy_after_buy_deadline(self):
         self.a.kauf_bis = time.time() - 1

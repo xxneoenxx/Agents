@@ -38,6 +38,8 @@ RPC = "https://api.mainnet-beta.solana.com"
 JUP = "https://lite-api.jup.ag"
 DEX = "https://api.dexscreener.com/tokens/v1/solana/"
 USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+TOKEN_PROGS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
+ATA_PROG = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
 FOMO_SRC = {"fomo", "fomo-konsens", "fomo-neu", "fomo-schnell"}
 STAKE_EUR, MIN_STAKE_EUR, MAX_OPEN = 15.0, 5.0, 2
 RESERVE_SOL = 0.012            # für Gebühren und Token-Konto-Hinterlegung
@@ -60,6 +62,7 @@ class Chain:
 
     def __init__(self, url: str = RPC) -> None:
         self.url = url
+        self.prog_cache: Dict[str, str] = {}
 
     def call(self, method: str, params: list, tries: int = 4) -> Any:
         for k in range(tries):
@@ -89,7 +92,32 @@ class Chain:
         return out
 
     def token_raw(self, owner: str, mint: str) -> int:
-        return sum(a["raw"] for a in self.token_accounts(owner) if a["mint"] == mint)
+        return self.token_balance(owner, mint)[0]
+
+    def token_balance(self, owner: str, mint: str) -> Tuple[int, Optional[int]]:
+        """Bestand des zugehörigen Token-Kontos (ATA) über getTokenAccountBalance – diese Abfrage nutzen die
+        Wallet-Beobachter nicht, daher kaum Rate-Limits. Rückgabe (Rohmenge, Nachkommastellen)."""
+        from solders.pubkey import Pubkey
+        progs = [self.prog_cache[mint]] if mint in self.prog_cache else list(TOKEN_PROGS)
+        for prog in progs:
+            ata = Pubkey.find_program_address([bytes(Pubkey.from_string(owner)), bytes(Pubkey.from_string(prog)),
+                                               bytes(Pubkey.from_string(mint))], Pubkey.from_string(ATA_PROG))[0]
+            for k in range(4):
+                try:
+                    d = http_json(self.url, {"jsonrpc": "2.0", "id": 1, "method": "getTokenAccountBalance",
+                                             "params": [str(ata), {"commitment": "confirmed"}]})
+                except (urllib.error.URLError, OSError, ValueError) as exc:
+                    print(f"RPC getTokenAccountBalance: {exc}", file=sys.stderr)
+                    time.sleep(1.5 * (k + 1))
+                    continue
+                if "error" in d:
+                    break                                   # Konto gibt es (unter diesem Programm) nicht
+                self.prog_cache[mint] = prog
+                v = d["result"]["value"]
+                return int(v["amount"]), int(v["decimals"])
+            else:
+                raise RuntimeError("getTokenAccountBalance nicht erreichbar")
+        return 0, None
 
     def send(self, tx_bytes: bytes) -> str:
         return self.call("sendTransaction", [base64.b64encode(tx_bytes).decode(),
@@ -124,6 +152,30 @@ class Wallet:
         from solders.hash import Hash
         from solders.transaction import Transaction
         return bytes(Transaction.new_signed_with_payer(ixs, self.kp.pubkey(), [self.kp], Hash.from_string(blockhash)))
+
+    def sign_partial(self, raw: bytes) -> bytes:
+        """Nur die eigene Unterschrift setzen (z. B. Jupiter Ultra, wo ein anderer die Gebühren zahlt)."""
+        from solders.message import to_bytes_versioned
+        from solders.transaction import VersionedTransaction
+        tx = VersionedTransaction.from_bytes(raw)
+        keys = tx.message.account_keys[:tx.message.header.num_required_signatures]
+        sigs = list(tx.signatures)
+        sigs[list(keys).index(self.kp.pubkey())] = self.kp.sign_message(to_bytes_versioned(tx.message))
+        return bytes(VersionedTransaction.populate(tx.message, sigs))
+
+
+def ultra_swap(wallet: Wallet, in_mint: str, out_mint: str, amount: int, log=print) -> Dict[str, Any]:
+    """Tausch über Jupiter Ultra (zahlt bei wenig SOL die Gebühren selbst, „gasless“). Jupiter sendet selbst."""
+    o = http_json(f"{JUP}/ultra/v1/order?inputMint={in_mint}&outputMint={out_mint}&amount={amount}"
+                  f"&taker={wallet.pubkey}")
+    if not o.get("transaction"):
+        return {"ok": False, "err": o.get("errorMessage") or o.get("error") or "keine Transaktion", "order": o}
+    signed = wallet.sign_partial(base64.b64decode(o["transaction"]))
+    r = http_json(f"{JUP}/ultra/v1/execute", {"signedTransaction": base64.b64encode(signed).decode(),
+                                               "requestId": o["requestId"]}, timeout=60)
+    log(f"Ultra {in_mint[:6]}→{out_mint[:6]}: {r.get('status')} {r.get('signature')} {r.get('error') or ''}")
+    return {"ok": r.get("status") == "Success", "sig": r.get("signature"), "err": r.get("error"), "order": o,
+            "result": r}
 
 
 def swap(chain: Chain, wallet: Wallet, in_mint: str, out_mint: str, amount: int, slip: int,
@@ -259,9 +311,8 @@ class Echt:
             return
         impact = float(res["quote"].get("priceImpactPct") or 0)
         time.sleep(2)
-        raw = self.chain.token_raw(self.wallet.pubkey, m)
+        raw, dec = self.chain.token_balance(self.wallet.pubkey, m)
         spent = (before - self.chain.balance(self.wallet.pubkey)) / 1e9
-        dec = next((a["decimals"] for a in self.chain.token_accounts(self.wallet.pubkey) if a["mint"] == m), None)
         pid = f"{int(now)}-{m[:8]}"
         self.state["open"][pid] = {"id": pid, "mint": m, "src": c["src"], "wallet": c.get("wallet"),
                                    "name": c.get("name"), "signal_ts": c["ts"], "entry_ts": time.time(),
@@ -336,6 +387,27 @@ class Echt:
                 self.sell(pid, pos, frac, f"Regel bei {100 * r:+.0f} %")
 
     # ------------------------------------------------------------ Schleife
+    def loop_once(self, n: int) -> None:
+        mints = [p["mint"] for p in self.state["open"].values()]
+        prices = dex_prices(mints)
+        missing = [m for m in mints if m not in prices]
+        if missing:
+            prices.update({m: v["usd"] for m, v in self.cands.jup.prices(missing).items()})
+        self.step(time.time(), prices)
+        for c in self.cands.candidates(time.time()):
+            self.maybe_buy(c, time.time(), prices)
+        self.cands.save()
+        if n % 20 == 0:
+            self.save()
+            print(f"{time.strftime('%d.%m. %H:%M:%S', time.gmtime())} UTC: offen {len(self.state['open'])}, "
+                  f"SOL {self.chain.balance(self.wallet.pubkey) / 1e9:.4f}", flush=True)
+        if n % 100 == 50:
+            known = {p["mint"] for p in self.state["open"].values()} | {USDC}
+            fremd = [t["mint"][:8] for t in self.chain.token_accounts(self.wallet.pubkey)
+                     if t["raw"] > 0 and t["mint"] not in known]
+            if fremd:
+                self.log(f"WARNUNG: Bestand ohne offene Position (spät bestätigter Kauf?): {fremd}")
+
     def run(self) -> None:
         end = min(self.a.bis + 900, time.time() + self.a.minuten * 60)
         self.log(f"Start: Wallet {self.wallet.pubkey}, {self.chain.balance(self.wallet.pubkey) / 1e9:.4f} SOL, "
@@ -343,25 +415,13 @@ class Echt:
         n = 0
         while time.time() < end:
             t0 = time.time()
-            mints = [p["mint"] for p in self.state["open"].values()]
-            prices = dex_prices(mints)
-            missing = [m for m in mints if m not in prices]
-            if missing:
-                prices.update({m: v["usd"] for m, v in self.cands.jup.prices(missing).items()})
-            self.step(time.time(), prices)
-            for c in self.cands.candidates(time.time()):
-                self.maybe_buy(c, time.time(), prices)
-            self.cands.save()
-            n += 1
-            if n % 20 == 0:
+            try:
+                self.loop_once(n)
+            except Exception as exc:  # noqa: BLE001 – ein Fehler darf den Handel nie stoppen
+                self.log(f"Fehler in der Runde (weiter): {type(exc).__name__}: {exc}")
                 self.save()
-                known = {p["mint"] for p in self.state["open"].values()}
-                fremd = [t["mint"][:8] for t in self.chain.token_accounts(self.wallet.pubkey)
-                         if t["raw"] > 0 and t["mint"] not in known]
-                if fremd:
-                    self.log(f"WARNUNG: Bestand ohne offene Position (spät bestätigter Kauf?): {fremd}")
-                print(f"{time.strftime('%d.%m. %H:%M:%S', time.gmtime())} UTC: offen {len(self.state['open'])}, "
-                      f"SOL {self.chain.balance(self.wallet.pubkey) / 1e9:.4f}", flush=True)
+                time.sleep(5)
+            n += 1
             if time.time() >= self.a.bis and not self.state["open"]:
                 break
             rest = 3 - (time.time() - t0)
