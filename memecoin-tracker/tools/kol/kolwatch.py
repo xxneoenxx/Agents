@@ -46,20 +46,39 @@ class Rpc:
     """Je Knoten höchstens `rate` Anfragen/s über alle Threads, Wiederholung mit Pause bei 429/Fehlern.
 
     Bestände und Signaturen nur über MAINNET (PUBLICNODE lehnt getTokenAccountsByOwner ab und hat kaum Historie),
-    Transaktionen bevorzugt über PUBLICNODE, beim Fehlschlag über MAINNET."""
+    Transaktionen bevorzugt über PUBLICNODE, beim Fehlschlag über MAINNET. Hängt PUBLICNODE (PN_MAX_FAILS
+    Fehlschläge in Folge), werden Transaktionen PN_PAUSE_S lang nur über MAINNET geholt."""
+
+    PN_TIMEOUT_S = 20
+    PN_MAX_FAILS = 3
+    PN_PAUSE_S = 600
 
     def __init__(self, rate: float = 6.0) -> None:
         self.gap = 1.0 / rate
         self.next = {MAINNET: 0.0, PUBLICNODE: 0.0}
         self.lock = threading.Lock()
         self.errors = 0
+        self.pn_fails = 0
+        self.pn_down_until = 0.0
+
+    def _pn_result(self, ok: bool) -> None:
+        with self.lock:
+            if ok:
+                self.pn_fails = 0
+                return
+            self.pn_fails += 1
+            if self.pn_fails >= self.PN_MAX_FAILS and time.time() >= self.pn_down_until:
+                self.pn_down_until = time.time() + self.PN_PAUSE_S
+                self.pn_fails = 0
+                print(f"PUBLICNODE antwortet nicht, {self.PN_PAUSE_S // 60} min nur MAINNET",
+                      file=sys.stderr, flush=True)
 
     def call(self, method: str, params: list, url: Optional[str] = None, tries: int = 5) -> Any:
         for k in range(tries):
             if url:
                 target = url
             elif method == "getTransaction":
-                target = PUBLICNODE if k % 2 == 0 else MAINNET
+                target = PUBLICNODE if k % 2 == 0 and time.time() >= self.pn_down_until else MAINNET
             else:
                 target = MAINNET
             with self.lock:
@@ -71,8 +90,10 @@ class Rpc:
             body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
             req = urllib.request.Request(target, data=body, headers={"Content-Type": "application/json"})
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp:
+                with urllib.request.urlopen(req, timeout=self.PN_TIMEOUT_S if target == PUBLICNODE else 60) as resp:
                     data = json.load(resp)
+                if target == PUBLICNODE:
+                    self._pn_result(True)
                 if "error" in data:
                     raise RuntimeError(str(data["error"])[:200])
                 if data.get("result") is None and target == PUBLICNODE and method == "getTransaction" and not url:
@@ -80,10 +101,13 @@ class Rpc:
                 return data.get("result")
             except (urllib.error.URLError, OSError, ValueError, RuntimeError) as exc:
                 self.errors += 1
+                if target == PUBLICNODE and not isinstance(exc, RuntimeError):
+                    self._pn_result(False)
                 if k == tries - 1:
                     print(f"RPC {method} fehlgeschlagen: {exc}", file=sys.stderr, flush=True)
                     return None
-                time.sleep(2 * (k + 1))
+                if target != PUBLICNODE:   # nach einem PUBLICNODE-Fehlschlag gleich MAINNET versuchen
+                    time.sleep(2 * (k + 1))
         return None
 
 
