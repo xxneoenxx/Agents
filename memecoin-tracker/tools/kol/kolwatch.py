@@ -70,6 +70,9 @@ class Rpc:
         # holt die nächste Runde nach, langes Warten bremst dagegen alle übrigen Wallets (15.12.: Runde 38 min).
         self.main_timeout = 60.0
         self.tries = 5
+        # Im laufenden Betrieb auch die Signaturen bevorzugt über PUBLICNODE holen (dessen ~1,5 Tage Historie reichen
+        # dort, Nachholen braucht MAINNET). Abends ist MAINNET oft überlastet (15.12.: Runden bis 38 min).
+        self.sig_via_pn = False
 
     def past_deadline(self) -> bool:
         return self.deadline is not None and time.time() > self.deadline
@@ -93,7 +96,7 @@ class Rpc:
                 return None
             if url:
                 target = url
-            elif method == "getTransaction":
+            elif method == "getTransaction" or (method == "getSignaturesForAddress" and self.sig_via_pn):
                 target = PUBLICNODE if k % 2 == 0 and time.time() >= self.pn_down_until else MAINNET
             else:
                 target = MAINNET
@@ -215,7 +218,7 @@ def signatures(rpc: Rpc, wallet: str, until: Optional[str], limit: int, since_ts
             opts["until"] = until
         if before:
             opts["before"] = before
-        page = rpc.call("getSignaturesForAddress", [wallet, opts], url=MAINNET) or []
+        page = rpc.call("getSignaturesForAddress", [wallet, opts], url=None if rpc.sig_via_pn else MAINNET) or []
         if not page:
             break
         stop = False
@@ -365,6 +368,7 @@ def main() -> None:
         wt.flush()
         rpc.deadline = end + DEADLINE_GRACE_S
         rpc.main_timeout, rpc.tries = WATCH_MAIN_TIMEOUT_S, WATCH_TRIES
+        rpc.sig_via_pn = True
         while time.time() < end:
             t0 = time.time()
             n_hold = 0 if a.nur_genau else sum(ex.map(wt.poll_holdings, ws))

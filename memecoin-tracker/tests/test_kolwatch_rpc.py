@@ -111,5 +111,32 @@ class WatchTimeoutTest(unittest.TestCase):
         self.assertEqual(Rpc(rate=1000).main_timeout, 60.0)          # Nachholen (backfill) unverändert
 
 
+class SignatureRoutingTest(unittest.TestCase):
+    def test_watch_mode_fetches_signatures_from_publicnode_first(self):
+        calls = []
+
+        def empty_list(req, timeout=None):
+            calls.append((req.full_url, timeout))
+            return FakeResp(json.dumps({"jsonrpc": "2.0", "id": 1, "result": []}).encode())
+        rpc = Rpc(rate=1000)
+        with mock.patch.object(kolwatch.urllib.request, "urlopen", empty_list):
+            rpc.sig_via_pn = True
+            kolwatch.signatures(rpc, "W", None, 5, 0)
+            rpc.sig_via_pn = False
+            kolwatch.signatures(rpc, "W", None, 5, 0)                   # Nachholen: weiter MAINNET
+            rpc.call("getSignaturesForAddress", ["W", {"limit": 1}], url=MAINNET)   # Spam-Prüfung: MAINNET
+        self.assertEqual([c[0] for c in calls], [PUBLICNODE, MAINNET, MAINNET])
+
+    def test_watch_mode_falls_back_to_mainnet_when_publicnode_hangs(self):
+        calls = []
+        rpc = Rpc(rate=1000)
+        rpc.sig_via_pn = True
+        with mock.patch.object(kolwatch.urllib.request, "urlopen", fake_urlopen(calls)), \
+                mock.patch.object(kolwatch.time, "sleep", lambda s: None), \
+                mock.patch.object(sys, "stderr", io.StringIO()):
+            self.assertEqual(rpc.call("getSignaturesForAddress", ["W", {}]), {"ok": 1})
+        self.assertEqual([c[0] for c in calls], [PUBLICNODE, MAINNET])
+
+
 if __name__ == "__main__":
     unittest.main()

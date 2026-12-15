@@ -632,3 +632,10 @@ Ergänzung 15.12. 20:40 UTC (Technik): Am Abend dauerte eine Runde des KOL-Watch
 Abfragen erst nach 60 s eine Zeitüberschreitung meldete und jede Abfrage bis zu 5 Mal wiederholt wurde. Im laufenden
 Betrieb wartet der Watcher jetzt höchstens 25 s und versucht es 3 Mal. Eine fehlgeschlagene Abfrage holt die nächste
 Runde nach. Das Nachholen der Vergangenheit (backfill) bleibt unverändert. An den Regeln ändert sich nichts.
+
+Ergänzung 15.12. 22:50 UTC (Technik): Auch mit kürzerer Wartezeit blieben die Runden abends lang (KOL bis 19 min,
+schnelle Fomo-Beobachtung 6 statt 0,5 min). Fast alle Fehler waren Zeitüberschreitungen von MAINNET bei
+getSignaturesForAddress. Im laufenden Betrieb holen die Watcher die Signaturen jetzt bevorzugt über PUBLICNODE, wie
+schon die Transaktionen, und weichen bei Problemen auf MAINNET aus. Für die Abfragen des laufenden Betriebs reicht die
+Historie von PUBLICNODE. Eine Stichprobe lieferte dieselben Signaturen wie MAINNET. Nachholen und Spam-Prüfung bleiben
+bei MAINNET. An den Regeln ändert sich nichts.
