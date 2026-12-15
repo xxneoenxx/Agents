@@ -138,5 +138,24 @@ class SignatureRoutingTest(unittest.TestCase):
         self.assertEqual([c[0] for c in calls], [PUBLICNODE, MAINNET])
 
 
+    def test_unknown_until_signature_goes_to_mainnet(self):
+        calls = []
+
+        def pn_unknown(req, timeout=None):
+            calls.append(req.full_url)
+            if req.full_url == PUBLICNODE:
+                return FakeResp(json.dumps({"jsonrpc": "2.0", "id": 1, "error": {
+                    "code": -32020, "message": "Transaction abc not found"}}).encode())
+            return FakeResp(json.dumps({"jsonrpc": "2.0", "id": 1, "result": []}).encode())
+        rpc = Rpc(rate=1000)
+        rpc.sig_via_pn = True
+        with mock.patch.object(kolwatch.urllib.request, "urlopen", pn_unknown), \
+                mock.patch.object(kolwatch.time, "sleep", lambda s: None):
+            self.assertEqual(rpc.call("getSignaturesForAddress", ["W", {"until": "abc"}]), [])
+            self.assertEqual(rpc.call("getSignaturesForAddress", ["W", {"until": "abc"}]), [])
+        self.assertEqual(calls, [PUBLICNODE, MAINNET, MAINNET])      # zweite Runde gleich MAINNET
+        self.assertIn("abc", rpc.pn_unknown_until)
+
+
 if __name__ == "__main__":
     unittest.main()

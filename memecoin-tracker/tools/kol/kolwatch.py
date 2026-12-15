@@ -73,6 +73,9 @@ class Rpc:
         # Im laufenden Betrieb auch die Signaturen bevorzugt über PUBLICNODE holen (dessen ~1,5 Tage Historie reichen
         # dort, Nachholen braucht MAINNET). Abends ist MAINNET oft überlastet (15.12.: Runden bis 38 min).
         self.sig_via_pn = False
+        # "until"-Signaturen, die PUBLICNODE nicht kennt (Fehler -32020 "not found", ältere Historie): diese Abfragen
+        # gleich über MAINNET stellen, statt jede Runde erst PUBLICNODE scheitern zu lassen
+        self.pn_unknown_until: set = set()
 
     def past_deadline(self) -> bool:
         return self.deadline is not None and time.time() > self.deadline
@@ -91,13 +94,16 @@ class Rpc:
 
     def call(self, method: str, params: list, url: Optional[str] = None, tries: Optional[int] = None) -> Any:
         tries = tries or self.tries
+        until = (params[1] or {}).get("until") if method == "getSignaturesForAddress" and len(params) > 1 \
+            and isinstance(params[1], dict) else None
+        pn_ok = until not in self.pn_unknown_until if until else True
         for k in range(tries):
             if self.past_deadline():
                 return None
             if url:
                 target = url
             elif method == "getTransaction" or (method == "getSignaturesForAddress" and self.sig_via_pn):
-                target = PUBLICNODE if k % 2 == 0 and time.time() >= self.pn_down_until else MAINNET
+                target = PUBLICNODE if k % 2 == 0 and pn_ok and time.time() >= self.pn_down_until else MAINNET
             else:
                 target = MAINNET
             with self.lock:
@@ -123,6 +129,11 @@ class Rpc:
                 self.errors += 1
                 if target == PUBLICNODE and not isinstance(exc, RuntimeError):
                     self._pn_result(False)
+                if target == PUBLICNODE and isinstance(exc, RuntimeError) and "-32020" in str(exc):
+                    pn_ok = False                      # PUBLICNODE kennt die Signatur nicht → nur noch MAINNET
+                    if until:
+                        with self.lock:
+                            self.pn_unknown_until.add(until)
                 if k == tries - 1:
                     print(f"RPC {method} fehlgeschlagen: {exc}", file=sys.stderr, flush=True)
                     return None
