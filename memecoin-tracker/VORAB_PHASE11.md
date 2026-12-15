@@ -627,3 +627,8 @@ Offenlegung: Ohne Korrektur wären fomo, fomo-konsens, fomo-neu und fomo-schnell
 fomo-roh in 5 Blöcken und konsens3 von 08–20 Uhr. Das lag nur an den Honeypot-Scheingewinnen. Geprüft wird ab jetzt nur
 auf neuen Trades, mit `zeitfenster.py … pruefen --honeypot-cache`. Am 16.12. werden die Zahlen nur gezeigt, geurteilt
 wird am 23.12.
+
+Ergänzung 15.12. 20:40 UTC (Technik): Am Abend dauerte eine Runde des KOL-Watchers 38 Minuten, weil MAINNET vielen
+Abfragen erst nach 60 s eine Zeitüberschreitung meldete und jede Abfrage bis zu 5 Mal wiederholt wurde. Im laufenden
+Betrieb wartet der Watcher jetzt höchstens 25 s und versucht es 3 Mal. Eine fehlgeschlagene Abfrage holt die nächste
+Runde nach. Das Nachholen der Vergangenheit (backfill) bleibt unverändert. An den Regeln ändert sich nichts.

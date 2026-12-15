@@ -94,5 +94,22 @@ class DeadlineTest(unittest.TestCase):
             self.assertEqual(wt.st("W")["last"], "alt")      # s1/s2 holt der nächste Abschnitt
 
 
+class WatchTimeoutTest(unittest.TestCase):
+    def test_mainnet_timeout_and_tries_are_configurable(self):
+        calls = []
+
+        def failing(req, timeout=None):
+            calls.append((req.full_url, timeout))
+            raise socket.timeout("The read operation timed out")
+        rpc = Rpc(rate=1000)
+        rpc.main_timeout, rpc.tries = kolwatch.WATCH_MAIN_TIMEOUT_S, kolwatch.WATCH_TRIES
+        with mock.patch.object(kolwatch.urllib.request, "urlopen", failing), \
+                mock.patch.object(kolwatch.time, "sleep", lambda s: None), \
+                mock.patch.object(sys, "stderr", io.StringIO()):
+            self.assertIsNone(rpc.call("getSignaturesForAddress", ["w"], url=MAINNET))
+        self.assertEqual(calls, [(MAINNET, kolwatch.WATCH_MAIN_TIMEOUT_S)] * kolwatch.WATCH_TRIES)
+        self.assertEqual(Rpc(rate=1000).main_timeout, 60.0)          # Nachholen (backfill) unverändert
+
+
 if __name__ == "__main__":
     unittest.main()

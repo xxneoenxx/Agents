@@ -42,6 +42,7 @@ MIN_BUY_SOL, MIN_SELL_SOL = 0.01, 0.005
 MIN_STABLE = 1.0   # USDC/USDT
 SPAM_SPAN_S = 2 * 3600
 DEADLINE_GRACE_S = 120   # so lange darf die letzte Runde nach --minuten noch laufen
+WATCH_MAIN_TIMEOUT_S, WATCH_TRIES = 25.0, 3   # laufender Betrieb: schneller aufgeben, nächste Runde holt nach
 
 
 class Rpc:
@@ -65,6 +66,10 @@ class Rpc:
         # Spätestens hier keine neuen Anfragen mehr (Abschnittsende + Puffer). Sonst kann eine Runde mit vielen
         # Zeitüberschreitungen den Abschnitt weit über --minuten hinaus verlängern (15.12.: >2 h, dann abgebrochen).
         self.deadline: Optional[float] = None
+        # Wartezeit und Versuche für MAINNET. Im laufenden Betrieb kürzer (siehe main): eine fehlgeschlagene Abfrage
+        # holt die nächste Runde nach, langes Warten bremst dagegen alle übrigen Wallets (15.12.: Runde 38 min).
+        self.main_timeout = 60.0
+        self.tries = 5
 
     def past_deadline(self) -> bool:
         return self.deadline is not None and time.time() > self.deadline
@@ -81,7 +86,8 @@ class Rpc:
                 print(f"PUBLICNODE antwortet nicht, {self.PN_PAUSE_S // 60} min nur MAINNET",
                       file=sys.stderr, flush=True)
 
-    def call(self, method: str, params: list, url: Optional[str] = None, tries: int = 5) -> Any:
+    def call(self, method: str, params: list, url: Optional[str] = None, tries: Optional[int] = None) -> Any:
+        tries = tries or self.tries
         for k in range(tries):
             if self.past_deadline():
                 return None
@@ -100,7 +106,8 @@ class Rpc:
             body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
             req = urllib.request.Request(target, data=body, headers={"Content-Type": "application/json"})
             try:
-                with urllib.request.urlopen(req, timeout=self.PN_TIMEOUT_S if target == PUBLICNODE else 60) as resp:
+                with urllib.request.urlopen(req, timeout=self.PN_TIMEOUT_S if target == PUBLICNODE
+                                            else self.main_timeout) as resp:
                     data = json.load(resp)
                 if target == PUBLICNODE:
                     self._pn_result(True)
@@ -357,6 +364,7 @@ def main() -> None:
         list(ex.map(wt.start_now, [w for w in ws if not spam[w]]))
         wt.flush()
         rpc.deadline = end + DEADLINE_GRACE_S
+        rpc.main_timeout, rpc.tries = WATCH_MAIN_TIMEOUT_S, WATCH_TRIES
         while time.time() < end:
             t0 = time.time()
             n_hold = 0 if a.nur_genau else sum(ex.map(wt.poll_holdings, ws))
