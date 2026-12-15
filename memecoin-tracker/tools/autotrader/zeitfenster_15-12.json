@@ -1,0 +1,43 @@
+{
+ "bis": 1797357600.0,
+ "block_h": 4,
+ "min_n": 15,
+ "fenster": {
+  "alle-kol": [],
+  "bot": [
+   0,
+   3,
+   4
+  ],
+  "fomo": [],
+  "fomo-konsens": [],
+  "fomo-neu": [],
+  "fomo-roh": [],
+  "fomo-schnell": [],
+  "fomo-sicher": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "fomo-sicher-lp": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "frueh-konsens": [
+   0
+  ],
+  "konsens": [],
+  "konsens3": [],
+  "migriert": [],
+  "vorauswahl": [
+   4
+  ]
+ }
+}

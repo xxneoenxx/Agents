@@ -606,3 +606,24 @@ bleiben beim Nutzer.
 jetzt mit Honeypot-Korrektur. Dafür bekommt `zeitfenster.py` die Option `--honeypot-cache`. Sonst würden Uhrzeiten nach
 Honeypot-Scheingewinnen gewählt. Zur Offenlegung wird auch die Auswahl ohne Korrektur notiert. Die Regel für die
 Auswahl selbst bleibt unverändert.
+
+### Nachtrag 15.12.2026 18:10 UTC: Zeitfenster gewählt (mit Honeypot-Korrektur)
+
+Die Auswahl lief wie im Nachtrag 14.12. 08:20 UTC festgelegt: Trades bis 15.12. 18:00 UTC (1797357600), Regel `waehle()`.
+Neu ist nur die Honeypot-Korrektur aus dem Nachtrag 16:30 UTC: 338 Trades mit eingefrorenem Konto der kopierten Wallet
+zählen −100 %. Die gespeicherte Auswahl liegt in `tools/autotrader/zeitfenster_15-12.json`. Gewählte Blöcke (deutsche
+Zeit):
+
+| Quelle | Zeitfenster |
+|---|---|
+| bot | 00–04, 12–16 und 16–20 Uhr |
+| fomo-sicher | rund um die Uhr (Quelle insgesamt im Plus, jeder Block unter 15 Trades) |
+| fomo-sicher-lp | rund um die Uhr (Quelle insgesamt im Plus, jeder Block unter 15 Trades) |
+| frueh-konsens | 00–04 Uhr |
+| vorauswahl | 16–20 Uhr |
+| alle übrigen | kein Fenster: alle-kol, fomo, fomo-konsens, fomo-neu, fomo-roh, fomo-schnell, konsens, konsens3, migriert |
+
+Offenlegung: Ohne Korrektur wären fomo, fomo-konsens, fomo-neu und fomo-schnell rund um die Uhr gewählt worden,
+fomo-roh in 5 Blöcken und konsens3 von 08–20 Uhr. Das lag nur an den Honeypot-Scheingewinnen. Geprüft wird ab jetzt nur
+auf neuen Trades, mit `zeitfenster.py … pruefen --honeypot-cache`. Am 16.12. werden die Zahlen nur gezeigt, geurteilt
+wird am 23.12.
