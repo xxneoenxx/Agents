@@ -54,6 +54,7 @@ FAST_GROUPS = ("fomo", "fomo-neu")
 FOMO_ALL = ("fomo", "fomo-konsens", "fomo-neu", "fomo-schnell")
 SAFE_SOURCES = ("fomo-sicher", "fomo-sicher-lp")
 RPC_URL = "https://api.mainnet-beta.solana.com"
+RPC_FALLBACK = "https://solana-rpc.publicnode.com"
 BAD_EXT = {"permanentDelegate", "transferHook", "pausableConfig", "defaultAccountState", "nonTransferable",
            "transferFeeConfig", "confidentialTransferMint"}
 LP_MIN_LOCKED = 90.0
@@ -69,11 +70,17 @@ def _get_json(url: str, body: Optional[Dict[str, Any]] = None, timeout: float = 
 
 def mint_danger(mint: str) -> Optional[str]:
     """Grund, den Coin nicht zu kaufen (Freeze-/Mint-Authority, gefährliche Token-2022-Erweiterung), sonst None."""
-    try:
-        v = _get_json(RPC_URL, {"jsonrpc": "2.0", "id": 1, "method": "getAccountInfo",
+    v, err = None, None
+    for url in (RPC_URL, RPC_FALLBACK):      # Überprüfung 15.12.: zweiter Knoten, falls der erste nicht antwortet
+        try:
+            v = _get_json(url, {"jsonrpc": "2.0", "id": 1, "method": "getAccountInfo",
                                 "params": [mint, {"encoding": "jsonParsed"}]})["result"]["value"]
-    except Exception as exc:  # noqa: BLE001
-        return f"Coin-Prüfung nicht möglich ({type(exc).__name__})"
+            err = None
+            break
+        except Exception as exc:  # noqa: BLE001
+            err = exc
+    if err is not None:
+        return f"Coin-Prüfung nicht möglich ({type(err).__name__})"
     if not v:
         return "Coin-Konto nicht gefunden"
     info = (v.get("data") or {}).get("parsed", {}).get("info", {})
@@ -103,6 +110,10 @@ def lp_danger(mint: str) -> Optional[str]:
     return None
 CONSENSUS_S = 1800
 DELAY_S = 10
+# Überprüfung 15.12.2026 (Nachtrag in VORAB_PHASE11.md), nur Messungen, keine Regeländerung:
+# - "gefahr": Ergebnis von mint_danger beim Einstieg für jede Quelle (None = keine Gefahr gefunden)
+# - Einstiegs-Verzögerungstest: dieselbe Kaufanfrage 10 s später (delay_buy.jsonl), einmal je Coin und Minute
+BUY_DELAY_DEDUP_S = 60
 # Quelle "migriert" (Nachtrag 13.12. 16:40 UTC): Pool-Alter, Mindest-Liquidität laut Tracker, höchstes Zeilenalter
 MIGRATED_DEX = "pumpswap"
 MIGRATED_MAX_AGE_S, MIGRATED_MIN_LIQ, MIGRATED_MAX_DELAY_S = 600, 5_000.0, 120
@@ -244,6 +255,7 @@ class Trader:
         # Verzögerungstest (Nachtrag 10.12.): jeder Verkauf wird 10 s später nochmals angefragt, um zu sehen, wie viel
         # eine langsamere echte Ausführung kostet. Ändert keine Regel, schreibt nur delay.jsonl.
         self.delay_f = open(os.path.join(a.folder, "delay.jsonl"), "a", encoding="utf-8")
+        self.delay_buy_f = open(os.path.join(a.folder, "delay_buy.jsonl"), "a", encoding="utf-8")
         self.state.setdefault("delayed", [])
 
     def save(self) -> None:
@@ -371,6 +383,14 @@ class Trader:
             "signal_ts": c["ts"], "entry_ts": now, "stake_sol": stake_sol, "tokens": tokens,
             "mid_at_entry": mid_usd_raw, "liq": pr["liq"], "impact": float(q.get("priceImpactPct") or 0),
             "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES}}
+        # Messungen der Überprüfung 15.12. (erst nach dem Kaufangebot, damit der Einstiegskurs unverändert bleibt)
+        self.state["open"][pid]["gefahr"] = self.safe_check(c["mint"], now, lp=False)
+        seen = self.state.setdefault("buy_delay_seen", {})
+        if now - seen.get(c["mint"], 0) > BUY_DELAY_DEDUP_S:
+            seen[c["mint"]] = now
+            self.state.setdefault("delayed_buy", []).append({"id": pid, "src": c["src"], "mint": c["mint"],
+                                                             "lamports": int(stake_sol * 1e9), "tokens": tokens,
+                                                             "due": now + DELAY_S})
 
     # -------------------------------------------------- Verlauf und Ausstieg
     def step(self, now: float) -> None:
@@ -437,6 +457,7 @@ class Trader:
                       "why": st.get("exit_why")}
         self.log_f.write(json.dumps({**{k: pos[k] for k in ("id", "src", "mint", "name", "wallet", "signal_ts",
                                                              "entry_ts", "stake_sol", "liq", "impact")},
+                                     **({"gefahr": pos["gefahr"]} if "gefahr" in pos else {}),
                                      "close_ts": now, "peak_r": round(pos.get("peak_r", 0.0), 4), "pol": res}) + "\n")
         del self.state["open"][pid]
 
@@ -451,6 +472,20 @@ class Trader:
             self.delay_f.write(json.dumps(d) + "\n")
         self.state["delayed"] = keep
         self.delay_f.flush()
+        # Einstiegs-Verzögerungstest: wie viele Coins hätte derselbe Einsatz 10 s später gebracht?
+        keep_b = []
+        for d in self.state.get("delayed_buy", []):
+            if d["due"] > now:
+                keep_b.append(d)
+                continue
+            q = self.jup.quote(SOL, d["mint"], d["lamports"])
+            if q:
+                d["tokens_10s"] = int(q["outAmount"])
+                self.delay_buy_f.write(json.dumps(d) + "\n")
+        self.state["delayed_buy"] = keep_b
+        self.state["buy_delay_seen"] = {m: t for m, t in self.state.get("buy_delay_seen", {}).items()
+                                        if now - t <= BUY_DELAY_DEDUP_S}
+        self.delay_buy_f.flush()
 
     # -------------------------------------------------- Schleife
     def run(self) -> None:

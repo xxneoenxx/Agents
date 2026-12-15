@@ -65,5 +65,34 @@ class RpcPublicnodeBreakerTest(unittest.TestCase):
         self.assertEqual(self.rpc.pn_fails, 0)
 
 
+class DeadlineTest(unittest.TestCase):
+    """Nach dem Abschnittsende (+ Puffer) keine neuen Anfragen, und keine Signatur geht verloren."""
+
+    def test_no_calls_after_deadline(self):
+        calls = []
+        rpc = Rpc(rate=1000)
+        rpc.deadline = kolwatch.time.time() - 1
+        with mock.patch.object(kolwatch.urllib.request, "urlopen", fake_urlopen(calls)):
+            self.assertIsNone(rpc.call("getTokenAccountsByOwner", ["w"]))
+        self.assertEqual(calls, [])
+
+    def test_exact_keeps_last_signature_when_deadline_hits(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({"W": {"name": "x", "group": "radar"}}, open(os.path.join(d, "wallets.json"), "w"))
+            rpc = Rpc(rate=1000)
+            wt = kolwatch.Watcher(d, rpc)
+            wt.st("W")["last"] = "alt"
+            sigs = [{"signature": "s1", "blockTime": 100}, {"signature": "s2", "blockTime": 101}]
+
+            def fake_call(method, params, url=None, tries=5):
+                rpc.deadline = kolwatch.time.time() - 1      # Frist läuft während der ersten Transaktion ab
+                return None
+            with mock.patch.object(kolwatch, "signatures", lambda *a, **k: sigs), \
+                    mock.patch.object(rpc, "call", fake_call):
+                self.assertEqual(wt.exact("W", 300, 0), 0)
+            self.assertEqual(wt.st("W")["last"], "alt")      # s1/s2 holt der nächste Abschnitt
+
+
 if __name__ == "__main__":
     unittest.main()

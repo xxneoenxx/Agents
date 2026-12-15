@@ -41,6 +41,7 @@ TOKEN_PROGRAMS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP
 MIN_BUY_SOL, MIN_SELL_SOL = 0.01, 0.005
 MIN_STABLE = 1.0   # USDC/USDT
 SPAM_SPAN_S = 2 * 3600
+DEADLINE_GRACE_S = 120   # so lange darf die letzte Runde nach --minuten noch laufen
 
 
 class Rpc:
@@ -61,6 +62,12 @@ class Rpc:
         self.errors = 0
         self.pn_fails = 0
         self.pn_down_until = 0.0
+        # Spätestens hier keine neuen Anfragen mehr (Abschnittsende + Puffer). Sonst kann eine Runde mit vielen
+        # Zeitüberschreitungen den Abschnitt weit über --minuten hinaus verlängern (15.12.: >2 h, dann abgebrochen).
+        self.deadline: Optional[float] = None
+
+    def past_deadline(self) -> bool:
+        return self.deadline is not None and time.time() > self.deadline
 
     def _pn_result(self, ok: bool) -> None:
         with self.lock:
@@ -76,6 +83,8 @@ class Rpc:
 
     def call(self, method: str, params: list, url: Optional[str] = None, tries: int = 5) -> Any:
         for k in range(tries):
+            if self.past_deadline():
+                return None
             if url:
                 target = url
             elif method == "getTransaction":
@@ -255,6 +264,8 @@ class Watcher:
             if not s.get("err"):
                 tx = self.rpc.call("getTransaction", [s["signature"], {"encoding": "jsonParsed",
                                                                        "maxSupportedTransactionVersion": 1}])
+                if tx is None and self.rpc.past_deadline():
+                    break          # Abschnittsende: diese und spätere Signaturen holt der nächste Abschnitt
                 if tx:
                     for t in parse_trades(tx, w, s["signature"]):
                         t["name"] = self.wallets[w].get("name")
@@ -345,6 +356,7 @@ def main() -> None:
         spam = dict(zip(ws, ex.map(wt.is_spam, ws)))
         list(ex.map(wt.start_now, [w for w in ws if not spam[w]]))
         wt.flush()
+        rpc.deadline = end + DEADLINE_GRACE_S
         while time.time() < end:
             t0 = time.time()
             n_hold = 0 if a.nur_genau else sum(ex.map(wt.poll_holdings, ws))

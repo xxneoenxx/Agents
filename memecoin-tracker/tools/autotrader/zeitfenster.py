@@ -8,6 +8,9 @@ Prüfen:  python3 zeitfenster.py ORDNER pruefen --fenster fenster.json [--ab TS]
 
 Gezählt wird je Quelle jeder Coin einmal in 2 h, ohne „verdächtige“ Trades (Nachtrag 14.12. 04:00 UTC).
 Hauptregel: „fest50“ für migriert, sonst „nachziehen“.
+
+Mit --honeypot-cache DATEI (Überprüfung 15.12.2026, Cache von ehrlich.py) zählen Trades, bei denen das Token-Konto der
+kopierten Wallet eingefroren ist, als −100 %. Sonst würden Fenster nach Honeypot-„Gewinnen“ gewählt.
 """
 from __future__ import annotations
 
@@ -65,6 +68,16 @@ def load(folder: str) -> list:
     return out
 
 
+def mark_honeypots(trades: list, cache: dict) -> int:
+    """Trades mit eingefrorenem Konto der kopierten Wallet markieren (zählen dann −100 %). Gibt die Anzahl zurück."""
+    n = 0
+    for t in trades:
+        if t.get("wallet") and cache.get(f"{t['wallet']}|{t['mint']}"):
+            t["_honeypot"] = True
+            n += 1
+    return n
+
+
 def per_source(trades: list) -> dict:
     """Quelle → Trades (je Coin einmal in 2 h) mit Ergebnis der Hauptregel; dazu „alle“ (jeder Coin einmal)."""
     res: dict = {}
@@ -74,6 +87,8 @@ def per_source(trades: list) -> dict:
         r = t["pol"].get(main_policy(t["src"]), {}).get("ret")
         if r is None:
             continue
+        if t.get("_honeypot"):
+            r = -1.0
         key = (t["src"], t["mint"])
         if t["entry_ts"] >= seen.get(key, 0):
             seen[key] = t["entry_ts"] + 7200
@@ -172,8 +187,13 @@ def main() -> None:
     ap.add_argument("--ab", type=float, default=0)
     ap.add_argument("--aus")
     ap.add_argument("--fenster")
+    ap.add_argument("--honeypot-cache", help="Cache von ehrlich.py: eingefrorene Wallet/Coin-Paare zählen −100 %%")
     a = ap.parse_args()
     trades = load(a.folder)
+    if a.honeypot_cache:
+        with open(a.honeypot_cache, encoding="utf-8") as fh:
+            n = mark_honeypots(trades, json.load(fh))
+        print(f"Honeypot-Korrektur: {n} Trades mit eingefrorenem Konto der kopierten Wallet zählen −100 %")
     if a.modus == "lernen":
         lernen(trades, a.bis, a.aus)
     else:

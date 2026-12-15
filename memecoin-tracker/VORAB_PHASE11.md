@@ -516,3 +516,93 @@ Zusätzliche Variante, kein Ersatz: „migriert unter 20k“ = Migriert-Trades m
 denselben Zeitraum, Hauptregel fest50, mit der Honeypot-Prüfung über die Top-Halter wie im Nachtrag 15.12. 07:55 UTC.
 Am Auto-Trader und an den bestehenden Regeln ändert sich nichts. Gezeigt am 16.12. als Zwischenstand, Urteil frühestens
 am 23.12.
+
+### Nachtrag 15.12.2026 16:30 UTC: Gesamt-Überprüfung (Nutzerwunsch) – Befunde, neue Messungen, keine Regeländerung
+
+Der Nutzer hat um eine Überprüfung der ganzen bisherigen Arbeit gebeten, mit Recherche und Umbau, wo es sinnvoll ist.
+Die Befunde stammen aus den Papier-Trades bis 15.12. 16:00 UTC (Hauptregel „nachziehen“, migriert „fest50“). Das sind
+nachträgliche Auswertungen, keine neuen Regeln.
+
+1. **Honeypots stecken auch in den KOL-Quellen, nicht nur bei Fomo.** Geprüft wurde, ob das Token-Konto der kopierten
+   Wallet eingefroren ist (wie im Nachtrag 15.12. 07:55 UTC), für alle 2.134 Wallet/Coin-Paare außerhalb von
+   pump.fun/letsbonk. Davon waren 164 (7,7 %) eingefroren. Bei Coin-Adressen auf „pump“ war in den bisherigen Prüfungen keines
+   von 393 Paaren eingefroren. Diese werden deshalb nicht abgefragt. Eingefrorene Coins sehen auf Papier wie Gewinner
+   aus, weil Jupiter weiter ein Verkaufsangebot liefert. Ergebnisse nach Korrektur:
+
+   | Quelle (Hauptregel, seit 10.12.) | Trades | Papier | Honeypots | nach Korrektur | dazu Fomo-Gebühr |
+   |---|---|---|---|---|---|
+   | alle (jeder Coin einmal) | 4.125 | −3.019 € | 57 | −4.907 € (Ø −7,9 %) | −7.382 € |
+   | alle-kol | 3.075 | −2.071 € | 48 | −3.588 € | −5.433 € |
+   | konsens | 1.402 | −923 € | 51 | −2.517 € | −3.358 € |
+   | konsens3 | 905 | −138 € | 47 | −1.332 € | −1.875 € |
+   | fomo | 105 | +880 € | 51 | −796 € | −859 € |
+   | fomo-schnell | 70 | +330 € | 17 | −256 € | −298 € |
+   | fomo-sicher | 26 | −5 € | 0 | −5 € | −21 € |
+   | fomo-sicher-lp | 16 | −3 € | 0 | −3 € | −12 € |
+   | bot | 133 | −32 € | nicht prüfbar | −32 € | −111 € |
+   | migriert (fest50) | 1.572 | −2.078 € | nicht prüfbar | −2.078 € | −3.021 € |
+
+   „Nicht prüfbar“ heißt: Es gibt keine kopierte Wallet. Die bisherigen Top-Halter-Prüfungen bei migriert fanden keine
+   eingefrorenen Halter, das sind fast nur pump.fun-Coins.
+
+   Die vorab festgelegte Variante „konsens3 ab 5k“ (Nachtrag 12.12. 16:00 UTC) lag auf Papier bei +153 € (262 Trades).
+   Nach der Korrektur liegt sie bei −741 € (33 Honeypots, Ø −18,9 %). Ab jetzt wird jede Quelle und jede Zusatzvariante mit dieser Korrektur
+   bewertet. Das Werkzeug dafür ist `tools/autotrader/ehrlich.py`, das die bisherigen Einzel-Skripte ersetzt. Es
+   speichert die Antworten zwischen und rechnet zusätzlich den Kontoverlauf mit 100 € Budget, 15 € Einsatz und höchstens
+   4 Positionen.
+2. **Fomo-Gebühren fehlen in der Papier-Rechnung.** Die Papier-Rechnung enthält Pool-Gebühren, Preis-Auswirkung und
+   0,0001 SOL Netzwerkgebühr. Mehrere Quellen nennen für Fomo zusätzlich Folgendes (Fomo-Vergleichsseite, eine
+   CryptoSlate-Auswertung von 829.539 Wallets, Testberichte):
+   - 0,5 % je Trade mit einer Mindestgebühr bis 0,95 USDC;
+   - auf der günstigsten Solana-Route 2 % für Trades von 5 bis 47,5 USDC.
+
+   Bei 15 € je Trade kommen also je Kauf und je Verkauf etwa 2 % bis 5,6 % dazu, zusammen 4 bis 11 Prozentpunkte je
+   Trade. Hinzu kommt die Token-Konto-Hinterlegung beim ersten Kauf eines Coins. `ehrlich.py` zeigt deshalb zusätzlich
+   „mit Fomo-Gebühr“ (−4 Prozentpunkte, günstigste Route). Für den echten Händler mit eigenem Wallet über Jupiter gilt
+   das nicht. Dort bleibt es beim Abschlag von 3 Prozentpunkten aus dem Nachtrag 14.12. 14:50 UTC. Empfiehlt eine
+   Auswertung, über die Fomo-App mit 15 € je Trade zu handeln, wird die Fomo-Gebühr abgezogen.
+3. **Gute Vorbild-Wallets lassen sich nicht im Voraus erkennen.** Geprüft an alle-kol ohne Fomo-Wallets: Wallets, die in
+   einer Lernzeit im Plus lagen, wurden in der Zeit danach verglichen. Sie waren dort nicht besser als die übrigen:
+
+   | Lernzeit bis | Wallets aus dem Plus (danach) | übrige Wallets (danach) |
+   |---|---|---|
+   | 13.12. | Ø −8,2 % | Ø −7,2 % |
+   | 14.12. | Ø −9,5 % | Ø −8,0 % |
+   | 15.12. | Ø −9,4 % | Ø −11,1 % |
+
+   Das passt zur Literatur: KOLs nutzen Nachkäufer als Ausstiegs-Liquidität, frühere Erfolge halten nicht an (arXiv
+   2601.08641, Bitquery-Studie zu pump.fun). Die kolscan-Wallets sind mit Ø −8,8 % (1.532 Trades) die schlechtesten
+   Vorbilder. Mehr Wallets bringen deshalb kaum etwas, sie verlängern nur die Runde des Watchers.
+4. **Die Verzögerung erklärt die Verluste nicht.** Zwischen dem Kauf der Wallet (Blockzeit) und unserem Einstieg liegen
+   im Median etwa 2 Minuten, bei fomo-schnell 30 Sekunden. Trades mit 0–30 s Verzögerung lagen bei Ø −7,7 % (120),
+   solche mit 2–4 min bei −5,8 % (1.634). Ein schnellerer, aufwendiger Umbau (zum Beispiel über Websockets) lohnt
+   sich nach diesen Daten nicht.
+5. **Kosten und Kurslücken:** Fast die Hälfte der Trades wird nach 10 Minuten ohne +50 % verkauft. Diese Trades lagen
+   im Schnitt bei −3 %, das sind die Kosten von Kauf und Verkauf. Die Notbremse bei −25 % wird wegen Kurslücken
+   durchschnittlich erst bei −34 % ausgeführt.
+6. **Technik:**
+   - Die Schleife des Auto-Traders läuft wie geplant: Median 5,3 s je Durchlauf, 99 % unter 11 s.
+   - Der KOL-Watcher konnte bei vielen Zeitüberschreitungen weit über das Abschnittsende hinauslaufen und wurde am
+     15.12. nach 2 Stunden abgebrochen. Jetzt hört er spätestens 2 Minuten nach dem Ende auf. Nicht gelesene Signaturen
+     holt der nächste Abschnitt, es geht keine verloren.
+   - Die Wallet-Liste im Repo umfasst jetzt 436 Wallets.
+
+**Neue Messungen im Auto-Trader seit 15.12.2026 16:15:55 UTC (1797351355).** Es sind nur Messungen, keine Regel ändert
+sich:
+- **Feld „gefahr“:** Für jeden Trade jeder Quelle wird das Ergebnis der Coin-Prüfung beim Einstieg gespeichert, wie bei
+  fomo-sicher: Freeze-/Mint-Authority und gefährliche Token-2022-Erweiterungen.
+  - Zusätzliche Variante je Quelle: „nur Coins ohne Gefahr beim Einstieg“. Es zählen nur Einstiege ab diesem Zeitpunkt.
+  - Am 16.12. werden die Zahlen nur gezeigt. Am 23.12. gelten die Bedingungen aus Teil C, gerechnet nach
+    Honeypot-Korrektur.
+- **Einstiegs-Verzögerungstest:** Dieselbe Kaufanfrage wird 10 s später noch einmal gestellt, einmal je Coin und
+  Minute. Gespeichert wird das in `delay_buy.jsonl`.
+- **Zweiter RPC-Knoten:** Antwortet der erste Knoten nicht, fragt die Coin-Prüfung einen zweiten (publicnode).
+
+**Folgen für die Bewertungen am 16.12. und 23.12.:** Alle Quellen und Zusatzvarianten werden mit `ehrlich.py`
+ausgewertet, also mit Honeypot-Korrektur. Die Bedingungen selbst bleiben unverändert. Entscheidungen über echtes Geld
+bleiben beim Nutzer.
+
+**Zeitfenster-Auswahl heute um 18:05 UTC** (Nachtrag 14.12. 08:20 UTC): Sie hat noch nicht stattgefunden und rechnet
+jetzt mit Honeypot-Korrektur. Dafür bekommt `zeitfenster.py` die Option `--honeypot-cache`. Sonst würden Uhrzeiten nach
+Honeypot-Scheingewinnen gewählt. Zur Offenlegung wird auch die Auswahl ohne Korrektur notiert. Die Regel für die
+Auswahl selbst bleibt unverändert.

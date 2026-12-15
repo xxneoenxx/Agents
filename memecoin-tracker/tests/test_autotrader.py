@@ -94,12 +94,61 @@ class SourceTest(unittest.TestCase):
             t = Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True))
             t.jup, t.sol_usd = Jup(), 150.0
             now = time.time()
-            for src in ("fomo", "fomo-roh"):
-                t.enter({"ts": now, "mint": "M", "wallet": "A", "src": src, "tokens": 20}, now)   # Kauf 20 $
+            import autotrader as at
+            orig = at.mint_danger
+            at.mint_danger = lambda m: None          # offline: keine RPC-Abfrage im Test
+            try:
+                for src in ("fomo", "fomo-roh"):
+                    t.enter({"ts": now, "mint": "M", "wallet": "A", "src": src, "tokens": 20}, now)   # Kauf 20 $
+            finally:
+                at.mint_danger = orig
             self.assertEqual([p["src"] for p in t.state["open"].values()], ["fomo-roh"])
             t.skip_f.flush()
             skipped = [json.loads(l) for l in open(os.path.join(out, "skipped.jsonl"))]
             self.assertEqual([(r["src"], r["why"]) for r in skipped], [("fomo", "Kauf der Wallet nur 20 $")])
+
+    def test_entry_records_coin_check_and_buy_delay(self):
+        """Überprüfung 15.12.: Coin-Prüfung wird bei jeder Quelle mitgeschrieben (keine Regel), Kaufanfrage 10 s später
+        einmal je Coin geloggt."""
+        import autotrader as at
+
+        class Jup:
+            def __init__(self):
+                self.out = 1000
+
+            def prices(self, mints):
+                return {m: {"usd": 1.0, "liq": 8000.0} for m in mints}
+
+            def quote(self, a, b, amount):
+                return {"outAmount": str(self.out), "priceImpactPct": "0.01"}
+        with tempfile.TemporaryDirectory() as d:
+            kol, pt, out = (os.path.join(d, x) for x in ("kol", "pt", "out"))
+            for x in (kol, pt, out):
+                os.makedirs(x)
+            json.dump({}, open(os.path.join(kol, "wallets.json"), "w"))
+            t = Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True))
+            t.jup, t.sol_usd = Jup(), 150.0
+            now = time.time()
+            orig = at.mint_danger
+            at.mint_danger = lambda m: "Freeze-Authority (Honeypot-Gefahr)"
+            try:
+                for src in ("alle-kol", "konsens"):
+                    t.enter({"ts": now, "mint": "M", "wallet": "A", "src": src, "tokens": 100}, now)
+            finally:
+                at.mint_danger = orig
+            self.assertEqual(sorted(p["src"] for p in t.state["open"].values()), ["alle-kol", "konsens"])  # trotzdem gekauft
+            self.assertTrue(all(p["gefahr"].startswith("Freeze") for p in t.state["open"].values()))
+            self.assertEqual(len(t.state["delayed_buy"]), 1)                     # einmal je Coin
+            t.jup.out = 800                                                      # 10 s später weniger Coins
+            t.delayed(now + 11)
+            rows = [json.loads(l) for l in open(os.path.join(out, "delay_buy.jsonl"))]
+            self.assertEqual([(r["tokens"], r["tokens_10s"]) for r in rows], [(1000, 800)])
+            self.assertEqual(t.state["delayed_buy"], [])
+            pid = next(iter(t.state["open"]))
+            t.close(pid, t.state["open"][pid], now + 20)
+            t.log_f.flush()
+            logged = [json.loads(l) for l in open(os.path.join(out, "trades.jsonl"))]
+            self.assertTrue(logged[0]["gefahr"].startswith("Freeze"))
 
 
 class FastFomoTest(unittest.TestCase):
