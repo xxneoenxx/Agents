@@ -234,8 +234,14 @@ def main() -> None:
             if d.get("tokens") and d.get("tokens_10s"):
                 xs.append(d["tokens"] / d["tokens_10s"] - 1)
         if xs:
-            print(f"\nEinstieg 10 s später (Coins für denselben Einsatz): im Schnitt {statistics.mean(xs) * 100:+.1f} % "
-                  f"teurer, Median {statistics.median(xs) * 100:+.1f} % ({len(xs)} Coins; positiv = später teurer)")
+            # Ausreißer (Kurs in 10 s mehr als halbiert/verdoppelt, z. B. Pool leergeräumt oder kaputtes Angebot)
+            # getrennt zählen, sonst verzerrt ein einziger Fall den Durchschnitt
+            core = [x for x in xs if -0.5 < x < 0.5]
+            print(f"\nEinstieg 10 s später (Coins für denselben Einsatz, positiv = später teurer, {len(xs)} Coins): "
+                  f"Median {statistics.median(xs) * 100:+.2f} %, Ø ohne Ausreißer "
+                  f"{statistics.mean(core) * 100 if core else 0:+.2f} %, teurer um >1 %: "
+                  f"{sum(x > .01 for x in xs) / len(xs):.0%}, billiger um >1 %: {sum(x < -.01 for x in xs) / len(xs):.0%}, "
+                  f"Ausreißer: {len(xs) - len(core)}")
     if frozen.new:
         frozen.save()
 
