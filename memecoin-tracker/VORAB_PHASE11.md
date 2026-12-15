@@ -494,3 +494,25 @@ Festlegung für die Auswertungen am 16.12. und 23.12.:
   das bei 1 von 310 Migriert-Coins zu (1 von 14 Haltern eingefroren). getTokenLargestAccounts ist auf beiden
   öffentlichen RPCs gesperrt, deshalb der Weg über Rugcheck.
 - Gezeigt wird immer mit und ohne Korrektur. An den Kauf- und Ausstiegsregeln ändert sich nichts.
+
+### Nachtrag 15.12.2026 11:00 UTC: Zusatzvariante „migriert unter 20.000 $ Liquidität“ (nachträglich bemerkt)
+
+Beim 12-Uhr-Einblick fiel auf, dass fast der ganze Migriert-Verlust aus Pools mit mindestens 20.000 $ Liquidität beim
+Einstieg (laut Jupiter) kommt. Zahlen seit 13.12., Hauptregel fest50, jeder Coin einmal:
+
+| Liquidität beim Einstieg | Coins | Ø je Trade | Summe bei 15 € | Totalverluste (≤ −90 %) |
+|---|---|---|---|---|
+| unter 5.000 $ | 349 | +1,8 % | +95 € | 48 |
+| 5.000–10.000 $ | 433 | −1,6 % | −102 € | 104 |
+| 10.000–20.000 $ | 346 | −0,2 % | −9 € | 84 |
+| ab 20.000 $ | 205 | −48,0 % | −1.475 € | 104 |
+
+Das Muster ist an allen drei Tagen gleich (ab 20.000 $: 13.12. Ø −37 %, 14.12. Ø −47 %, 15.12. Ø −50 %). Vermutlich
+legen Ersteller viel Liquidität an, damit der Pool seriös wirkt, und ziehen sie kurz danach wieder ab. Das ist eine
+nachträgliche Beobachtung an denselben Daten und beweist nichts.
+
+Zusätzliche Variante, kein Ersatz: „migriert unter 20k“ = Migriert-Trades mit Jupiter-Liquidität beim Einstieg unter
+20.000 $. Es zählen nur Signale ab 15.12.2026 11:00 UTC (1797332400). Verglichen wird mit „migriert“ (alle) über
+denselben Zeitraum, Hauptregel fest50, mit der Honeypot-Prüfung über die Top-Halter wie im Nachtrag 15.12. 07:55 UTC.
+Am Auto-Trader und an den bestehenden Regeln ändert sich nichts. Gezeigt am 16.12. als Zwischenstand, Urteil frühestens
+am 23.12.
