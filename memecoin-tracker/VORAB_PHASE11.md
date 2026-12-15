@@ -478,3 +478,19 @@ eingefroren, zählt der Trade −100 %.
 - **Weiter:** Die Varianten fomo-sicher und fomo-sicher-lp laufen wie festgelegt ab 14:50 UTC und werden am 17.12. nach
   der Regel oben bewertet. Bei den Auswertungen am 16.12. und 23.12. wird die Honeypot-Korrektur in **allen** Quellen
   angewendet, mit und ohne Korrektur gezeigt.
+
+### Nachtrag 15.12.2026 07:55 UTC: Honeypot-Prüfung muss die Konten prüfen, nicht den Coin
+
+Bei der Prüfung aller 548 Coins vom 15.12. (0–8 Uhr deutscher Zeit) waren 5 Coins Honeypots (eingefrorene Konten der
+kopierten Wallets). Bei 3 davon hatte der Ersteller die Freeze-Authority **nach** dem Einfrieren abgegeben. Eine
+spätere Prüfung des Coins (mint_danger) sieht dann einen sauberen Coin, die Konten bleiben aber für immer eingefroren.
+Beim Kauf war die Authority noch gesetzt, deshalb hat fomo-sicher alle 5 aussortiert.
+
+Festlegung für die Auswertungen am 16.12. und 23.12.:
+- Wallet-Quellen: Korrektur wie im Nachtrag 14.12. 14:35 UTC über das Token-Konto der kopierten Wallet (nicht über die
+  heutige Authority des Coins). Dieselben Honeypots stecken auch in konsens, konsens3 und alle-kol.
+- Quellen ohne kopierte Wallet (migriert, bot): Top-Halter laut Rugcheck (bis 20 Konten) per getMultipleAccounts auf
+  "frozen" prüfen. Ist mindestens ein Halter eingefroren, wird der Trade als Honeypot (−100 %) gezeigt. Am 15.12. traf
+  das bei 1 von 310 Migriert-Coins zu (1 von 14 Haltern eingefroren). getTokenLargestAccounts ist auf beiden
+  öffentlichen RPCs gesperrt, deshalb der Weg über Rugcheck.
+- Gezeigt wird immer mit und ohne Korrektur. An den Kauf- und Ausstiegsregeln ändert sich nichts.
