@@ -58,7 +58,18 @@ VARIANTS: List[Tuple[str, float, str, Callable[[Dict[str, Any], Dict[str, Any]],
     # höchstens 60 min vorher), Feld _xlink setzt main() mit x_link_ids(), nur mit --papiertest
     ("alle mit X-Link beim Einstieg (16.12. 09:00)", 1797411600, "entry_ts",
      lambda t, w: t["src"] not in NOT_IN_ALL and t.get("_xlink") is True, MAIN, True),
+    # Nachtrag 16.12. 17:42 UTC (Nutzerwunsch +200 %/+300 %): Leiter-Ausstieg, gleiche Einstiege, nur Positionen,
+    # die die neuen Regeln mitführen (Auto-Trader-Abschnitte ab 16.12. 19:00 UTC)
+    ("alle Leiter +200 % (16.12. 19:00)", 1797447600, "entry_ts",
+     lambda t, w: t["src"] not in NOT_IN_ALL and "leiter200" in t["pol"], "leiter200", True),
+    ("alle Leiter +300 % (16.12. 19:00)", 1797447600, "entry_ts",
+     lambda t, w: t["src"] not in NOT_IN_ALL and "leiter300" in t["pol"], "leiter300", True),
+    ("migriert Leiter +200 % (16.12. 19:00)", 1797447600, "signal_ts",
+     lambda t, w: t["src"] == "migriert" and "leiter200" in t["pol"], "leiter200", False),
+    ("migriert Leiter +300 % (16.12. 19:00)", 1797447600, "signal_ts",
+     lambda t, w: t["src"] == "migriert" and "leiter300" in t["pol"], "leiter300", False),
 ]
+LADDER_START = 1797447600
 XLINK_START = 1797411600
 XLINK_MAX_AGE_S = 3600
 
@@ -287,6 +298,18 @@ def main() -> None:
             ok = [t for t in checked if t["src"] == src and t["gefahr"] is None]
             bad = [t for t in checked if t["src"] == src and t["gefahr"] is not None]
             print(f"  {src}:", summary(ok, pol, frozen), "|", summary(bad, pol, frozen))
+    lad = [t for t in trades if t["entry_ts"] >= LADDER_START and "leiter200" in t["pol"]]
+    if lad:
+        print("\nLeiter-Ausstieg gegen Hauptregel (gleiche Trades, nur Positionen mit den neuen Regeln):")
+        for name, rows, main_pol in (("alle (jeder Coin einmal)", dedupe(t for t in lad if t["src"] not in NOT_IN_ALL),
+                                      MAIN),
+                                     ("migriert", [t for t in lad if t["src"] == "migriert"], MAIN_MIGRATED),
+                                     ("fomo-sicher-lp", [t for t in lad if t["src"] == "fomo-sicher-lp"], MAIN)):
+            if rows:
+                big = sum(1 for t in rows if (t.get("peak_r") or 0) >= 2.0)
+                print(f"  {name}: Hauptregel {summary(rows, main_pol, frozen)} | leiter200 "
+                      f"{summary(rows, 'leiter200', frozen)} | leiter300 {summary(rows, 'leiter300', frozen)} | "
+                      f"Höchststand ≥ +200 %: {big}")
     dpath = os.path.join(a.folder, "delay_buy.jsonl")
     if os.path.exists(dpath):
         xs = []

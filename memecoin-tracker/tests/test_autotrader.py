@@ -47,6 +47,23 @@ class DecideTest(unittest.TestCase):
         self.assertEqual(out[0], (30, .5, .5))     # Hälfte bei +50 %
         self.assertEqual(out[1], (120, .4, 1.0))   # Rest: Stopp 20 % unter dem Hoch (+80 % → +44 %), +55 % hält noch
 
+    def test_ladder_takes_half_at_100_and_lets_rest_run_to_target(self):
+        path = [(60, .6), (300, 1.05), (900, 1.6), (1500, 2.05), (1800, 3.1)]
+        self.assertEqual(run("leiter200", path), [(300, 1.05, .5), (1500, 2.05, 1.0)])
+        self.assertEqual(run("leiter300", path), [(300, 1.05, .5), (1800, 3.1, 1.0)])
+
+    def test_ladder_rest_never_below_entry_and_trails_35(self):
+        # nach der Hälfte bei +100 % fällt der Kurs zurück: Rest spätestens bei ±0 % raus
+        self.assertEqual(run("leiter300", [(200, 1.0), (400, .4), (500, -.05)]), [(200, 1.0, .5), (500, -.05, 1.0)])
+        # Hoch +180 %: Stopp 35 % darunter = 2,8 × 0,65 − 1 = +82 %
+        self.assertEqual(run("leiter300", [(200, 1.0), (600, 1.8), (700, .85), (800, .8)]),
+                         [(200, 1.0, .5), (800, .8, 1.0)])
+
+    def test_ladder_without_100_exits_like_the_others(self):
+        self.assertEqual(run("leiter200", [(300, .6), (600, .4)]), [(600, .4, 1.0)])     # +100 % nicht erreicht
+        self.assertEqual(run("leiter300", [(60, -.26)]), [(60, -.26, 1.0)])              # Notbremse −25 %
+        self.assertEqual(run("leiter300", [(200, 1.0), (3600, 1.5)]), [(200, 1.0, .5), (3600, 1.5, 1.0)])  # 60 min
+
     def test_momentum_gives_fast_risers_more_room(self):
         fast = [(60, .55), (90, 1.0), (120, .5)]      # +50 % nach 60 s: Abstand 30 % → Stopp bei +40 %
         self.assertEqual(run("schwung", fast), [])     # +50 % liegt noch über dem Stopp

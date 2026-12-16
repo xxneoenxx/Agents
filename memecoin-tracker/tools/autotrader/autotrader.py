@@ -139,6 +139,11 @@ POLICIES: Dict[str, Dict[str, Any]] = {
     "halb+nachziehen": dict(sl=.25, base_hold=600, arm=.50, part=.5, trail=.20, floor=.25, tp_max=1.50, hold=1800),
     "schwung": dict(sl=.25, base_hold=600, arm=.50, trail=.15, fast=120, fast_trail=.30, floor=.30, tp_max=1.50,
                     hold=1800),
+    # Nutzerwunsch 16.12.: auch +200 % / +300 % mitnehmen, aber abgesichert (Nachtrag 16.12. 17:42 UTC). Bei +100 %
+    # wird die Hälfte verkauft (Einsatz zurück), der Rest läuft bis zum Ziel weiter, mit Stopp 35 % unter dem Hoch und
+    # nie unter dem Einstieg; längstens 60 min. Die übrigen Regeln bleiben unverändert.
+    "leiter200": dict(sl=.25, base_hold=600, arm=1.00, part=.5, trail=.35, floor=0.0, tp_max=2.00, hold=3600),
+    "leiter300": dict(sl=.25, base_hold=600, arm=1.00, part=.5, trail=.35, floor=0.0, tp_max=3.00, hold=3600),
 }
 
 

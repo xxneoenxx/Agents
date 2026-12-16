@@ -775,3 +775,29 @@ Neue Zusatzvariante. An den bestehenden Regeln ändert sich nichts.
 Offenlegung: Die Aufteilung habe ich nach Ansicht aller Trades bis 16.12. 08:20 UTC gewählt. Migriert ist
 ausgenommen, weil dort Coins mit X-Link schlechter lagen. Auch das ist nachträglich angesehen. Coins, die der Scanner
 nicht beobachtet hat (rund 60 % der KOL-Trades), zählen für die Variante nicht.
+
+### Nachtrag 16.12.2026 17:42 UTC: Leiter-Ausstieg für +200 % und +300 % (Nutzerwunsch)
+
+Anlass: Der Nutzer möchte, dass Trades auch +200 % oder +300 % mitnehmen können, aber abgesichert. Die bisherigen
+Regeln verkaufen spätestens bei +150 % und halten höchstens 30 min. Bisher erreichten den Höchststand (ohne
+Honeypots, nur innerhalb dieser Beobachtungszeit) ≥ +100 % bei 7,3 % der KOL- und Bot-Trades und bei 15,9 % der
+Migriert-Trades, ≥ +150 % bei 4,2 % bzw. 10,2 %. Was danach kam, ist nicht gemessen.
+
+Zwei neue Ausstiegsregeln, parallel auf denselben Papier-Trades gerechnet (die übrigen Regeln bleiben unverändert):
+
+- **leiter200 / leiter300:** Notbremse −25 %. Wird +100 % nicht innerhalb von 10 min erreicht, geht alles raus (wie
+  bei den anderen Regeln). Bei +100 % wird die Hälfte verkauft, damit ist der Einsatz zurück. Der Rest läuft bis
+  +200 % (leiter200) bzw. +300 % (leiter300) weiter. Er wird mit einem Stopp 35 % unter dem Höchststand gesichert und
+  nie unter dem Einstiegskurs verkauft. Längste Haltezeit 60 min. Werkzeug: `POLICIES` in autotrader.py, Tests in
+  tests/test_autotrader.py.
+- **Gezählt:** nur Positionen, die die neuen Regeln mitführen, also aus Auto-Trader-Abschnitten ab 16.12.2026
+  19:00 UTC (1797447600; der laufende Abschnitt wird nicht abgebrochen). Vier Zusatzvarianten in `ehrlich.py`:
+  „alle Leiter +200 %“ und „alle Leiter +300 %“ (Quellen von „alle“, jeder Coin einmal) sowie „migriert Leiter
+  +200 %“ und „migriert Leiter +300 %“. Dazu ein direkter Vergleich mit der Hauptregel auf denselben Trades.
+- **Bewertung am 23.12.** mit den Bedingungen aus Teil C. Weil es vier Varianten sind, reicht eine knapp erfüllte
+  Bedingung nicht als Beleg. Entscheidend ist der Vergleich mit der Hauptregel auf denselben Trades.
+
+Offenlegung: Die Grenzen (+100 % für die Hälfte, 35 % Abstand, 60 min) sind vorab gewählt, nicht an Daten angepasst.
+Der Abstand 35 % stammt aus dem zostaff-Grok-Bot (Nachtrag 04:50 UTC). Wie oft Coins nach +150 % weiter steigen, war
+vorher nicht messbar. Risiko: Wer länger hält, ist länger Rugs und Abstürzen ausgesetzt. Die Absicherung greift erst
+ab +100 %, davor gilt wie bisher die Notbremse bei −25 %.
