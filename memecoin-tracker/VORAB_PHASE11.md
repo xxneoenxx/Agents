@@ -639,3 +639,53 @@ getSignaturesForAddress. Im laufenden Betrieb holen die Watcher die Signaturen j
 schon die Transaktionen, und weichen bei Problemen auf MAINNET aus. Für die Abfragen des laufenden Betriebs reicht die
 Historie von PUBLICNODE. Eine Stichprobe lieferte dieselben Signaturen wie MAINNET. Nachholen und Spam-Prüfung bleiben
 bei MAINNET. An den Regeln ändert sich nichts.
+
+### Nachtrag 16.12.2026 04:40 UTC: Großhalter-Messung geprüft – neue Zusatzvariante „Großhalter 20–90 %“
+
+Anlass: Im 5-Uhr-Einblick lag bei Migriert „mit Großhalter“ (303 Trades, Ø −1,7 %) deutlich vor „ohne Großhalter“
+(1.253 Trades, Ø −12,0 %). Das ist umgekehrt als im Nachtrag 14.12. 11:00 UTC vermutet. Mein Verdacht war, dass der
+„Großhalter“ oft ein Pool-Konto ist, das Rugcheck beim Messen noch nicht als Pool kannte.
+
+Prüfung an einer Stichprobe von 30 gemessenen Coins, deren größter Halter über 50 % besaß, mit dem aktuellen
+Rugcheck-Bericht. Ob der Eigentümer eine normale Wallet ist, zeigt die ed25519-Kurve: Programm-Adressen (PDA) liegen
+absichtlich nicht auf der Kurve.
+
+- 21 von 30: Eine normale Wallet besitzt 73–100 % des Coins.
+- 3: Programm-Konten. 2 davon erkennt Rugcheck inzwischen als Pool, 1 Meteora-Konto nicht.
+- 6: Heute besitzt niemand mehr über 20 %.
+
+Der Verdacht war also größtenteils falsch. Auffällig: Mehrere Wallets besitzen in verschiedenen Coins jeweils rund
+77 %, eine davon in 6 der 30 Coins. Das passt zu einem Muster, bei dem ein einzelner Käufer fast die ganze
+Bonding-Curve kauft (pump.fun verkauft rund 79 % des Angebots über die Kurve), sodass der Coin sofort migriert.
+
+Ergebnis nach Stufen. Gezählt sind alle gemessenen Migriert-Trades seit 14.12. 11:20 UTC, wie im Nachtrag 14.12.
+11:00 UTC. Die Aufteilung ist nachträglich angesehen:
+
+| größter Halter | Trades | Ø | 95-%-Spanne | Totalverluste |
+|---|---|---|---|---|
+| bis 20 % | 1.270 | −12,1 % | −16..−9 | 334 |
+| 20–50 % | 67 | +5,9 % | −6..+18 | 2 |
+| 50–90 % | 126 | +7,3 % | −4..+18 | 20 |
+| über 90 % | 118 | −15,7 % | −27..−5 | 34 |
+
+20–90 % zusammen: 193 Trades, Ø +6,8 % (95-%-Spanne −1,8..+15,0), mit Fomo-Gebühr etwa +2,8 %. An allen drei Tagen
+lag die Stufe im Plus (14.12. +5,4 %, 15.12. +7,0 %, 16.12. bis 04:40 UTC +8,1 %). Bewiesen ist damit nichts: Die
+Spanne reicht unter 0, und die Obergrenze 90 % habe ich erst nach Ansicht der Ergebnisse gewählt.
+
+Neue Zusatzvariante. An den bestehenden Regeln ändert sich nichts, auch „ohne Großhalter“ wird am 23.12. wie
+festgelegt bewertet.
+
+- **„migriert Großhalter 20–90 %“** kauft nur, wenn der größte Halter (ohne Pool-Konten) über 20 % und höchstens
+  90 % besitzt. Messung, Zuordnung (Abruf höchstens 90 s vom Einstieg entfernt) und Zählweise wie im Nachtrag 14.12.
+  11:00 UTC, Hauptregel fest50.
+- **Start:** Es zählen nur Trades ab 16.12.2026 06:00 UTC (1797400800). Alles davor ist schon angesehen und zählt
+  nicht.
+- **Bewertung am 23.12.:** dieselben Bedingungen wie für migriert: mindestens 40 Trades, Ø > 0, untere Grenze der
+  95-%-Spanne > 0. Gezeigt wird auch das Ergebnis mit Fomo-Gebühr.
+- **Werkzeug:** `holderlog.py ORDNER auswerten` zeigt jetzt zusätzlich die Stufen (nur zur Information) und die
+  neue Variante mit ✓/✗. Tests: tests/test_holderlog.py.
+
+Offenlegung: Beim Festlegen bekannt waren alle Migriert-Trades bis 16.12. 04:40 UTC und ihre Aufteilung nach Stufen.
+Die Stufengrenzen 50 % und 90 % habe ich aus der Verteilung der Messungen gewählt, bevor ich die Ergebnisse je Stufe
+sah. Die Wahl von „20–90 %“ als Variante kam erst nach den Ergebnissen. Eine Wallet kann in mehreren Coins
+gleichzeitig Großhalter sein, deshalb sind die Trades nicht unabhängig, und die Spanne ist eher zu eng.

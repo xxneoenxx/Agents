@@ -38,6 +38,26 @@ class HolderLogTest(unittest.TestCase):
         self.assertEqual(g["mit Großhalter"], [-1.0])
         self.assertEqual(sorted(g["nicht gemessen"]), [0.0, 0.1])
 
+    def test_stufen_und_variante_20_bis_90(self):
+        t0 = hl.VARIANTE_START_TS + 100
+        trades = [trade("a", "M1", t0, 0.2), trade("b", "M2", t0 + 10, -1.0), trade("c", "M3", t0 + 20, 0.1),
+                  trade("d", "M4", t0 + 30, 0.4), trade("e", "M5", hl.VARIANTE_START_TS - 50, 0.3)]
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 10.0}],
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 95.0}],
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 77.0}],
+                  "M4": [{"mint": "M4", "ts": t0 + 30, "top1_pct": 20.0}],     # genau 20 %: gehört nicht dazu
+                  "M5": [{"mint": "M5", "ts": hl.VARIANTE_START_TS - 50, "top1_pct": 40.0}]}  # vor dem Start
+        s = hl.stufen(trades, holder, hl.START_TS)
+        self.assertEqual(s["bis 20 %"], [0.2, 0.4])
+        self.assertEqual(s["20–50 %"], [0.3])
+        self.assertEqual(s["50–90 %"], [0.1])
+        self.assertEqual(s["über 90 %"], [-1.0])
+        self.assertEqual(hl.variante(trades, holder), [0.1])
+        # die vorab festgelegte Aufteilung bleibt unverändert
+        g = hl.gruppen(trades, holder, hl.START_TS)
+        self.assertEqual(g["ohne Großhalter"], [0.2, 0.4])
+        self.assertEqual(sorted(g["mit Großhalter"]), [-1.0, 0.1, 0.3])
+
 
 if __name__ == "__main__":
     unittest.main()
