@@ -23,6 +23,25 @@ class EhrlichTest(unittest.TestCase):
         # 4: neuer Name (der konsens-Trade zählt nicht als Vorgeschichte); 6: kein Name
         self.assertEqual(ehrlich.name_copies(rows), {"2"})
 
+    def test_x_link_uses_latest_observation_before_entry(self):
+        import json
+        import tempfile
+        s = ehrlich.XLINK_START
+        rows = [trade(i, "konsens", f"M{i}", .1, entry=s + 5000) for i in range(1, 6)]
+        rows.append(trade(6, "konsens", "M6", .1, entry=s - 10))            # vor dem Start: nicht bewertet
+        obs = [{"ts": s + 4900, "key": "solana:M1", "market": {"socials": [{"type": "twitter", "url": "https://x.com/a"}]}},
+               {"ts": s + 4000, "key": "solana:M2", "market": {"socials": [{"type": "twitter"}]}},
+               {"ts": s + 4950, "key": "solana:M2", "market": {"socials": [{"type": "telegram"}]}},  # neuere ohne X
+               {"ts": s + 5100, "key": "solana:M3", "market": {"socials": [{"type": "twitter"}]}},  # erst danach
+               {"ts": s + 1000, "key": "solana:M4", "market": {"socials": [{"type": "twitter"}]}},  # über 60 min alt
+               {"ts": s + 4990, "key": "solana:M5", "market": {"socials": [{"type": "X"}]}}]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
+            for o in obs:
+                fh.write(json.dumps(o, separators=(",", ":")) + "\n")
+        xl = ehrlich.x_link_ids(rows, fh.name)
+        os.unlink(fh.name)
+        self.assertEqual(xl, {"1": True, "2": False, "3": None, "4": None, "5": True})
+
     def test_launchpad_coins_are_not_checked(self):
         self.assertFalse(ehrlich.needs_check(trade(1, "konsens", "Abcpump", .5)))
         self.assertFalse(ehrlich.needs_check(trade(1, "konsens", "Abcbonk", .5)))

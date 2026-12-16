@@ -741,3 +741,37 @@ anderen Coins stammen nicht von pump.fun. Nur 50 von 3.215 Erstellern kamen mit 
 worden wären über alle Quellen 54 Trades (Ersteller hatte vorher schon einen Trade mit ≥ 60 % Verlust), zusammen
 +80 €. Eine zweite gleichzeitige Position desselben Erstellers gab es 2-mal (−2 €). Die Sperre hätte also nichts
 gespart, unsere Verluste kommen von immer neuen Erstellern. Daraus wird keine Variante.
+
+### Nachtrag 16.12.2026 08:24 UTC: X-Link beim Einstieg – Zusatzvariante „alle mit X-Link beim Einstieg“
+
+Anlass: Der Nutzer fragte, ob wir X auf einem anderen Weg auswerten können. Die offiziellen Wege kosten Geld: Die
+X-API berechnet 0,005 $ je gelesenem Post, die X-Suche über Grok ebenso. Mitlesen ohne Erlaubnis (Scraping) verstößt
+gegen die Regeln von X und kommt nicht in Frage. Kostenlos verfügbar ist, ob ein Coin ein X-Konto verlinkt hat: Der
+Scanner des Papiertests speichert bei jeder Beobachtung die DexScreener-Angaben, darunter market.socials.
+
+Nachträgliche Prüfung zum Kaufzeitpunkt. Maßgeblich ist die letzte Scanner-Beobachtung höchstens 60 min vor dem
+Einstieg, gerechnet mit ehrlicher Korrektur:
+
+| Quellen | X-Link beim Einstieg | kein X-Link | nicht beobachtet |
+|---|---|---|---|
+| KOL und bot | 1.065 Tr. Ø −2,8 % (−4..−1) | 1.620 Tr. Ø −11,5 % (−14..−9) | 4.281 Tr. Ø −9,5 % |
+| Fomo-Quellen | 97 Tr. Ø +0,3 % (−5..+6) | 39 Tr. Ø −7,2 % (−28..+15) | 474 Tr. Ø −49,5 % |
+| migriert | 86 Tr. Ø −15,5 % (−24..−7) | 2.052 Tr. Ø −8,7 % (−11..−6) | – |
+
+Mit den heutigen DexScreener-Angaben statt der damaligen sah der Unterschied noch größer aus (KOL und bot +2,7 %
+gegen −10,7 %). Das war zum Teil ein Rückschaufehler, denn erfolgreiche Coins tragen ihre Links oft erst später
+nach. Gezählt wird deshalb nur der Stand beim Einstieg.
+
+Neue Zusatzvariante. An den bestehenden Regeln ändert sich nichts.
+
+- **„alle mit X-Link beim Einstieg“** umfasst die Quellen von „alle (jeder Coin einmal)“, also ohne fomo-roh,
+  fomo-schnell, fomo-sicher, fomo-sicher-lp und migriert. Es zählen nur Trades, deren Coin der Scanner höchstens
+  60 min vor dem Einstieg mit einem X- bzw. Twitter-Link in market.socials beobachtet hat. Hauptregel nachziehen,
+  jeder Coin einmal in 2 h.
+- **Start:** Einstiege ab 16.12.2026 09:00 UTC (1797411600).
+- **Bewertung am 23.12.** mit den Bedingungen aus Teil C. Werkzeug: `ehrlich.py ORDNER … --papiertest
+  papiertest/daten11` (Funktion `x_link_ids`, Test in tests/test_ehrlich.py).
+
+Offenlegung: Die Aufteilung habe ich nach Ansicht aller Trades bis 16.12. 08:20 UTC gewählt. Migriert ist
+ausgenommen, weil dort Coins mit X-Link schlechter lagen. Auch das ist nachträglich angesehen. Coins, die der Scanner
+nicht beobachtet hat (rund 60 % der KOL-Trades), zählen für die Variante nicht.

@@ -54,7 +54,45 @@ VARIANTS: List[Tuple[str, float, str, Callable[[Dict[str, Any], Dict[str, Any]],
     # setzt main() mit name_copies()
     ("migriert Namens-Welle (16.12. 06:00)", 1797400800, "signal_ts",
      lambda t, w: t["src"] == "migriert" and t.get("_kopie", False), MAIN_MIGRATED, False),
+    # Nachtrag 16.12. 08:24 UTC: Coin hatte beim Einstieg ein verlinktes X-Konto (letzte Scanner-Beobachtung
+    # höchstens 60 min vorher), Feld _xlink setzt main() mit x_link_ids(), nur mit --papiertest
+    ("alle mit X-Link beim Einstieg (16.12. 09:00)", 1797411600, "entry_ts",
+     lambda t, w: t["src"] not in NOT_IN_ALL and t.get("_xlink") is True, MAIN, True),
 ]
+XLINK_START = 1797411600
+XLINK_MAX_AGE_S = 3600
+
+
+def x_link_ids(trades: List[Dict[str, Any]], obs_path: str, start: float = XLINK_START) -> Dict[str, Optional[bool]]:
+    """Für Trades ab start: hatte der Coin bei der letzten Scanner-Beobachtung vor dem Einstieg (höchstens 60 min
+    alt) einen X-/Twitter-Link in market.socials? None = in dem Zeitraum nicht beobachtet."""
+    want = [t for t in trades if t["entry_ts"] >= start]
+    mints = {t["mint"] for t in want}
+    obs: Dict[str, List[Tuple[float, bool]]] = {}
+    if mints and os.path.exists(obs_path):
+        with open(obs_path, "rb") as fh:
+            for raw in fh:
+                i = raw.find(b'"key":"')
+                if i < 0:
+                    continue
+                j = raw.find(b'"', i + 7)
+                mint = raw[i + 7:j].decode(errors="replace").split(":", 1)[-1]
+                if mint not in mints:
+                    continue
+                try:
+                    d = json.loads(raw)
+                except ValueError:
+                    continue
+                ts = d.get("ts") or 0
+                if ts < start - XLINK_MAX_AGE_S:
+                    continue
+                types = {(s.get("type") or "").lower() for s in (d.get("market") or {}).get("socials") or []}
+                obs.setdefault(mint, []).append((ts, bool(types & {"twitter", "x"})))
+    out: Dict[str, Optional[bool]] = {}
+    for t in want:
+        prev = [o for o in obs.get(t["mint"], []) if t["entry_ts"] - XLINK_MAX_AGE_S <= o[0] <= t["entry_ts"]]
+        out[t["id"]] = max(prev)[1] if prev else None
+    return out
 
 
 def name_copies(trades: Iterable[Dict[str, Any]]) -> set:
@@ -202,6 +240,7 @@ def main() -> None:
     ap.add_argument("--ab", type=float, default=0, help="nur Einstiege ab diesem Zeitpunkt (Quellen-Tabelle)")
     ap.add_argument("--honeypot", action="store_true", help="fehlende Honeypot-Prüfungen per RPC nachholen")
     ap.add_argument("--cache", help="Cache-Datei (Standard: ORDNER/honeypot_cache.json)")
+    ap.add_argument("--papiertest", help="Ordner des Papiertests (beobachtungen.jsonl) für die X-Link-Variante")
     a = ap.parse_args()
     trades = []
     for ln in open(os.path.join(a.folder, "trades.jsonl"), encoding="utf-8"):
@@ -232,8 +271,10 @@ def main() -> None:
     print("\nVorab festgelegte Zusatzvarianten (jeweils ab ihrem Startzeitpunkt, Bedingungen Teil C: "
           "≥50 Trades, Ø>0, untere Spanne >−3 %, ohne besten ≥0):")
     kopien = name_copies(trades)
+    xl = x_link_ids(trades, os.path.join(a.papiertest, "beobachtungen.jsonl")) if a.papiertest else {}
     for t in trades:
         t["_kopie"] = t["id"] in kopien
+        t["_xlink"] = xl.get(t["id"])
     for name, start, field, pick, pol, once in VARIANTS:
         rows = [t for t in trades if (t.get(field) or 0) >= start and pick(t, wallets)]
         print(line(name, dedupe(rows) if once else rows, pol, frozen, True))
