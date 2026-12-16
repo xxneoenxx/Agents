@@ -22,6 +22,7 @@ wallets.json: {"<adresse>": {"name": "...", "group": "kolscan" | "radar" | ...},
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -125,7 +126,9 @@ class Rpc:
                 if data.get("result") is None and target == PUBLICNODE and method == "getTransaction" and not url:
                     continue   # PUBLICNODE kennt ältere Transaktionen nicht (liefert null) → beim nächsten Versuch MAINNET
                 return data.get("result")
-            except (urllib.error.URLError, OSError, ValueError, RuntimeError) as exc:
+            except (urllib.error.URLError, OSError, ValueError, RuntimeError, http.client.HTTPException) as exc:
+                # HTTPException: z. B. IncompleteRead, wenn eine Antwort mitten im Lesen abbricht (16.12. 18:41 UTC
+                # beendete das den KOL-Watcher vorzeitig)
                 self.errors += 1
                 if target == PUBLICNODE and not isinstance(exc, RuntimeError):
                     self._pn_result(False)

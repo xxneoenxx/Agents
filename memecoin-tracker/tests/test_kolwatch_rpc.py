@@ -111,6 +111,21 @@ class WatchTimeoutTest(unittest.TestCase):
         self.assertEqual(Rpc(rate=1000).main_timeout, 60.0)          # Nachholen (backfill) unverändert
 
 
+class IncompleteReadTest(unittest.TestCase):
+    def test_broken_response_counts_as_failed_try_instead_of_crashing(self):
+        import http.client
+
+        def broken(req, timeout=None):
+            raise http.client.IncompleteRead(b"teil")
+        rpc = Rpc(1000)
+        rpc.tries = 2
+        with mock.patch.object(kolwatch.urllib.request, "urlopen", broken), \
+                mock.patch.object(kolwatch.time, "sleep", lambda s: None), \
+                mock.patch("sys.stderr", io.StringIO()):
+            self.assertIsNone(rpc.call("getTokenAccountsByOwner", ["W", {}, {}]))
+        self.assertEqual(rpc.errors, 2)
+
+
 class SignatureRoutingTest(unittest.TestCase):
     def test_watch_mode_fetches_signatures_from_publicnode_first(self):
         calls = []

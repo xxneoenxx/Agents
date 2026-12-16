@@ -881,3 +881,9 @@ plus Token-Steuer.
 Keine Regel erfüllt die Bedingungen aus Teil A. Brutto liegen alle Regeln etwa bei ±0 %, wählen also nicht besser
 als der Zufall zur selben Zeit. Die Kosten machen sie negativ. A3 und A4 haben zu wenige Trades für eine Aussage.
 Skript: tmpscripts/teil_a.py im Scratchpad (nicht im Repo, nur Auswertung).
+
+Ergänzung 16.12. 18:43 UTC (Technik): Der KOL-Watcher ist um 18:41 UTC abgestürzt, weil eine RPC-Antwort mitten im
+Lesen abbrach (`IncompleteRead`) und dieser Fehler nicht abgefangen war. Die Lücke bis zum Neustart betrug etwa
+6 Minuten. Solche Antworten zählen jetzt als fehlgeschlagener Versuch (Test in tests/test_kolwatch_rpc.py). Außerdem
+haben die Abschnitts-Protokolle (`… ; echo "end $(date -u +%s) rc=$?"`) bisher immer rc=0 eingetragen, weil
+$(date) den Rückgabewert überschreibt. Ab jetzt wird er vorher gesichert. An den Regeln ändert sich nichts.
