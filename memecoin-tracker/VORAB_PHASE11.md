@@ -735,7 +735,7 @@ gerechnet und wird nicht als Variante geführt. Nicht geprüft ist die dritte ü
 „Gedächtnis für Ersteller“ (Coins von Erstellern sperren, die schon einmal einen Totalverlust gebracht haben). Dafür
 fehlt in unseren Daten die Ersteller-Adresse.
 
-Ergänzung 16.12. 05:10 UTC: Das „Gedächtnis für Ersteller“ ist inzwischen nachträglich geprüft. Die Ersteller stammen
+Ergänzung 16.12. 05:05 UTC: Das „Gedächtnis für Ersteller“ ist inzwischen nachträglich geprüft. Die Ersteller stammen
 aus dem pump.fun-Bonding-Curve-Konto jedes Coins und waren für 3.344 von 5.173 gehandelten Coins bekannt; alle
 anderen Coins stammen nicht von pump.fun. Nur 50 von 3.215 Erstellern kamen mit mehr als einem Coin vor. Gesperrt
 worden wären über alle Quellen 54 Trades (Ersteller hatte vorher schon einen Trade mit ≥ 60 % Verlust), zusammen
