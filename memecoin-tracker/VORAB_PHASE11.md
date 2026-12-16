@@ -887,3 +887,10 @@ Lesen abbrach (`IncompleteRead`) und dieser Fehler nicht abgefangen war. Die Lü
 6 Minuten. Solche Antworten zählen jetzt als fehlgeschlagener Versuch (Test in tests/test_kolwatch_rpc.py). Außerdem
 haben die Abschnitts-Protokolle (`… ; echo "end $(date -u +%s) rc=$?"`) bisher immer rc=0 eingetragen, weil
 $(date) den Rückgabewert überschreibt. Ab jetzt wird er vorher gesichert. An den Regeln ändert sich nichts.
+
+Ergänzung 16.12. 23:10 UTC (Technik): Zwischen etwa 21 und 23 UTC lieferte die Preisabfrage von Jupiter
+(price/v3) für viele Coins keinen Preis. Der Auto-Trader hat diese Kandidaten deshalb ausgelassen („kein
+Jupiter-Preis“ 99 und 120 Mal je Stunde statt sonst 7–25). Er eröffnete in diesen zwei Stunden nur etwa halb so viele
+Papier-Trades wie in den Abenden davor (56 und 47 statt 80–116). Offene Positionen wurden dadurch nicht vermehrt als
+Totalverlust geschlossen. Ab 23 UTC lieferte Jupiter wieder Preise. Die Lücke wird bei den Auswertungen erwähnt, an
+den Regeln ändert sich nichts.
