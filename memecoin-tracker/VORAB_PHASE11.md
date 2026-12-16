@@ -864,3 +864,20 @@ gefährden. Teil A wird deshalb mit einer speicherschonenden Auswertung als Erg�
 
 **Entscheidung über neues echtes Geld (17.12. 18:00 UTC):** Nach der Regel aus dem Nachtrag 14.12. 14:50 UTC
 zählen fomo-sicher und fomo-sicher-lp. Beide erfüllen die Bedingungen derzeit nicht.
+
+Ergänzung 16.12. 18:35 UTC, Teil A (Kaufregeln des Bots): Gerechnet mit einer speicherschonenden Fassung derselben
+Auswertung (`analysis.py`-Funktionen; Rohdaten gestreamt statt ganz geladen). Daten 9.12. bis 16.12., Pushs 1× je
+Coin in 2 h, Einstieg 60 s nach dem Signal, Verkauf 30 s nach der Meldung, Plan +50 % / −25 % / 10 min, 5,2 % Kosten
+plus Token-Steuer.
+
+| Regel | Trades | Ø netto | 95-%-Spanne | ohne besten | Summe bei 15 € | Vorsprung vor Zufall (brutto) |
+|---|---|---|---|---|---|---|
+| A0 v5 | 182 | −5,3 % | −9..−2 | −6,0 % | −145 € | +0,8 % (−2,4..+4,1) |
+| A1 v5+SM? | 76 | −5,3 % | −10..−1 | −6,8 % | −60 € | ±0,0 % (−4,4..+4,9) |
+| A2 SM2 | 204 | −6,4 % | −10..−3 | −6,9 % | −197 € | −0,9 % (−4,1..+2,2) |
+| A3 v5+SM2 | 26 | −3,2 % | −13..+10 | −7,7 % | −12 € | +3,6 % (−6,1..+16,1) |
+| A4 v5+SM-streng | 9 | −3,9 % | −14..+6 | −7,4 % | −5 € | +1,8 % (−9,0..+12,6) |
+
+Keine Regel erfüllt die Bedingungen aus Teil A. Brutto liegen alle Regeln etwa bei ±0 %, wählen also nicht besser
+als der Zufall zur selben Zeit. Die Kosten machen sie negativ. A3 und A4 haben zu wenige Trades für eine Aussage.
+Skript: tmpscripts/teil_a.py im Scratchpad (nicht im Repo, nur Auswertung).
