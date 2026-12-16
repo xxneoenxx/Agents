@@ -689,3 +689,48 @@ Offenlegung: Beim Festlegen bekannt waren alle Migriert-Trades bis 16.12. 04:40 
 Die Stufengrenzen 50 % und 90 % habe ich aus der Verteilung der Messungen gewählt, bevor ich die Ergebnisse je Stufe
 sah. Die Wahl von „20–90 %“ als Variante kam erst nach den Ergebnissen. Eine Wallet kann in mehreren Coins
 gleichzeitig Großhalter sein, deshalb sind die Trades nicht unabhängig, und die Spanne ist eher zu eng.
+
+### Nachtrag 16.12.2026 04:50 UTC: Ideen aus Grok-Memecoin-Bots geprüft – Zusatzvariante „migriert Namens-Welle“
+
+Anlass: Der Nutzer wollte wissen, wie Grok-Bots für Memecoins arbeiten und was wir davon übernehmen können. Angesehen
+habe ich zwei öffentliche Projekte, beide nur im Simulationsmodus ohne veröffentlichte Ergebnisse: zostaff/grokbot-pumpfun
+(Pipeline aus dem Artikel „Five Grok Agents on Pump.fun“) und AtenovD/grokbot-pumpfun („PumpGuard AI“). Zwei ihrer
+Ideen, die ohne Grok und ohne X-Zugang auskommen, habe ich nachträglich auf unseren Papier-Trades geprüft
+(ehrliche Korrektur wie ehrlich.py, Hauptregel je Quelle).
+
+**Pause nach 3 Verlusten in Folge (30 min je Quelle, wie im zostaff-Bot):** Insgesamt −8.429 € statt −14.550 €.
+Das liegt aber fast nur daran, dass weniger gehandelt wird. Je Trade ändert sich wenig, bei konsens wird es sogar
+schlechter (−14,2 % statt −11,1 %). Ein Vorteil beim einzelnen Trade ist nicht zu sehen, also wird daraus keine
+Variante. Als Schutzregel für echtes Geld (Tagesverlust begrenzen) bleibt die Idee sinnvoll.
+
+**Namens-Kopien (beide Bots werten Kopien bekannter Namen als Warnzeichen):** Prüfbar war das nur bei migriert, weil
+das Feld „name“ dort der Coin-Name ist (bei den KOL-Quellen steht dort der Name der Wallet). Ergebnis umgekehrt zur
+Annahme der Bots: Migriert-Coins, deren Name vorher schon ein anderer Migriert-Coin hatte, lagen deutlich besser.
+
+| | Name schon gesehen („Welle“) | neuer Name |
+|---|---|---|
+| alle Migriert-Trades | 1.260 Tr. Ø −3,5 % (−7..−0) = −667 € | 750 Tr. Ø −19,3 % (−23..−15) = −2.167 € |
+| 14.12. (jeder Coin einmal in 2 h) | 478 Tr. Ø −6,1 % | 324 Tr. Ø −18,4 % |
+| 15.12. | 630 Tr. Ø −2,7 % | 333 Tr. Ø −21,5 % |
+| 16.12. bis 04:45 UTC | 126 Tr. Ø −0,9 % | 78 Tr. Ø −16,7 % |
+
+Mögliche Erklärung: Mehrere Coins mit demselben Namen zeigen ein Thema, das gerade läuft. Bei unserer kurzen
+Haltedauer hilft das, während ein ganz neuer Name öfter ohne Käufer stirbt. Bewiesen ist das nicht, und auch die
+„Welle“ liegt noch im Minus.
+
+Neue Zusatzvariante. An den bestehenden Regeln ändert sich nichts.
+
+- **„migriert Namens-Welle“** kauft ein Migriert-Signal nur, wenn ein anderer Coin mit demselben Namen (ohne Groß- und
+  Kleinschreibung, ohne Leerzeichen am Rand) schon früher als Migriert-Trade im Auto-Trader vorkam. Die Vorgeschichte
+  umfasst alle Migriert-Trades in trades.jsonl, auch die vor dem Start.
+- **Start:** Es zählen nur Signale ab 16.12.2026 06:00 UTC (1797400800), Hauptregel fest50, gezählt wie die Variante
+  „migriert unter 20k“.
+- **Bewertung am 23.12.** mit den Bedingungen aus Teil C (≥ 50 Trades, Ø > 0, untere 95-%-Spanne > −3 %, ohne
+  besten Trade ≥ 0), gezeigt von `ehrlich.py` in der Liste der Zusatzvarianten (Funktion `name_copies`, Test in
+  tests/test_ehrlich.py).
+
+Offenlegung: Die Aufteilung habe ich nach Ansicht aller Migriert-Trades bis 16.12. 04:45 UTC gewählt. Vorher geprüft
+hatte ich nur, dass das Feld „name“ bei migriert den Coin-Namen enthält. Die Pause-Regel ist ebenfalls nachträglich
+gerechnet und wird nicht als Variante geführt. Nicht geprüft ist die dritte übertragbare Idee der Bots, das
+„Gedächtnis für Ersteller“ (Coins von Erstellern sperren, die schon einmal einen Totalverlust gebracht haben). Dafür
+fehlt in unseren Daten die Ersteller-Adresse.

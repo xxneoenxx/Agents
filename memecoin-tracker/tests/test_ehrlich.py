@@ -12,6 +12,17 @@ def trade(i, src, mint, ret, wallet="W", entry=1000, close=1100, liq=8000):
 
 
 class EhrlichTest(unittest.TestCase):
+    def test_name_copies_need_same_name_on_an_earlier_other_coin(self):
+        def mig(i, mint, name, entry):
+            t = trade(i, "migriert", mint, .1, entry=entry)
+            t["name"] = name
+            return t
+        rows = [mig(1, "A", "BROK", 10), mig(2, "B", "brok ", 20), mig(3, "A", "BROK", 9000),
+                mig(4, "C", "TWO", 30), mig(6, "E", "", 50), dict(trade(5, "konsens", "D", .1, entry=5), name="TWO")]
+        # 2: anderer Coin mit demselben Namen danach -> Welle; 3: derselbe Coin erneut -> nein;
+        # 4: neuer Name (der konsens-Trade zählt nicht als Vorgeschichte); 6: kein Name
+        self.assertEqual(ehrlich.name_copies(rows), {"2"})
+
     def test_launchpad_coins_are_not_checked(self):
         self.assertFalse(ehrlich.needs_check(trade(1, "konsens", "Abcpump", .5)))
         self.assertFalse(ehrlich.needs_check(trade(1, "konsens", "Abcbonk", .5)))

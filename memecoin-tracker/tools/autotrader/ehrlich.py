@@ -50,7 +50,27 @@ VARIANTS: List[Tuple[str, float, str, Callable[[Dict[str, Any], Dict[str, Any]],
     ("fomo-sicher-lp (14.12. 14:50)", 1797259800, "entry_ts", lambda t, w: t["src"] == "fomo-sicher-lp", MAIN, True),
     ("migriert unter 20k (15.12. 11:00)", 1797332400, "signal_ts",
      lambda t, w: t["src"] == "migriert" and (t.get("liq") or 0) < 20000, MAIN_MIGRATED, False),
+    # Nachtrag 16.12. 04:50 UTC: Name kam schon bei einem früheren Migriert-Coin vor („Namens-Welle“), Feld _kopie
+    # setzt main() mit name_copies()
+    ("migriert Namens-Welle (16.12. 06:00)", 1797400800, "signal_ts",
+     lambda t, w: t["src"] == "migriert" and t.get("_kopie", False), MAIN_MIGRATED, False),
 ]
+
+
+def name_copies(trades: Iterable[Dict[str, Any]]) -> set:
+    """Migriert-Trades, deren Coin-Name (ohne Groß/klein, Leerzeichen am Rand) vorher schon ein anderer
+    Migriert-Coin hatte. Die Vorgeschichte sind alle Migriert-Trades in trades.jsonl, auch vor dem Start."""
+    first: Dict[str, str] = {}
+    out = set()
+    for t in sorted((t for t in trades if t.get("src") == "migriert"), key=lambda t: t["entry_ts"]):
+        n = (t.get("name") or "").strip().lower()
+        if not n:
+            continue
+        if n in first and first[n] != t["mint"]:
+            out.add(t["id"])
+        else:
+            first.setdefault(n, t["mint"])
+    return out
 
 
 def needs_check(t: Dict[str, Any]) -> bool:
@@ -211,6 +231,9 @@ def main() -> None:
     print(line("alle (jeder Coin einmal)", dedupe(t for t in sel if t["src"] not in NOT_IN_ALL), MAIN, frozen, False))
     print("\nVorab festgelegte Zusatzvarianten (jeweils ab ihrem Startzeitpunkt, Bedingungen Teil C: "
           "≥50 Trades, Ø>0, untere Spanne >−3 %, ohne besten ≥0):")
+    kopien = name_copies(trades)
+    for t in trades:
+        t["_kopie"] = t["id"] in kopien
     for name, start, field, pick, pol, once in VARIANTS:
         rows = [t for t in trades if (t.get(field) or 0) >= start and pick(t, wallets)]
         print(line(name, dedupe(rows) if once else rows, pol, frozen, True))
