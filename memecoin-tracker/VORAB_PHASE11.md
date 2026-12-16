@@ -801,3 +801,66 @@ Offenlegung: Die Grenzen (+100 % für die Hälfte, 35 % Abstand, 60 min) sind vo
 Der Abstand 35 % stammt aus dem zostaff-Grok-Bot (Nachtrag 04:50 UTC). Wie oft Coins nach +150 % weiter steigen, war
 vorher nicht messbar. Risiko: Wer länger hält, ist länger Rugs und Abstürzen ausgesetzt. Die Absicherung greift erst
 ab +100 %, davor gilt wie bisher die Notbremse bei −25 %.
+
+### Nachtrag 16.12.2026 17:46 UTC: Zwischenstand nach einer Woche (nur gezeigt, Urteil am 23.12.)
+
+Daten bis 16.12. 17:43 UTC, ehrlich gerechnet (`ehrlich.py`, Honeypot-Korrektur), 15 € je Trade, Hauptregel
+nachziehen, migriert fest50.
+
+**Teil C (Auto-Trader), Quellen seit 10.12.:**
+
+| Quelle | Trades | korrigiert | mit Fomo-Gebühr |
+|---|---|---|---|
+| alle (jeder Coin einmal) | 5.123 | Ø −8,1 % (−9..−7) = −6.201 € | −9.275 € |
+| bot | 150 | Ø −1,5 % (−4..+1) = −33 € | −123 € |
+| fomo-sicher | 60 | Ø −2,2 % (−8..+4) = −20 € | −56 € |
+| fomo-sicher-lp | 38 | Ø −1,5 % (−11..+9) = −9 € | −31 € |
+| vorauswahl | 445 | Ø −6,6 % (−10..−3) = −443 € | −710 € |
+| frueh-konsens | 262 | Ø −8,6 % (−17..−0) = −337 € | −494 € |
+| konsens3 | 1.110 | Ø −10,9 % (−14..−8) = −1.811 € | −2.477 € |
+| konsens | 1.728 | Ø −11,9 % (−14..−10) = −3.082 € | −4.119 € |
+| alle-kol | 3.879 | Ø −7,9 % (−9..−7) = −4.604 € | −6.932 € |
+| migriert | 2.550 | Ø −9,4 % (−12..−7) = −3.610 € | −5.140 € |
+| fomo-schnell | 127 | Ø −25,1 % (−33..−17) = −479 € | −555 € |
+| fomo-roh | 223 | Ø −31,0 % (−38..−25) = −1.038 € | −1.172 € |
+| fomo | 128 | Ø −51,3 % (−60..−42) = −985 € (64 Honeypots) | −1.062 € |
+| fomo-neu | 74 | Ø −70,5 % (−80..−60) = −783 € (51 Honeypots) | −827 € |
+| fomo-konsens | 67 | Ø −88,8 % (−97..−80) = −893 € (60 Honeypots) | −933 € |
+
+Keine Quelle erfüllt die Bedingungen aus Teil C. Auf Papier ohne Honeypot-Korrektur lagen fomo, fomo-konsens,
+fomo-neu, fomo-roh und fomo-schnell im Plus, korrigiert sind alle im Minus.
+
+**Zusatzvarianten (jeweils ab ihrem Start):**
+
+| Variante | Trades | korrigiert | mit Fomo-Gebühr | Bedingungen |
+|---|---|---|---|---|
+| alle-kol ohne kolscan | 1.500 | Ø −8,8 % = −1.971 € | −2.871 € | ✓✗✗✗ |
+| alle ab 5k | 1.783 | Ø −7,6 % = −2.041 € | −3.111 € | ✓✗✗✗ |
+| konsens3 ab 5k | 383 | Ø −18,4 % = −1.058 € | −1.288 € | ✓✗✗✗ |
+| fomo-sicher | 58 | Ø −3,2 % (−9..+3) = −28 € | −63 € | ✓✗✗✗ |
+| fomo-sicher-lp | 38 | Ø −1,5 % (−11..+9) = −9 € | −31 € | ✗✗✗✗ |
+| migriert unter 20k | 1.021 | Ø −4,8 % (−8..−1) = −734 € | −1.346 € | ✓✗✗✗ |
+| migriert Namens-Welle (ab 06:00) | 323 | Ø −2,9 % (−9..+3) = −142 € | −336 € | ✓✗✗✗ |
+| alle mit X-Link (ab 09:00) | 55 | Ø −6,0 % (−12..+1) = −50 € | −83 € | ✓✗✗✗ |
+| migriert Großhalter 20–90 % (ab 06:00, holderlog) | 51 | Ø +29,9 % (+16..+43) = +229 € | +198 € | ✓✓✓ |
+| Leiter +200 % / +300 % (ab 19:00) | – | noch keine Trades | – | – |
+
+Die Variante „Großhalter 20–90 %“ erfüllt nach elf Stunden ihre Bedingungen (≥ 40 Trades, Ø > 0, untere Spanne
+> 0). Das ist ein einziger Nachmittag, geurteilt wird wie festgelegt am 23.12. Migriert insgesamt nach Großhalter:
+ohne Großhalter 1.713 Tr. Ø −12,7 % (−3.272 €), mit Großhalter 404 Tr. Ø +1,1 % (+65 €).
+
+**Messungen:** Coin-Prüfung beim Einstieg: mit Warnung 175 Tr. Ø −61,5 % (−1.615 €), ohne Warnung 2.501 Tr.
+Ø −8,5 %. Einstieg 10 s später: Median +0,04 % teurer. Verkauf 10 s später: −0,1 Prozentpunkte je Trade.
+Zeitfenster (nur Trades ab 15.12. 18:00 UTC): bot im Fenster 4 Tr. −7 €, außerhalb 10 Tr. −1 €; frueh-konsens im
+Fenster 12 Tr. +23 €, außerhalb 32 Tr. −75 €; vorauswahl im Fenster 16 Tr. −9 €, außerhalb 49 Tr. −91 €.
+
+**Teil B (KOL-Wallets):** Live abgebildet über den Auto-Trader: vorauswahl (die vorab gewählten Wallets) 445 Tr.
+Ø −6,6 % (−10..−3), Konsens 1.728 Tr. Ø −11,9 %. Keine Bestätigung. Die Auswertung mit `koleval.py` (Hand/Plan,
+Hand/Spiegeln) folgt in der Schlussauswertung.
+
+**Teil A (Kaufregeln des Bots):** Die Rohdaten des Papiertests sind inzwischen 4,4 GB groß. Die bisherige
+Auswertung (`memetracker auswertung`) lädt alles in den Speicher (15 GB) und würde die laufenden Messungen
+gefährden. Teil A wird deshalb mit einer speicherschonenden Auswertung als Ergänzung nachgereicht.
+
+**Entscheidung über neues echtes Geld (17.12. 18:00 UTC):** Nach der Regel aus dem Nachtrag 14.12. 14:50 UTC
+zählen fomo-sicher und fomo-sicher-lp. Beide erfüllen die Bedingungen derzeit nicht.
