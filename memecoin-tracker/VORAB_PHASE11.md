@@ -976,3 +976,10 @@ schreibt holderlog ab jetzt diese Messung (Feld "quelle": "rpc"; Risikoliste, LP
 dann). Die Regeln bleiben gleich: „Großhalter 20–90 %“, „Großhalter allein“ und der Wal-Ausstieg nutzen größten Halter,
 Top 10 und Konto; „Großhalter allein, LP gesperrt“ zählt RPC-Messungen nicht (LP-Sperre unbekannt). Die
 Ergänzung von 12:40 UTC („keine Ersatzmessung möglich“) ist damit überholt.
+
+Ergänzung 17.12. 16:33 UTC (Technik, Wallet-Beobachtung): Zwischen etwa 15:08 und 15:50 UTC hingen beim öffentlichen
+Solana-Knoten mainnet-beta die Abfragen getSignaturesForAddress (Zeitüberschreitung; einfache Abfragen und
+getProgramAccounts antworteten normal). Die KOL-Beobachtung brauchte je Runde etwa 11 statt 4,5 Minuten, die schnelle
+Fomo-Beobachtung etwa 110 statt 34 Sekunden; Käufe der Wallets wurden in dieser Zeit später erkannt, die KOL-Quellen
+stiegen entsprechend später ein. Ab 15:50 UTC wieder normal. An den Regeln ändert sich nichts; die Lücke wird bei der
+Schlussauswertung genannt.
