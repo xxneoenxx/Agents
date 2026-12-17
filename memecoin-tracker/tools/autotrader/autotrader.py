@@ -456,7 +456,7 @@ class Trader:
             if pos.get("src") != "migriert" or "wal" in pos:
                 continue
             recs = [h for h in self.holder_recs.get(pos["mint"], [])
-                    if abs(h["ts"] - pos["entry_ts"]) <= WAL_VERZUG_S and not h.get("fehler")]
+                    if abs(h["ts"] - pos["entry_ts"]) <= WAL_VERZUG_S and not h.get("fehler") and h.get("holders") != 0]
             if not recs:
                 if now - pos["entry_ts"] > WAL_ZUORDNUNG_S:
                     pos["wal"] = None

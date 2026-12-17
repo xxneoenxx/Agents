@@ -45,6 +45,11 @@ LP_OFFEN = "Large Amount of LP Unlocked"
 WAL_START_TS = 1797488100  # 17.12.2026 06:15 UTC
 WAL_REGELN = ("fest50", "fest50+wal", "nachziehen", "nachziehen+wal")
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
+# Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
+# erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
+# innerhalb von MAX_VERZUG_S); bleibt er leer, zählt die Messung als nicht gemessen. Die Abfrage über öffentliche
+# Solana-Knoten (getTokenLargestAccounts) ist gesperrt und daher kein Ersatz.
+WIEDERHOLEN_S = (20, 45)
 
 
 def holder_stats(rep: Dict[str, Any]) -> Dict[str, Any]:
@@ -94,6 +99,16 @@ def zusatz(rep: Dict[str, Any], hs: List[Dict[str, Any]], pcts: List[float]) -> 
     return out
 
 
+def bericht_leer(rep: Optional[Dict[str, Any]]) -> bool:
+    """Rugcheck-Bericht ohne Halter (Störung seit 17.12. ~10 UTC): nicht verwendbar."""
+    return not rep or not rep.get("topHolders") or not rep.get("totalHolders")
+
+
+def gemessen(h: Optional[Dict[str, Any]]) -> bool:
+    """Messung verwendbar: kein Fehler und kein leerer Rugcheck-Bericht (holders == 0)."""
+    return bool(h) and not h.get("fehler") and h.get("holders") != 0
+
+
 def fetch(mint: str) -> Optional[Dict[str, Any]]:
     req = urllib.request.Request(API.format(mint), headers={"User-Agent": "memetracker-papier/1.0"})
     try:
@@ -102,6 +117,30 @@ def fetch(mint: str) -> Optional[Dict[str, Any]]:
     except Exception as exc:  # Netz, Rate-Limit, unbekannter Token
         print(f"rugcheck {mint[:8]}: {exc}", file=sys.stderr)
         return None
+
+
+def messung(out_f: str, mint: str, sig_ts: Any, wartend: Dict[str, Dict[str, Any]], start: float) -> bool:
+    """Bericht holen und schreiben; leerer Bericht: später erneut (WIEDERHOLEN_S ab start), zuletzt als leer
+    schreiben. Gibt True zurück, wenn eine Zeile geschrieben wurde."""
+    rep = fetch(mint)
+    versuch = wartend.get(mint, {}).get("versuch", 0)
+    if rep is not None and bericht_leer(rep) and versuch < len(WIEDERHOLEN_S):
+        wartend[mint] = {"faellig": start + WIEDERHOLEN_S[versuch], "versuch": versuch + 1, "sig_ts": sig_ts,
+                         "start": start}
+        return False
+    wartend.pop(mint, None)
+    rec = {"mint": mint, "sig_ts": sig_ts, "ts": round(time.time(), 1)}
+    if rep is None:
+        rec["fehler"] = True
+    else:
+        rec.update(holder_stats(rep))
+        if bericht_leer(rep):
+            rec["leer"] = True
+        if versuch:
+            rec["versuch"] = versuch
+    with open(out_f, "a") as f:
+        f.write(json.dumps(rec) + "\n")
+    return True
 
 
 def messen(folder: str, papiertest: str, minuten: float) -> None:
@@ -118,6 +157,7 @@ def messen(folder: str, papiertest: str, minuten: float) -> None:
             except (ValueError, KeyError):
                 pass
     off = os.path.getsize(obs_f) if os.path.exists(obs_f) else 0
+    wartend: Dict[str, Dict[str, Any]] = {}     # Coins mit leerem Bericht, die noch einmal abgefragt werden
     end = time.time() + minuten * 60
     n = 0
     while time.time() < end:
@@ -141,12 +181,11 @@ def messen(folder: str, papiertest: str, minuten: float) -> None:
             if now - last.get(mint, 0) < 7200:
                 continue
             last[mint] = now
-            rep = fetch(mint)
-            rec = {"mint": mint, "sig_ts": r.get("ts"), "ts": round(time.time(), 1)}
-            rec.update(holder_stats(rep) if rep else {"fehler": True})
-            with open(out_f, "a") as f:
-                f.write(json.dumps(rec) + "\n")
-            n += 1
+            if messung(out_f, mint, r.get("ts"), wartend, now):
+                n += 1
+        for mint in [m for m, w in wartend.items() if time.time() >= w["faellig"]]:
+            if messung(out_f, mint, wartend[mint]["sig_ts"], wartend, wartend[mint]["start"]):
+                n += 1
         time.sleep(3)
     print(f"{time.strftime('%d.%m. %H:%M:%S', time.gmtime())} UTC: {n} Migriert-Signale gemessen")
 
@@ -169,7 +208,7 @@ def zuordnen_trades(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[st
             continue
         hs = [h for h in holder.get(r["mint"], []) if abs(h["ts"] - r["entry_ts"]) <= MAX_VERZUG_S]
         h = min(hs, key=lambda h: abs(h["ts"] - r["entry_ts"])) if hs else None
-        yield r, (None if not h or h.get("fehler") else h)
+        yield r, (h if gemessen(h) else None)
 
 
 def zuordnen(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], ab: float):
@@ -223,7 +262,7 @@ def allein(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]
 def allein_lp(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50") -> List[float]:
     """Zusatzvariante „Großhalter allein, LP gesperrt“ ab ihrem eigenen Start, mit Ausstiegsregel pol."""
     return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, ALLEIN_LP_START_TS)
-            if ist_allein(h) and LP_OFFEN not in (h.get("risks") or [])
+            if ist_allein(h) and h.get("risks") is not None and LP_OFFEN not in h["risks"]
             and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 

@@ -357,7 +357,7 @@ class WalTest(unittest.TestCase):
             now = time.time()
             t.state["open"] = {"a": self.pos("M1", now - 30), "b": self.pos("M2", now - 30),
                                "c": self.pos("M3", now - 200), "d": self.pos("M4", now - 30, src="konsens"),
-                               "e": self.pos("M6", now - 30)}
+                               "e": self.pos("M6", now - 30), "f": self.pos("M7", now - 30)}
             t.state["open"]["a"]["pol"]["fest50"]["peak"] = 0.2            # bisheriger Zustand wird übernommen
             path = os.path.join(out, "holder.jsonl")
             t.wal_lesen()                                                   # Datei fehlt noch: nichts passiert
@@ -368,7 +368,8 @@ class WalTest(unittest.TestCase):
                              "top1_amount": 100},
                             {"mint": "M4", "ts": now - 29, "top1_pct": 70.0, "top10_pct": 72.0, "top1_addr": "K4",
                              "top1_amount": 700},
-                            {"mint": "M6", "ts": now - 29, "top1_pct": 70.0, "top10_pct": 72.0}):  # alte Messung ohne Konto
+                            {"mint": "M6", "ts": now - 29, "top1_pct": 70.0, "top10_pct": 72.0},   # alte Messung ohne Konto
+                            {"mint": "M7", "ts": now - 29, "top1_pct": 0.0, "top10_pct": 0, "holders": 0}):  # leer
                     f.write(json.dumps(rec) + "\n")
             rec5 = json.dumps({"mint": "M5", "ts": now - 29, "top1_pct": 50.0, "top10_pct": 55.0, "top1_addr": "K5",
                                "top1_amount": 5})
@@ -391,6 +392,7 @@ class WalTest(unittest.TestCase):
             self.assertIsNone(c["wal"])                                     # keine Messung, Einstieg zu lange her
             self.assertNotIn("wal", dd)                                     # andere Quellen: nichts
             self.assertIsNone(e["wal"])                                     # Messung ohne Konto des Halters
+            self.assertNotIn("wal", t.state["open"]["f"])                   # leerer Bericht zählt nicht, wartet weiter
 
     def test_balance_check_marks_whale_exit(self):
         import autotrader as at

@@ -955,3 +955,14 @@ Ergänzung 17.12. 08:15 UTC (nur Messung): Der Auto-Trader schreibt ab seinem n�
 als Totalverlust enden, zeigt das, wann die Liquidität abgezogen wurde. Anlass: Die Totalverluste der Großhalter-Coins
 mit ungesperrter Liquidität am Morgen des 17.12. (EUCAPS, Ordinals, DOEGO) waren laut DexScreener echte Rug-Pulls
 (Liquidität jetzt 0 $); der Wal-Ausstieg kann solche Fälle nicht erkennen. An den Regeln ändert sich nichts.
+
+Ergänzung 17.12. 12:40 UTC (Technik, Großhalter-Messung): Seit etwa 10 UTC liefert Rugcheck für frisch migrierte Coins
+oft leere Berichte (keine Halter, kein Pool, nur „Low Liquidity“); die Daten erscheinen erst nach etwa 10 Minuten.
+holderlog hat diese Coins bis 12:40 UTC mit größtem Halter 0 % geschrieben, also fälschlich als „ohne Großhalter“
+(10 UTC: 14, 11 UTC: 52, 12 UTC: 27 Messungen; vorher nur 3 Einzelfälle). Ab jetzt: Ein leerer Bericht (Halterzahl 0)
+zählt in allen Auswertungen als „nicht gemessen“ – das gilt auch rückwirkend für diese Zeilen –, und holderlog fragt
+einen leeren Bericht bis zu zweimal neu ab (nach 20 und 45 s, also noch innerhalb der 90 s). Der Auto-Trader ordnet
+leeren Berichten keinen Wal zu. Eine Ersatzmessung über öffentliche Solana-Knoten ist nicht möglich
+(getTokenLargestAccounts wird dort abgelehnt). Folge: Solange die Störung anhält, bekommen die Großhalter-Varianten
+weniger Trades; die Regeln selbst ändern sich nicht. „Großhalter allein, LP gesperrt“ zählt nur Messungen mit
+Rugcheck-Risikoliste.

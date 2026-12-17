@@ -145,5 +145,50 @@ class HolderLogTest(unittest.TestCase):
         self.assertIn(-1.0, hl.allein(trades, holder))                    # „allein“ zählt M2 (LP offen) weiter mit
 
 
+    def test_leere_berichte_zaehlen_nicht_und_werden_wiederholt(self):
+        import json as _json
+        import tempfile
+        voll = {"topHolders": [{"address": "a1", "owner": "W1", "pct": 40.0, "amount": 4}], "totalHolders": 50,
+                "markets": [], "risks": []}
+        leer = {"topHolders": [], "totalHolders": 0, "markets": [], "risks": [{"name": "Low Liquidity"}]}
+        self.assertTrue(hl.bericht_leer(leer))
+        self.assertTrue(hl.bericht_leer(None))
+        self.assertFalse(hl.bericht_leer(voll))
+        self.assertFalse(hl.gemessen({"top1_pct": 0.0, "holders": 0}))
+        self.assertTrue(hl.gemessen({"top1_pct": 30.0, "holders": 120}))
+        self.assertTrue(hl.gemessen({"top1_pct": 30.0}))                 # alte Messungen ohne Halterzahl
+        antworten = []
+        orig = hl.fetch
+        hl.fetch = lambda mint: antworten.pop(0)
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                out = d + "/holder.jsonl"
+                wartend = {}
+                antworten[:] = [leer, voll]                                # erst leer, dann vollständig
+                self.assertFalse(hl.messung(out, "M1", 1.0, wartend, 100.0))
+                self.assertEqual(wartend["M1"]["faellig"], 100.0 + hl.WIEDERHOLEN_S[0])
+                self.assertTrue(hl.messung(out, "M1", 1.0, wartend, 100.0))
+                antworten[:] = [leer, leer, leer]                          # bleibt leer: nach 2 Wiederholungen schreiben
+                self.assertFalse(hl.messung(out, "M2", 2.0, wartend, 200.0))
+                self.assertFalse(hl.messung(out, "M2", 2.0, wartend, 200.0))
+                self.assertTrue(hl.messung(out, "M2", 2.0, wartend, 200.0))
+                antworten[:] = [None]                                      # Netzfehler
+                self.assertTrue(hl.messung(out, "M3", 3.0, wartend, 300.0))
+                recs = [_json.loads(l) for l in open(out)]
+        finally:
+            hl.fetch = orig
+        self.assertEqual(wartend, {})
+        self.assertEqual([(r["mint"], r.get("versuch"), r.get("leer"), r.get("fehler")) for r in recs],
+                         [("M1", 1, None, None), ("M2", 2, True, None), ("M3", None, None, True)])
+        self.assertEqual(recs[0]["top1_pct"], 40.0)
+        # leere Messung zählt bei der Zuordnung als nicht gemessen
+        t0 = hl.START_TS + 100
+        trades = [trade("a", "M2", t0, 0.3)]
+        g = hl.gruppen(trades, {"M2": [{"mint": "M2", "ts": t0, "top1_pct": 0.0, "top10_pct": 0, "holders": 0}]},
+                       hl.START_TS)
+        self.assertEqual(g["nicht gemessen"], [0.3])
+        self.assertEqual(g["ohne Großhalter"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
