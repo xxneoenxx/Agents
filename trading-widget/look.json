@@ -1,0 +1,59 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "total profit or loss in euro since start (honeypot-corrected), today's change, bot running or not and paper or real mode, latest trades with coin name and euro result, open positions, best and worst source, latest alerts",
+  "asked": "",
+  "theme": false,
+  "build": "coins",
+  "things": ["equity curve", "ticker tape", "trade ticket", "candlestick", "terminal screen", "scoreboard"],
+  "ideas": [
+    {
+      "name": "Equity curve terminal",
+      "body": "near-black ground, the profit curve as a soft green or red area across the top, ink white",
+      "holds": "big euro total on the curve, today's change under it, rows of trades below",
+      "detail": "no candles, no grid lines, no axes",
+      "own": false,
+      "ground": "#0E1116, #161B22, #3FB950, #F85149, dark twin #0E1116",
+      "type": "default",
+      "rows": "coin symbol bold, source and time small, euro result right in green or red with arrow",
+      "fit": 5,
+      "calm": false
+    },
+    {
+      "name": "Ticker tape",
+      "body": "deep navy ground, a horizontal tape band at the top with the total, trades as tape cells",
+      "holds": "tape band holds total and status, cells hold coin and euro",
+      "detail": "no curve",
+      "own": false,
+      "ground": "#0B1D3A, #13294B, #2EA043, #E5534B, dark twin #0B1D3A",
+      "type": "default",
+      "rows": "cells of coin and result side by side",
+      "fit": 3,
+      "calm": false
+    },
+    {
+      "name": "Trade tickets",
+      "body": "warm white ground, each trade a small ticket stub with a perforated left edge",
+      "holds": "header holds total, tickets hold coin, time and result",
+      "detail": "no chart",
+      "own": false,
+      "ground": "#F6F4EF, #FFFFFF, #1E7B34, #C62828, dark twin #17161A",
+      "type": "rounded",
+      "rows": "ticket with coin name and result",
+      "fit": 3,
+      "calm": false
+    },
+    {
+      "name": "Plain ledger",
+      "body": "white card, ink and gray text, one green or red for the total and the bars",
+      "holds": "total top left, small bars of daily results, rows of trades",
+      "detail": "no motif",
+      "own": false,
+      "ground": "#FFFFFF, #F2F2F2, #1E7B34, #C62828, dark twin #1C1C1E",
+      "type": "default",
+      "rows": "coin and time left, result right",
+      "fit": 4,
+      "calm": true
+    }
+  ]
+}

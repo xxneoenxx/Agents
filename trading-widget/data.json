@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-17T13:53:00Z",
+  "mode": "Papier",
+  "running": true,
+  "since": "2026-12-10",
+  "total": -6824,
+  "trades": 5817,
+  "fee": -10314,
+  "recent": -134,
+  "recentSince": "2026-12-17T10:52:00Z",
+  "open": 18,
+  "top": { "name": "Großhalter 20–90 %", "eur": 206, "n": 131 },
+  "flop": { "name": "Alle KOL-Käufe", "eur": -4953, "n": 4450 },
+  "note": "Rugcheck gestört seit 11 Uhr",
+  "coins": [
+    { "name": "Gemini", "src": "Großhalter", "t": "2026-12-17T11:25:00Z", "eur": 5.6, "url": "" }
+  ]
+}
