@@ -100,5 +100,38 @@ class HolderLogTest(unittest.TestCase):
         self.assertEqual(sorted(hl.variante(trades, holder)), [-0.3, 0.1, 0.2, 0.4])
 
 
+    def test_wal_vergleich_auf_gleichen_trades(self):
+        t0 = hl.WAL_START_TS + 100
+
+        def tr(i, mint, ts, rets, raus=None):
+            t = trade(i, mint, ts, rets["fest50"])
+            for k, v in rets.items():
+                t["pol"][k] = {"ret": v, "exits": []}
+            if raus:
+                t["wal_raus"] = raus
+            return t
+
+        def full(a, b, c, d):
+            return {"fest50": a, "fest50+wal": b, "nachziehen": c, "nachziehen+wal": d}
+        trades = [tr("a", "M1", t0, full(0.5, 0.5, 0.8, 0.8)),
+                  tr("b", "M2", t0 + 10, full(-0.9, -0.2, -0.9, -0.2), raus=[60, 0.4, -0.1]),
+                  tr("c", "M3", t0 + 20, {"fest50": 0.3}),                   # Großhalter ohne Wal-Beobachtung
+                  tr("d", "M4", t0 + 30, full(0.1, 0.1, 0.1, 0.1)),           # kein Großhalter
+                  tr("e", "M5", hl.WAL_START_TS - 10, full(0.2, 0.2, 0.2, 0.2))]   # vor dem Start
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 70.0, "top10_pct": 72.0}],
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 31.0, "top10_pct": 75.0}],
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 50.0, "top10_pct": 52.0}],
+                  "M4": [{"mint": "M4", "ts": t0 + 30, "top1_pct": 5.0, "top10_pct": 20.0}],
+                  "M5": [{"mint": "M5", "ts": hl.WAL_START_TS - 10, "top1_pct": 60.0, "top10_pct": 61.0}]}
+        res, ohne, raus = hl.wal_vergleich(trades, holder)
+        self.assertEqual(res["fest50"], [0.5, -0.9])
+        self.assertEqual(res["fest50+wal"], [0.5, -0.2])
+        self.assertEqual(res["nachziehen+wal"], [0.8, -0.2])
+        self.assertEqual((ohne, raus), (1, 1))
+        res, ohne, raus = hl.wal_vergleich(trades, holder, nur_allein=True)
+        self.assertEqual(res["fest50+wal"], [0.5])
+        self.assertEqual((ohne, raus), (1, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

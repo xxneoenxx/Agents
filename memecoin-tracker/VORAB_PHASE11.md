@@ -902,7 +902,7 @@ diesen zwei Stunden 115 Papier-Trades statt 207 (15.12.) und 228 (16.12.) zur se
 außerdem der Container neu gestartet; alle Programme liefen nach etwa einer Minute wieder. An den Regeln ändert
 sich nichts; beide Lücken werden in der Schlussauswertung genannt.
 
-Nachtrag 17.12. 04:50 UTC (Nutzerwunsch: heute Fokus auf die Großhalter-Regel, verbessern und einbauen): Neue
+Nachtrag 17.12. 04:46 UTC (Nutzerwunsch: heute Fokus auf die Großhalter-Regel, verbessern und einbauen): Neue
 Zusatzvariante „Großhalter allein“. Sie zählt erst ab 17.12. 05:00 UTC (6 Uhr deutscher Zeit); die bisherige Variante
 „Großhalter 20–90 %“ bleibt unverändert und wird weiter gezählt.
 Regel: Migriert-Coin, größter Halter (ohne Pool) über 20 % und höchstens 90 % UND die übrigen Top-10-Halter (Top 10
@@ -922,3 +922,19 @@ Zusätzliche Messung (ändert keine Regel): holderlog speichert ab dem nächsten
 Erstellers, erkannte Insider, LP-Sperre, Startplattform und Rugcheck-Note. Damit soll später geprüft werden, ob z. B. ein
 gesperrter Bestand (Locker) oder der Ersteller als größter Halter einen Unterschied macht und ob der größte Halter
 während des Trades verkauft.
+
+Nachtrag 17.12. 04:52 UTC (Fortsetzung Fokus Großhalter): Wal-Ausstieg. Ab dem Auto-Trader-Abschnitt, der um etwa
+06:15 UTC beginnt (gezählt ab 06:15 UTC = 7:15 Uhr deutscher Zeit), wird bei Migriert-Positionen mit Großhalter
+20–90 % (Messung von holderlog, höchstens 90 s vom Einstieg) das Token-Konto des größten Halters alle 10 s abgefragt
+(ein RPC-Aufruf getMultipleAccounts für alle beobachteten Konten). Hat er mindestens 20 % seines beim Einstieg
+gemessenen Bestands abgegeben (verkauft, verschoben oder Konto geschlossen), verkaufen die neuen Regeln fest50+wal und
+nachziehen+wal sofort alles; bis dahin verhalten sie sich genau wie fest50 bzw. nachziehen (ihr Zustand wird beim
+Zuordnen kopiert). Zusätzlich wird der Zeitpunkt einer Abgabe ab 5 % mitgeschrieben (nur Information). Die bestehenden
+Regeln und Quellen ändern sich nicht.
+Neue Zusatzvarianten (nur Trades mit Wal-Beobachtung, ab 06:15 UTC): „Großhalter 20–90 % mit Wal-Ausstieg“ und
+„Großhalter allein mit Wal-Ausstieg“, jeweils fest50+wal als Hauptregel; nachziehen+wal und der Vergleich mit
+fest50/nachziehen auf denselben Trades zur Information. Bedingungen wie oben (≥40 Trades, Ø>0, untere Spanne >0).
+Begründung: Die Verluste der Großhalter-Coins entstehen durch schnelle Abstürze (Stopp −25 % brachte seit 14.12. im
+Schnitt −55 %, dazu 28 Totalverluste von 296 Trades). Wenn der größte Halter in Teilen verkauft, kann ein früher
+Ausstieg einen Teil davon vermeiden; verkauft er alles auf einmal, hilft die Regel nicht. Welcher Fall häufiger ist,
+zeigt erst die Messung.

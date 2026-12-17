@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import copy
 import sys
 import time
 import urllib.error
@@ -145,6 +146,21 @@ POLICIES: Dict[str, Dict[str, Any]] = {
     "leiter200": dict(sl=.25, base_hold=600, arm=1.00, part=.5, trail=.35, floor=0.0, tp_max=2.00, hold=3600),
     "leiter300": dict(sl=.25, base_hold=600, arm=1.00, part=.5, trail=.35, floor=0.0, tp_max=3.00, hold=3600),
 }
+# Wal-Ausstieg (Nachtrag 17.12.2026, Nutzerwunsch: Fokus auf die Großhalter-Regel). Für Migriert-Positionen, bei denen
+# holderlog beim Einstieg einen größten Halter (ohne Pool) mit über 20 % und höchstens 90 % gemessen hat, wird dessen
+# Token-Konto alle WAL_TAKT_S Sekunden abgefragt. Hat er mindestens WAL_VERKAUF seines Bestands abgegeben (verkauft,
+# verschoben oder Konto geschlossen), verkaufen die Zusatzregeln "fest50+wal" und "nachziehen+wal" sofort alles. Bis
+# dahin verhalten sie sich genau wie fest50 bzw. nachziehen (ihr Zustand wird beim Zuordnen kopiert). Nur diese
+# Positionen führen die beiden Regeln; alle anderen Regeln bleiben unverändert.
+WAL_POLICIES = {"fest50+wal": "fest50", "nachziehen+wal": "nachziehen"}
+for _k, _base in WAL_POLICIES.items():
+    POLICIES[_k] = {**POLICIES[_base], "wal": True}
+WAL_BEREICH = (20.0, 90.0)
+WAL_VERKAUF = 0.20       # Anteil seines Bestands, ab dem verkauft wird
+WAL_INFO = 0.05          # nur zur Information: Zeitpunkt, ab dem er mindestens 5 % abgegeben hat
+WAL_TAKT_S = 10
+WAL_ZUORDNUNG_S = 120    # so lange nach dem Einstieg wird auf die Messung von holderlog gewartet
+WAL_VERZUG_S = 90        # Messung höchstens so weit vom Einstieg entfernt (wie holderlog.MAX_VERZUG_S)
 
 
 def decide(p: Dict[str, Any], st: Dict[str, Any], r: float, age: float) -> float:
@@ -153,6 +169,8 @@ def decide(p: Dict[str, Any], st: Dict[str, Any], r: float, age: float) -> float
     p = Regel, st = Zustand dieser Position (peak, armed, armed_age, held), r = Gewinn seit Einstieg (0,5 = +50 %),
     age = Sekunden seit Einstieg. Ändert st."""
     st["peak"] = max(st.get("peak", 0.0), r)
+    if p.get("wal") and st.get("wal_raus"):
+        return 1.0                                     # größter Halter hat abgegeben: sofort alles verkaufen
     if r <= -p["sl"]:
         return 1.0                                     # Notbremse
     if age >= p["hold"]:
@@ -262,6 +280,12 @@ class Trader:
         self.delay_f = open(os.path.join(a.folder, "delay.jsonl"), "a", encoding="utf-8")
         self.delay_buy_f = open(os.path.join(a.folder, "delay_buy.jsonl"), "a", encoding="utf-8")
         self.state.setdefault("delayed", [])
+        # Wal-Ausstieg: Messungen von holderlog (gleicher Ordner) und Abfrage-Zeitpunkt
+        self.holder_f = os.path.join(a.folder, "holder.jsonl")
+        self.holder_off: Optional[int] = None
+        self.holder_recs: Dict[str, List[Dict[str, Any]]] = {}
+        self.last_wal = 0.0
+        self.wal_fehler = 0
 
     def save(self) -> None:
         tmp = self.state_f + ".tmp"
@@ -387,7 +411,7 @@ class Trader:
             "id": pid, "src": c["src"], "mint": c["mint"], "name": c.get("name"), "wallet": c.get("wallet"),
             "signal_ts": c["ts"], "entry_ts": now, "stake_sol": stake_sol, "tokens": tokens,
             "mid_at_entry": mid_usd_raw, "liq": pr["liq"], "impact": float(q.get("priceImpactPct") or 0),
-            "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES}}
+            "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES if not POLICIES[k].get("wal")}}
         # Messungen der Überprüfung 15.12. (erst nach dem Kaufangebot, damit der Einstiegskurs unverändert bleibt)
         self.state["open"][pid]["gefahr"] = self.safe_check(c["mint"], now, lp=False)
         seen = self.state.setdefault("buy_delay_seen", {})
@@ -398,9 +422,100 @@ class Trader:
                                                              "due": now + DELAY_S})
 
     # -------------------------------------------------- Verlauf und Ausstieg
+    def wal_lesen(self) -> None:
+        """Neue Messungen von holderlog (holder.jsonl) einlesen; beim Start die letzten ~300 kB."""
+        try:
+            size = os.path.getsize(self.holder_f)
+        except OSError:
+            return
+        if self.holder_off is None or size < self.holder_off:
+            self.holder_off = max(0, size - 300_000)
+        if size == self.holder_off:
+            return
+        with open(self.holder_f, "rb") as f:
+            f.seek(self.holder_off)
+            data = f.read(size - self.holder_off)
+        cut = data.rfind(b"\n") + 1
+        self.holder_off += cut
+        for line in data[:cut].splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(rec, dict) and "ts" in rec and "mint" in rec:
+                self.holder_recs.setdefault(rec["mint"], []).append(rec)
+        cutoff = time.time() - 7200
+        for m in [m for m, rs in self.holder_recs.items() if rs[-1]["ts"] < cutoff]:
+            del self.holder_recs[m]
+
+    def wal_zuordnen(self, now: float) -> None:
+        """Migriert-Positionen ohne Zuordnung: Messung von holderlog suchen; bei Großhalter 20–90 % mit bekanntem Konto
+        die Wal-Regeln als Kopie von fest50 und nachziehen anlegen."""
+        lo, hi = WAL_BEREICH
+        for pos in self.state["open"].values():
+            if pos.get("src") != "migriert" or "wal" in pos:
+                continue
+            recs = [h for h in self.holder_recs.get(pos["mint"], [])
+                    if abs(h["ts"] - pos["entry_ts"]) <= WAL_VERZUG_S and not h.get("fehler")]
+            if not recs:
+                if now - pos["entry_ts"] > WAL_ZUORDNUNG_S:
+                    pos["wal"] = None
+                continue
+            h = min(recs, key=lambda h: abs(h["ts"] - pos["entry_ts"]))
+            try:
+                menge0 = int(h.get("top1_amount"))
+            except (TypeError, ValueError):
+                menge0 = 0
+            if not (lo < float(h.get("top1_pct") or 0) <= hi) or not h.get("top1_addr") or menge0 <= 0:
+                pos["wal"] = None
+                continue
+            pos["wal"] = {"konto": h["top1_addr"], "menge0": menge0, "top1": h["top1_pct"],
+                          "rest": round(float(h.get("top10_pct") or 0) - float(h["top1_pct"]), 2),
+                          "art": h.get("top1_art")}
+            for k, base in WAL_POLICIES.items():
+                pos["pol"][k] = copy.deepcopy(pos["pol"][base])
+
+    def wal_pruefen(self, now: float) -> None:
+        """Bestand der beobachteten Großhalter abfragen (ein RPC-Aufruf für alle) und Abgaben vermerken."""
+        if now - self.last_wal < WAL_TAKT_S:
+            return
+        watch = [pos for pos in self.state["open"].values() if pos.get("wal") and not pos.get("wal_raus")
+                 and any(pos["pol"].get(k, {}).get("held", 0) > 0 for k in WAL_POLICIES)]
+        if not watch:
+            return
+        self.last_wal = now
+        try:
+            vals = _get_json(RPC_URL, {"jsonrpc": "2.0", "id": 1, "method": "getMultipleAccounts",
+                                       "params": [[p["wal"]["konto"] for p in watch],
+                                                  {"encoding": "jsonParsed", "commitment": "confirmed"}]},
+                             timeout=8)["result"]["value"]
+        except Exception:  # noqa: BLE001 – Netz/Rate-Limit: beim nächsten Takt erneut
+            self.wal_fehler += 1
+            return
+        for pos, v in zip(watch, vals):
+            if v is None:
+                menge = 0                                  # Konto geschlossen
+            else:
+                try:
+                    menge = int(v["data"]["parsed"]["info"]["tokenAmount"]["amount"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+            abgabe = 1 - menge / pos["wal"]["menge0"]
+            info = [round(now - pos["entry_ts"]), round(abgabe, 3), pos.get("last_r")]
+            if abgabe >= WAL_INFO and "wal_5" not in pos:
+                pos["wal_5"] = info
+            if abgabe >= WAL_VERKAUF:
+                pos["wal_raus"] = info
+                for k in WAL_POLICIES:
+                    if k in pos["pol"]:
+                        pos["pol"][k]["wal_raus"] = True
+
     def step(self, now: float) -> None:
         if not self.state["open"]:
             return
+        self.wal_lesen()
+        self.wal_zuordnen(now)
+        self.wal_pruefen(now)
         mints = sorted({p["mint"] for p in self.state["open"].values()})
         px = self.jup.prices(mints)
         for pid, pos in list(self.state["open"].items()):
@@ -463,6 +578,7 @@ class Trader:
         self.log_f.write(json.dumps({**{k: pos[k] for k in ("id", "src", "mint", "name", "wallet", "signal_ts",
                                                              "entry_ts", "stake_sol", "liq", "impact")},
                                      **({"gefahr": pos["gefahr"]} if "gefahr" in pos else {}),
+                                     **{k: pos[k] for k in ("wal", "wal_5", "wal_raus") if pos.get(k) is not None},
                                      "close_ts": now, "peak_r": round(pos.get("peak_r", 0.0), 4), "pol": res}) + "\n")
         del self.state["open"][pid]
 
@@ -512,7 +628,8 @@ class Trader:
             if n_loop % 12 == 0:
                 self.save()
                 print(f"{time.strftime('%d.%m. %H:%M:%S', time.gmtime())} UTC: offen {len(self.state['open'])}, "
-                      f"Jupiter-Abrufe {self.jup.calls}, Fehler {self.jup.errors}", flush=True)
+                      f"Jupiter-Abrufe {self.jup.calls}, Fehler {self.jup.errors}"
+                      + (f", Wal-Abfragen fehlgeschlagen {self.wal_fehler}" if self.wal_fehler else ""), flush=True)
             rest = self.a.takt - (time.time() - now)
             if rest > 0:
                 time.sleep(rest)

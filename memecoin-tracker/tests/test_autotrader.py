@@ -293,5 +293,180 @@ class NotInAllTest(unittest.TestCase):
         trades = [{"src": "migriert", "mint": "X", "entry_ts": 1}, {"src": "fomo", "mint": "Y", "entry_ts": 2}]
         self.assertEqual([t["src"] for t in dedupe(trades)], ["fomo"])
 
+
+class WalTest(unittest.TestCase):
+    """Wal-Ausstieg (Nachtrag 17.12.): der größte Halter wird während Großhalter-Positionen beobachtet."""
+
+    def test_decide_sells_all_when_whale_left_otherwise_like_base(self):
+        st = {}
+        self.assertEqual(decide(POLICIES["fest50+wal"], st, 0.1, 30), 0.0)
+        st["wal_raus"] = True
+        self.assertEqual(decide(POLICIES["fest50+wal"], st, 0.1, 40), 1.0)
+        path = [(30, .3), (60, .55), (90, .9), (120, 1.2), (150, 1.0), (180, .75), (600, .7)]
+        for k, base in (("fest50+wal", "fest50"), ("nachziehen+wal", "nachziehen")):
+            self.assertEqual(run(k, path), run(base, path))
+            self.assertEqual(run(k, [(10, -.3)]), run(base, [(10, -.3)]))
+
+    @staticmethod
+    def trader(d):
+        kol, pt, out = (os.path.join(d, x) for x in ("kol", "pt", "out"))
+        for x in (kol, pt, out):
+            os.makedirs(x)
+        json.dump({}, open(os.path.join(kol, "wallets.json"), "w"))
+        return Trader(argparse.Namespace(folder=out, kol=kol, papiertest=pt, vorauswahl=None, alle=True)), out
+
+    @staticmethod
+    def pos(mint, entry, src="migriert"):
+        return {"id": f"{int(entry)}-{src}-{mint}", "src": src, "mint": mint, "name": "X", "wallet": None,
+                "signal_ts": entry, "entry_ts": entry, "stake_sol": 0.1, "liq": 9000.0, "impact": 0.0,
+                "tokens": 1000, "mid_at_entry": 1.0,
+                "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES if not POLICIES[k].get("wal")}}
+
+    @staticmethod
+    def watch(p, konto, menge0=1000):
+        import autotrader as at
+        p["wal"] = {"konto": konto, "menge0": menge0, "top1": 60.0, "rest": 1.0, "art": None}
+        for w, base in at.WAL_POLICIES.items():
+            p["pol"][w] = dict(p["pol"][base])
+
+    def test_entry_creates_no_whale_rules(self):
+        import autotrader as at
+
+        class Jup:
+            def prices(self, mints):
+                return {m: {"usd": 1.0, "liq": 8000.0} for m in mints}
+
+            def quote(self, a, b, amount):
+                return {"outAmount": "1000", "priceImpactPct": "0.01"}
+        with tempfile.TemporaryDirectory() as d:
+            t, _ = self.trader(d)
+            t.jup, t.sol_usd = Jup(), 150.0
+            orig = at.mint_danger
+            at.mint_danger = lambda m: None
+            try:
+                t.enter({"ts": time.time(), "mint": "M", "wallet": None, "src": "migriert", "name": "X"}, time.time())
+            finally:
+                at.mint_danger = orig
+            p = next(iter(t.state["open"].values()))
+            self.assertIn("fest50", p["pol"])
+            self.assertFalse(any(k in p["pol"] for k in at.WAL_POLICIES))
+
+    def test_reads_holder_file_and_assigns_only_large_holders(self):
+        with tempfile.TemporaryDirectory() as d:
+            t, out = self.trader(d)
+            now = time.time()
+            t.state["open"] = {"a": self.pos("M1", now - 30), "b": self.pos("M2", now - 30),
+                               "c": self.pos("M3", now - 200), "d": self.pos("M4", now - 30, src="konsens"),
+                               "e": self.pos("M6", now - 30)}
+            t.state["open"]["a"]["pol"]["fest50"]["peak"] = 0.2            # bisheriger Zustand wird übernommen
+            path = os.path.join(out, "holder.jsonl")
+            t.wal_lesen()                                                   # Datei fehlt noch: nichts passiert
+            with open(path, "w") as f:
+                for rec in ({"mint": "M1", "ts": now - 29, "top1_pct": 70.0, "top10_pct": 72.0, "top1_addr": "K1",
+                             "top1_amount": 700, "top1_art": None},
+                            {"mint": "M2", "ts": now - 29, "top1_pct": 10.0, "top10_pct": 20.0, "top1_addr": "K2",
+                             "top1_amount": 100},
+                            {"mint": "M4", "ts": now - 29, "top1_pct": 70.0, "top10_pct": 72.0, "top1_addr": "K4",
+                             "top1_amount": 700},
+                            {"mint": "M6", "ts": now - 29, "top1_pct": 70.0, "top10_pct": 72.0}):  # alte Messung ohne Konto
+                    f.write(json.dumps(rec) + "\n")
+            rec5 = json.dumps({"mint": "M5", "ts": now - 29, "top1_pct": 50.0, "top10_pct": 55.0, "top1_addr": "K5",
+                               "top1_amount": 5})
+            with open(path, "a") as f:
+                f.write(rec5[:20])                                          # halbe Zeile: noch nicht lesen
+            t.wal_lesen()
+            t.wal_zuordnen(now)
+            self.assertNotIn("M5", t.holder_recs)
+            with open(path, "a") as f:
+                f.write(rec5[20:] + "\n")
+            t.wal_lesen()
+            self.assertIn("M5", t.holder_recs)
+            a, b, c, dd, e = (t.state["open"][k] for k in "abcde")
+            self.assertEqual(a["wal"], {"konto": "K1", "menge0": 700, "top1": 70.0, "rest": 2.0, "art": None})
+            self.assertEqual(a["pol"]["fest50+wal"], a["pol"]["fest50"])
+            self.assertIsNot(a["pol"]["fest50+wal"], a["pol"]["fest50"])
+            self.assertEqual(a["pol"]["nachziehen+wal"], a["pol"]["nachziehen"])
+            self.assertIsNone(b["wal"])                                     # kein Großhalter
+            self.assertNotIn("fest50+wal", b["pol"])
+            self.assertIsNone(c["wal"])                                     # keine Messung, Einstieg zu lange her
+            self.assertNotIn("wal", dd)                                     # andere Quellen: nichts
+            self.assertIsNone(e["wal"])                                     # Messung ohne Konto des Halters
+
+    def test_balance_check_marks_whale_exit(self):
+        import autotrader as at
+        with tempfile.TemporaryDirectory() as d:
+            t, _ = self.trader(d)
+            now = time.time()
+            p1, p2, p3 = self.pos("M1", now - 30), self.pos("M2", now - 30), self.pos("M3", now - 30)
+            self.watch(p1, "K1")
+            self.watch(p2, "K2")
+            p1["last_r"] = 0.12
+            t.state["open"] = {"a": p1, "b": p2}
+            calls = []
+            answers = [[{"data": {"parsed": {"info": {"tokenAmount": {"amount": "960"}}}}}, None],   # 4 %, geschlossen
+                       [{"data": {"parsed": {"info": {"tokenAmount": {"amount": "700"}}}}}]]          # 30 % abgegeben
+
+            def fake(url, body=None, timeout=15):
+                calls.append(body["params"][0])
+                return {"result": {"value": answers[len(calls) - 1]}}
+            orig = at._get_json
+            at._get_json = fake
+            try:
+                t.wal_pruefen(now)
+                t.wal_pruefen(now + 5)                                      # innerhalb des Takts: keine Abfrage
+                self.assertEqual(calls, [["K1", "K2"]])
+                self.assertNotIn("wal_5", p1)
+                self.assertNotIn("wal_raus", p1)
+                self.assertEqual(p2["wal_raus"][1], 1.0)
+                self.assertTrue(p2["pol"]["fest50+wal"]["wal_raus"])
+                self.assertTrue(p2["pol"]["nachziehen+wal"]["wal_raus"])
+                self.assertNotIn("wal_raus", p2["pol"]["fest50"])
+                t.wal_pruefen(now + 11)
+                self.assertEqual(calls[-1], ["K1"])                         # M2 wird nicht mehr abgefragt
+                self.assertEqual(p1["wal_5"][1:], [0.3, 0.12])
+                self.assertEqual(p1["wal_raus"][1:], [0.3, 0.12])
+                self.watch(p3, "K3")
+                t.state["open"]["c"] = p3
+
+                def boom(*a, **k):
+                    raise OSError("weg")
+                at._get_json = boom
+                t.wal_pruefen(now + 30)
+                self.assertEqual(t.wal_fehler, 1)
+                self.assertNotIn("wal_raus", p3)
+            finally:
+                at._get_json = orig
+
+    def test_step_sells_whale_rules_and_close_logs_details(self):
+        class Jup:
+            def prices(self, mints):
+                return {m: {"usd": 1.1, "liq": 8000.0} for m in mints}
+
+            def quote(self, a, b, amount):
+                return {"outAmount": str(int(0.11e9 * amount / 1000)), "priceImpactPct": "0"}
+        with tempfile.TemporaryDirectory() as d:
+            t, out = self.trader(d)
+            t.jup = Jup()
+            now = time.time()
+            p = self.pos("M1", now - 60)
+            self.watch(p, "K1")
+            for k in ("fest50+wal", "nachziehen+wal"):
+                p["pol"][k]["wal_raus"] = True
+            p["wal_raus"] = [50, 0.5, 0.1]
+            t.state["open"] = {"a": p}
+            t.last_wal = now                                                # keine RPC-Abfrage in diesem Test
+            t.step(now)
+            self.assertEqual(p["pol"]["fest50+wal"]["held"], 0.0)
+            self.assertEqual(p["pol"]["nachziehen+wal"]["held"], 0.0)
+            self.assertEqual(p["pol"]["fest50"]["held"], 1.0)              # Grundregeln laufen weiter
+            t.close("a", p, now + 1)
+            t.log_f.flush()
+            rec = json.loads(open(os.path.join(out, "trades.jsonl")).readline())
+            self.assertEqual(rec["wal"]["konto"], "K1")
+            self.assertEqual(rec["wal_raus"], [50, 0.5, 0.1])
+            self.assertGreater(rec["pol"]["fest50+wal"]["ret"], 0.05)
+            self.assertNotIn("wal_5", rec)
+
+
 if __name__ == "__main__":
     unittest.main()

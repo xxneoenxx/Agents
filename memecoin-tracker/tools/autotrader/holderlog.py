@@ -28,11 +28,17 @@ START_TS = 1797247200  # 14.12.2026 11:20 UTC: ab hier zählt die Variante
 VARIANTE_START_TS = 1797400800  # 16.12.2026 06:00 UTC
 VARIANTE_BEREICH = (20.0, 90.0)
 STUFEN = ((20.0, "bis 20 %"), (50.0, "20–50 %"), (90.0, "50–90 %"), (float("inf"), "über 90 %"))
-# Zusatzvariante „Großhalter allein“ (Nachtrag 17.12.2026 04:50 UTC, Nutzerwunsch: Fokus auf die Großhalter-Regel):
+# Zusatzvariante „Großhalter allein“ (Nachtrag 17.12.2026 04:46 UTC, Nutzerwunsch: Fokus auf die Großhalter-Regel):
 # wie „Großhalter 20–90 %“, aber die übrigen Top-10-Halter (Top 10 ohne den größten) besitzen zusammen höchstens 20 %.
 # Gezählt mit fest50 (Hauptregel) und zusätzlich mit nachziehen; nur Trades ab dem eigenen Start.
 ALLEIN_START_TS = 1797483600  # 17.12.2026 05:00 UTC
 ALLEIN_REST_MAX = 20.0
+# Wal-Ausstieg (Nachtrag 17.12.2026 05:00 UTC): der Auto-Trader beobachtet ab seinem Abschnitt nach 06:15 UTC den größten
+# Halter während Großhalter-Positionen und führt dafür die Regeln fest50+wal und nachziehen+wal (verkaufen alles, sobald
+# der größte Halter mindestens 20 % seines Bestands abgegeben hat). Gezählt werden nur Trades mit Wal-Beobachtung, der
+# Vergleich mit fest50/nachziehen läuft auf denselben Trades.
+WAL_START_TS = 1797488100  # 17.12.2026 06:15 UTC
+WAL_REGELN = ("fest50", "fest50+wal", "nachziehen", "nachziehen+wal")
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 
 
@@ -209,6 +215,18 @@ def allein(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]
             if ist_allein(h) and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
+def wal_vergleich(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], nur_allein: bool = False):
+    """Großhalter-Trades ab WAL_START_TS mit Wal-Beobachtung: Ergebnis je Regel auf denselben Trades, Anzahl der
+    Großhalter-Trades ohne Wal-Beobachtung und wie oft der größte Halter mindestens 20 % abgegeben hat."""
+    lo, hi = VARIANTE_BEREICH
+    rows = [(r, h) for r, h in zuordnen_trades(trades, holder, WAL_START_TS)
+            if h is not None and lo < h["top1_pct"] <= hi and (not nur_allein or ist_allein(h))]
+    mit = [r for r, _ in rows if "fest50+wal" in (r.get("pol") or {})]
+    res = {pol: [r["pol"][pol]["ret"] for r in mit if (r["pol"].get(pol) or {}).get("ret") is not None]
+           for pol in WAL_REGELN}
+    return res, len(rows) - len(mit), sum(1 for r in mit if r.get("wal_raus"))
+
+
 def ci_num(xs: List[float], n: int = 2000):
     import random
     if len(xs) < 2:
@@ -254,6 +272,16 @@ def auswerten(folder: str, ab: float) -> None:
     for pol in ("fest50", "nachziehen"):
         variant_line(f"Zusatzvariante Großhalter allein, Rest ≤{ALLEIN_REST_MAX:.0f} %, {pol} (ab {start} Uhr)",
                      allein(trades, holder, pol))
+    start = time.strftime('%d.%m. %H:%M', time.gmtime(WAL_START_TS + 3600))
+    for nur_allein, nm in ((False, f"Großhalter {lo:.0f}–{hi:.0f} %"), (True, "Großhalter allein")):
+        res, ohne, raus = wal_vergleich(trades, holder, nur_allein)
+        for pol in ("fest50+wal", "nachziehen+wal"):
+            variant_line(f"Zusatzvariante {nm} mit Wal-Ausstieg, {pol} (ab {start} Uhr)", res[pol])
+        if res["fest50"]:
+            vergleich = " | ".join(f"{pol} Ø {100 * statistics.mean(xs):+.1f} % = {15 * sum(xs):+.0f} €"
+                                   for pol, xs in res.items() if xs)
+            print(f"    gleiche Trades: {vergleich} | größter Halter gab ≥20 % ab: {raus}"
+                  + (f" | ohne Wal-Beobachtung: {ohne}" if ohne else ""))
 
 
 def variant_line(name: str, xs: List[float]) -> None:
