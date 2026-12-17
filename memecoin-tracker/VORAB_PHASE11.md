@@ -901,3 +901,24 @@ diesen zwei Stunden 115 Papier-Trades statt 207 (15.12.) und 228 (16.12.) zur se
 „kein Preis mehr“ geschlossen (sonst 13–15), Verluste wurden also nicht künstlich erhöht. Um 00:27 UTC wurde
 außerdem der Container neu gestartet; alle Programme liefen nach etwa einer Minute wieder. An den Regeln ändert
 sich nichts; beide Lücken werden in der Schlussauswertung genannt.
+
+Nachtrag 17.12. 04:50 UTC (Nutzerwunsch: heute Fokus auf die Großhalter-Regel, verbessern und einbauen): Neue
+Zusatzvariante „Großhalter allein“. Sie zählt erst ab 17.12. 05:00 UTC (6 Uhr deutscher Zeit); die bisherige Variante
+„Großhalter 20–90 %“ bleibt unverändert und wird weiter gezählt.
+Regel: Migriert-Coin, größter Halter (ohne Pool) über 20 % und höchstens 90 % UND die übrigen Top-10-Halter (Top 10
+ohne den größten) besitzen zusammen höchstens 20 %. Gezählt wie bisher (jeder Coin einmal je 2 h, „verdächtige“ Trades
+ausgeschlossen, Messung höchstens 90 s vom Einstieg). Hauptregel fest50, zusätzlich als zweite Zeile nachziehen auf
+denselben Trades. Bedingungen wie bei „Großhalter 20–90 %“: ≥40 Trades, Ø>0, untere Spanne >0. Urteil frühestens am
+23.12.; wegen der vielen Varianten wird dort auch genannt, wie viele Varianten insgesamt geprüft wurden.
+Grundlage (nachträglich angesehen, deshalb nur Anlass, kein Beweis), Großhalter-20–90-%-Trades mit fest50:
+14.12. 11:20–16.12. 06:00 UTC: Rest ≤20 %: 139 Tr. Ø +10,0 % (+208 €), Rest >20 %: 63 Tr. Ø +2,3 % (+22 €).
+Ab 16.12. 06:00 UTC: Rest ≤20 %: 52 Tr. Ø +18,4 % (+144 €), Rest >20 %: 42 Tr. Ø −7,3 % (−46 €).
+Mit nachziehen statt fest50 (Rest ≤20 %): Ø +19,3 % bzw. +20,7 %. Die Verluste der Nacht zum 17.12. kamen
+überwiegend von Coins mit größtem Halter um 31 % und weiteren Top-10-Haltern mit zusammen 39–46 % (Markennamen wie
+NVIDIA, Anthropic, Samsung, BTC; Muster gebündelter Wallets). Drei Totalverluste derselben Nacht (größter Halter
+77–88 %, Rest unter 2 %) wären auch in der neuen Variante gewesen.
+Zusätzliche Messung (ändert keine Regel): holderlog speichert ab dem nächsten Abschnitt auch Konto, Eigentümer, Art
+(CREATOR/LOCKER/AMM/unbekannt), Insider-Kennzeichen und Bestand des größten Halters, die Top 5, den Anteil des
+Erstellers, erkannte Insider, LP-Sperre, Startplattform und Rugcheck-Note. Damit soll später geprüft werden, ob z. B. ein
+gesperrter Bestand (Locker) oder der Ersteller als größter Halter einen Unterschied macht und ob der größte Halter
+während des Trades verkauft.

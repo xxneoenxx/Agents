@@ -59,5 +59,46 @@ class HolderLogTest(unittest.TestCase):
         self.assertEqual(sorted(g["mit Großhalter"]), [-1.0, 0.1, 0.3])
 
 
+    def test_zusatzangaben_zum_groessten_halter(self):
+        rep = {"markets": [{"pubkey": "POOL", "liquidityBAccount": {"owner": "POOL"}, "lp": {"lpLockedPct": 100}}],
+               "topHolders": [{"address": "v1", "owner": "POOL", "pct": 20.0, "amount": 1},
+                              {"address": "a1", "owner": "CR", "pct": 60.0, "amount": 600, "insider": True},
+                              {"address": "a2", "owner": "LOCK", "pct": 10.0, "amount": 100},
+                              {"address": "a3", "owner": "W3", "pct": 2.0, "amount": 20}],
+               "knownAccounts": {"LOCK": {"name": "Streamflow Vault", "type": "LOCKER"}},
+               "creator": "CR", "creatorBalance": 600, "token": {"supply": 1000, "decimals": 6},
+               "graphInsidersDetected": 3, "launchpad": {"name": "Pump.Fun"}, "score_normalised": 40,
+               "totalHolders": 10, "risks": []}
+        s = hl.holder_stats(rep)
+        self.assertEqual((s["top1_pct"], s["top10_pct"]), (60.0, 72.0))
+        self.assertEqual((s["top1_addr"], s["top1_owner"], s["top1_art"], s["top1_insider"], s["top1_amount"]),
+                         ("a1", "CR", "CREATOR", True, 600))
+        self.assertEqual(s["top5"], [60.0, 10.0, 2.0])
+        self.assertEqual((s["creator_pct"], s["lp_locked_pct"]), (60.0, 100.0))
+        self.assertEqual((s["insider"], s["launchpad"], s["score"]), (3, "Pump.Fun", 40))
+        rep["topHolders"][1]["pct"] = 5.0          # jetzt ist der Locker der größte Halter
+        self.assertEqual(hl.holder_stats(rep)["top1_art"], "LOCKER")
+        self.assertIsNone(hl.holder_stats({"topHolders": []}).get("top1_addr"))
+
+    def test_variante_allein_rest_und_start(self):
+        t0 = hl.ALLEIN_START_TS + 100
+
+        def tr(i, mint, ts, f50, nz):
+            t = trade(i, mint, ts, f50)
+            t["pol"]["nachziehen"] = {"ret": nz, "exits": []}
+            return t
+        trades = [tr("a", "M1", t0, 0.2, 0.5), tr("b", "M2", t0 + 10, -0.3, -0.3), tr("c", "M3", t0 + 20, 0.1, 0.0),
+                  tr("d", "M4", hl.ALLEIN_START_TS - 50, 0.4, 0.4), tr("e", "M5", t0 + 30, 0.3, 0.3)]
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 70.0, "top10_pct": 75.0}],        # Rest 5 %: zählt
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 31.0, "top10_pct": 75.0}],   # Rest 44 %: nicht
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 40.0, "top10_pct": 60.0}],   # Rest genau 20 %: zählt
+                  "M4": [{"mint": "M4", "ts": hl.ALLEIN_START_TS - 50, "top1_pct": 60.0, "top10_pct": 61.0}],
+                  "M5": [{"mint": "M5", "ts": t0 + 30, "top1_pct": 95.0, "top10_pct": 96.0}]}   # über 90 %: nicht
+        self.assertEqual(hl.allein(trades, holder), [0.2, 0.1])
+        self.assertEqual(hl.allein(trades, holder, "nachziehen"), [0.5, 0.0])
+        # die bisherige Variante bleibt unverändert
+        self.assertEqual(sorted(hl.variante(trades, holder)), [-0.3, 0.1, 0.2, 0.4])
+
+
 if __name__ == "__main__":
     unittest.main()

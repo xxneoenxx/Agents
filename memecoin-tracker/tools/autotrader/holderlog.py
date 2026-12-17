@@ -4,7 +4,7 @@
 Liest dieselben Migriert-Kaufsignale wie der Papier-Auto-Trader (neue Zeilen in PAPIERTEST/beobachtungen.jsonl,
 gleiche Auswahl `autotrader.migrated`). Für jeden Coin holt es höchstens einmal in 2 h den Rugcheck-Bericht und schreibt
 nach ORDNER/holder.jsonl: mint, sig_ts, ts (Abrufzeit), top1_pct (größter Halter ohne Pool-Konten), top10_pct, holders,
-risks. Zugeordnet wird beim Auswerten über Coin und Zeit (Abruf höchstens 90 s vom Einstieg entfernt).
+risks; ab 17.12. zusätzlich Angaben zum größten Halter (Konto, Art, Bestand), Top 5, Ersteller-Anteil, Insider, LP-Sperre. Zugeordnet wird beim Auswerten über Coin und Zeit (Abruf höchstens 90 s vom Einstieg entfernt).
 Am Handeln des Auto-Traders ändert das nichts.
 
   python3 holderlog.py ORDNER messen --papiertest PAPIERTEST --minuten 115
@@ -28,6 +28,11 @@ START_TS = 1797247200  # 14.12.2026 11:20 UTC: ab hier zählt die Variante
 VARIANTE_START_TS = 1797400800  # 16.12.2026 06:00 UTC
 VARIANTE_BEREICH = (20.0, 90.0)
 STUFEN = ((20.0, "bis 20 %"), (50.0, "20–50 %"), (90.0, "50–90 %"), (float("inf"), "über 90 %"))
+# Zusatzvariante „Großhalter allein“ (Nachtrag 17.12.2026 04:50 UTC, Nutzerwunsch: Fokus auf die Großhalter-Regel):
+# wie „Großhalter 20–90 %“, aber die übrigen Top-10-Halter (Top 10 ohne den größten) besitzen zusammen höchstens 20 %.
+# Gezählt mit fest50 (Hauptregel) und zusätzlich mit nachziehen; nur Trades ab dem eigenen Start.
+ALLEIN_START_TS = 1797483600  # 17.12.2026 05:00 UTC
+ALLEIN_REST_MAX = 20.0
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 
 
@@ -43,8 +48,39 @@ def holder_stats(rep: Dict[str, Any]) -> Dict[str, Any]:
     pools.discard(None)
     hs = [h for h in rep.get("topHolders") or [] if h.get("owner") not in pools and h.get("address") not in pools]
     pcts = sorted((float(h.get("pct") or 0) for h in hs), reverse=True)
-    return {"top1_pct": round(pcts[0], 2) if pcts else 0.0, "top10_pct": round(sum(pcts[:10]), 2),
-            "holders": rep.get("totalHolders"), "risks": [r.get("name") for r in rep.get("risks") or []][:8]}
+    out = {"top1_pct": round(pcts[0], 2) if pcts else 0.0, "top10_pct": round(sum(pcts[:10]), 2),
+           "holders": rep.get("totalHolders"), "risks": [r.get("name") for r in rep.get("risks") or []][:8]}
+    out.update(zusatz(rep, hs, pcts))
+    return out
+
+
+def zusatz(rep: Dict[str, Any], hs: List[Dict[str, Any]], pcts: List[float]) -> Dict[str, Any]:
+    """Zusätzliche Angaben ab 17.12.2026 (nur Messung, ändert keine Regel): wer der größte Halter ist (Konto, Eigentümer,
+    Art laut Rugcheck: CREATOR, LOCKER, AMM oder unbekannt), sein Bestand, Top 5, Anteil des Erstellers, erkannte Insider,
+    gesperrte LP, Startplattform."""
+    out: Dict[str, Any] = {"top5": [round(p, 2) for p in pcts[:5]]}
+    known = rep.get("knownAccounts") or {}
+    creator = rep.get("creator")
+    top = max(hs, key=lambda h: float(h.get("pct") or 0)) if hs else None
+    if top:
+        art = (known.get(top.get("owner")) or known.get(top.get("address")) or {}).get("type")
+        if not art and creator and top.get("owner") == creator:
+            art = "CREATOR"
+        out.update({"top1_addr": top.get("address"), "top1_owner": top.get("owner"), "top1_art": art,
+                    "top1_insider": bool(top.get("insider")), "top1_amount": top.get("amount")})
+    token = rep.get("token") or {}
+    try:
+        supply = float(token.get("supply") or 0)
+        out["creator_pct"] = round(100 * float(rep.get("creatorBalance") or 0) / supply, 2) if supply else None
+    except (TypeError, ValueError):
+        out["creator_pct"] = None
+    lps = [((m.get("lp") or {}).get("lpLockedPct")) for m in rep.get("markets") or []]
+    lps = [x for x in lps if x is not None]
+    out["lp_locked_pct"] = round(min(lps), 1) if lps else None
+    out["insider"] = rep.get("graphInsidersDetected")
+    out["launchpad"] = (rep.get("launchpad") or {}).get("name")
+    out["score"] = rep.get("score_normalised")
+    return out
 
 
 def fetch(mint: str) -> Optional[Dict[str, Any]]:
@@ -109,8 +145,8 @@ def verdaechtig(r: Dict[str, Any]) -> bool:
     return len(ex) == 1 and ex[0][3] / r["stake_sol"] - 1 - ex[0][1] > 0.5
 
 
-def zuordnen(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], ab: float):
-    """Migriert-Trades (fest50, bereinigt, jeder Coin einmal je 2 h) mit ihrer Messung (None = nicht gemessen)."""
+def zuordnen_trades(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], ab: float):
+    """Migriert-Trades (fest50 vorhanden, bereinigt, jeder Coin einmal je 2 h) mit ihrer Messung (None = nicht gemessen)."""
     rows = sorted((r for r in trades if r.get("src") == "migriert" and r["entry_ts"] >= ab
                    and (r.get("pol") or {}).get("fest50", {}).get("ret") is not None), key=lambda r: r["entry_ts"])
     seen: Dict[str, float] = {}
@@ -122,7 +158,13 @@ def zuordnen(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]
             continue
         hs = [h for h in holder.get(r["mint"], []) if abs(h["ts"] - r["entry_ts"]) <= MAX_VERZUG_S]
         h = min(hs, key=lambda h: abs(h["ts"] - r["entry_ts"])) if hs else None
-        yield r["pol"]["fest50"]["ret"], (None if not h or h.get("fehler") else h)
+        yield r, (None if not h or h.get("fehler") else h)
+
+
+def zuordnen(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], ab: float):
+    """Migriert-Trades (fest50, bereinigt, jeder Coin einmal je 2 h) mit ihrer Messung (None = nicht gemessen)."""
+    for r, h in zuordnen_trades(trades, holder, ab):
+        yield r["pol"]["fest50"]["ret"], h
 
 
 def gruppen(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], ab: float) -> Dict[str, List[float]]:
@@ -152,6 +194,19 @@ def variante(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]
     lo, hi = VARIANTE_BEREICH
     return [ret for ret, h in zuordnen(trades, holder, VARIANTE_START_TS)
             if h is not None and lo < h["top1_pct"] <= hi]
+
+
+def ist_allein(h: Optional[Dict[str, Any]]) -> bool:
+    """Großhalter 20–90 % und die übrigen Top-10-Halter zusammen höchstens ALLEIN_REST_MAX %."""
+    lo, hi = VARIANTE_BEREICH
+    return (h is not None and lo < h["top1_pct"] <= hi and h.get("top10_pct") is not None
+            and h["top10_pct"] - h["top1_pct"] <= ALLEIN_REST_MAX)
+
+
+def allein(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50") -> List[float]:
+    """Zusatzvariante „Großhalter allein“ ab ihrem eigenen Start, mit Ausstiegsregel pol."""
+    return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, ALLEIN_START_TS)
+            if ist_allein(h) and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
 def ci_num(xs: List[float], n: int = 2000):
@@ -194,7 +249,14 @@ def auswerten(folder: str, ab: float) -> None:
     name = (f"Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % (ab "
             f"{time.strftime('%d.%m. %H:%M', time.gmtime(VARIANTE_START_TS + 3600))} Uhr, Bedingungen: "
             f"≥40 Trades, Ø>0, untere Spanne >0)")
-    xs = variante(trades, holder)
+    variant_line(name, variante(trades, holder))
+    start = time.strftime('%d.%m. %H:%M', time.gmtime(ALLEIN_START_TS + 3600))
+    for pol in ("fest50", "nachziehen"):
+        variant_line(f"Zusatzvariante Großhalter allein, Rest ≤{ALLEIN_REST_MAX:.0f} %, {pol} (ab {start} Uhr)",
+                     allein(trades, holder, pol))
+
+
+def variant_line(name: str, xs: List[float]) -> None:
     if xs:
         low, _ = ci_num(xs)
         ok = [len(xs) >= 40, statistics.mean(xs) > 0, low is not None and low > 0]
