@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-17T15:30:00Z",
+  "demo": true,
+  "mode": "paper",
+  "running": true,
+  "balanceSol": 10.84,
+  "pnlSol": 0.84,
+  "pnlPct": 8.4,
+  "todaySol": 0.31,
+  "todayPct": 2.9,
+  "winRate": 58,
+  "trades": 24,
+  "signals24h": 7,
+  "equity": [10.0, 10.02, 9.97, 10.05, 10.11, 10.08, 10.19, 10.26, 10.21, 10.33, 10.41, 10.38, 10.47, 10.52, 10.49, 10.6, 10.66, 10.58, 10.7, 10.74, 10.69, 10.78, 10.81, 10.84],
+  "positions": [
+    {"sym": "GLORB", "name": "Glorb the Frog", "mint": "", "pnlPct": 34.2, "pnlSol": 0.17, "since": "2026-12-17T15:18:00Z"},
+    {"sym": "TOASTY", "name": "Toasty Bread", "mint": "", "pnlPct": -12.5, "pnlSol": -0.06, "since": "2026-12-17T14:52:00Z"},
+    {"sym": "MOONCAT", "name": "Moon Cat", "mint": "", "pnlPct": 5.1, "pnlSol": 0.03, "since": "2026-12-17T14:10:00Z"},
+    {"sym": "ZAPP", "name": "Zapp Coin", "mint": "", "pnlPct": -3.8, "pnlSol": -0.02, "since": "2026-12-17T13:41:00Z"}
+  ],
+  "signals": [
+    {"sym": "GLORB", "name": "Glorb the Frog", "mint": "", "score": 82, "tier": 2, "at": "2026-12-17T15:18:00Z"},
+    {"sym": "PIXL", "name": "Pixel Pup", "mint": "", "score": 91, "tier": 3, "at": "2026-12-17T15:02:00Z"},
+    {"sym": "TOASTY", "name": "Toasty Bread", "mint": "", "score": 64, "tier": 1, "at": "2026-12-17T14:52:00Z"}
+  ],
+  "alerts": []
+}
