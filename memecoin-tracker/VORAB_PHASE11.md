@@ -983,3 +983,11 @@ getProgramAccounts antworteten normal). Die KOL-Beobachtung brauchte je Runde et
 Fomo-Beobachtung etwa 110 statt 34 Sekunden; Käufe der Wallets wurden in dieser Zeit später erkannt, die KOL-Quellen
 stiegen entsprechend später ein. Ab 15:50 UTC wieder normal. An den Regeln ändert sich nichts; die Lücke wird bei der
 Schlussauswertung genannt.
+
+Ergänzung 17.12. 20:21 UTC (Technik, Großhalter-Messung): Die Ersatzmessung über die Blockchain liefert jetzt auch die
+LP-Sperre. Im PumpSwap-Pool-Konto steht die LP-Mint; sind keine LP-Tokens mehr im Umlauf (verbrannt, wie bei echten
+Pump.Fun-Migrationen), kann niemand die Liquidität abziehen → „gesperrt“; gibt es LP-Tokens, gilt sie als nicht gesperrt
+(entspricht dem Rugcheck-Hinweis „Large Amount of LP Unlocked“). Gegenprobe: 6 von 6 Pools, die Rugcheck als gesperrt
+meldete, sind auch so erkannt; die 10 von Rugcheck heute früh als ungesperrt gemeldeten Coins ohne Plattform sind
+inzwischen alle leer (Liquidität abgezogen). „Großhalter allein, LP gesperrt“ zählt damit auch Blockchain-Messungen mit
+bekannter LP-Sperre (Rugcheck-Angabe hat Vorrang, unbekannt zählt nicht). Die Regel selbst ändert sich nicht.

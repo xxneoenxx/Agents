@@ -204,11 +204,21 @@ class HolderLogTest(unittest.TestCase):
         pool, wal, w2, w3 = bytes([1]) * 32, bytes([2]) * 32, bytes([3]) * 32, bytes([4]) * 32
         aufrufe = []
 
+        lp_menge = {"wert": "0"}
+        lp_mint_raw = bytes([9]) * 32
+
         def fake_rpc(method, params, timeout=30):
             aufrufe.append(method)
-            if method == "getAccountInfo":
+            if method == "getAccountInfo" and params[0] == "MINT":
                 return {"value": {"owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
                                   "data": {"parsed": {"info": {"supply": "1000"}}}}}
+            if method == "getAccountInfo":                                 # Pool-Konto: LP-Mint ab Byte 107
+                self.assertEqual(params[0], hl.b58(pool))
+                raw = bytes(hl.LP_MINT_OFFSET) + lp_mint_raw + bytes(100)
+                return {"value": {"data": [base64.b64encode(raw).decode(), "base64"]}}
+            if method == "getTokenSupply":
+                self.assertEqual(params[0], hl.b58(lp_mint_raw))
+                return {"value": {"amount": lp_menge["wert"]}}
             if method == "getProgramAccounts":
                 self.assertEqual(params[1]["filters"], [{"memcmp": {"offset": 0, "bytes": "MINT"}}])
                 return [konto(pool, 200), konto(wal, 600), konto(w2, 50), konto(w3, 0)]
@@ -220,8 +230,16 @@ class HolderLogTest(unittest.TestCase):
         hl.rpc = fake_rpc
         try:
             s = hl.rpc_stats("MINT")
+            lp_menge["wert"] = "5000"                                      # LP-Tokens im Umlauf: nicht gesperrt
+            s_offen = hl.rpc_stats("MINT")
         finally:
             hl.rpc = orig
+        self.assertEqual((s["lp_gesperrt_rpc"], s["lp_locked_pct"]), (True, 100.0))
+        self.assertEqual((s_offen["lp_gesperrt_rpc"], s_offen["lp_locked_pct"]), (False, 0.0))
+        self.assertTrue(hl.lp_gesperrt(s))
+        self.assertFalse(hl.lp_gesperrt(s_offen))
+        self.assertFalse(hl.lp_gesperrt({"risks": [hl.LP_OFFEN], "lp_gesperrt_rpc": True}))   # Rugcheck hat Vorrang
+        self.assertIsNone(hl.lp_gesperrt({"risks": None}))
         self.assertEqual((s["top1_pct"], s["top10_pct"], s["top5"], s["holders"]), (60.0, 65.0, [60.0, 5.0], 3))
         self.assertEqual((s["top1_owner"], s["top1_amount"], s["top1_art"], s["quelle"]), (hl.b58(wal), 600, None, "rpc"))
         self.assertIsNone(s["risks"])
@@ -240,6 +258,18 @@ class HolderLogTest(unittest.TestCase):
         self.assertEqual((rec["mint"], rec["top1_pct"], rec["quelle"]), ("M9", 60.0, "rpc"))
         self.assertEqual(wartend, {})
         self.assertTrue(hl.gemessen(rec))
+
+
+    def test_allein_lp_mit_blockchain_messung(self):
+        t0 = hl.ALLEIN_LP_START_TS + 100
+        trades = [trade("a", "M1", t0, 0.2), trade("b", "M2", t0 + 10, -1.0), trade("c", "M3", t0 + 20, 0.1)]
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 70.0, "top10_pct": 75.0, "holders": 9, "risks": None,
+                          "lp_gesperrt_rpc": True}],
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 70.0, "top10_pct": 75.0, "holders": 9,
+                          "risks": None, "lp_gesperrt_rpc": False}],
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 70.0, "top10_pct": 75.0, "holders": 9,
+                          "risks": None, "lp_gesperrt_rpc": None}]}
+        self.assertEqual(hl.allein_lp(trades, holder), [0.2])
 
 
 if __name__ == "__main__":

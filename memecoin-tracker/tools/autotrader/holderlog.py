@@ -71,6 +71,12 @@ POOL_PROGRAMME = {
 }
 POOL_AUTORITAETEN = {"5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1"}   # Raydium-AMM-v4-Autorität
 SYSTEM_PROGRAMM = "11111111111111111111111111111111"
+# LP-Sperre über die Blockchain (Ergänzung 17.12.2026 20:21 UTC): Im PumpSwap-Pool-Konto steht die LP-Mint ab Byte 107.
+# Sind keine LP-Tokens mehr im Umlauf (verbrannt, wie bei echten Pump.Fun-Migrationen), kann niemand die Liquidität
+# abziehen → „gesperrt“. Gibt es LP-Tokens, gilt die Liquidität als nicht gesperrt (wie der Rugcheck-Hinweis
+# „Large Amount of LP Unlocked“). Gegenprobe 17.12.: 6 von 6 gesperrten Pools stimmen mit Rugcheck überein.
+PUMPSWAP = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
+LP_MINT_OFFSET = 107
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 
@@ -178,10 +184,21 @@ def rpc_stats(mint: str) -> Dict[str, Any]:
         vals = rpc("getMultipleAccounts", [uniq, {"encoding": "base64", "dataSlice": {"offset": 0, "length": 0}}])
         progs = {e: (v or {}).get("owner") for e, v in zip(uniq, vals["value"])}
     hs = [k for k in oben if k["owner"] not in POOL_AUTORITAETEN and progs.get(k["owner"]) not in POOL_PROGRAMME]
+    lp_gesperrt = None
+    for pool in [e for e in uniq if progs.get(e) == PUMPSWAP]:
+        try:
+            acc = rpc("getAccountInfo", [pool, {"encoding": "base64"}])["value"]
+            lp_mint = b58(base64.b64decode(acc["data"][0])[LP_MINT_OFFSET:LP_MINT_OFFSET + 32])
+            frei = int(rpc("getTokenSupply", [lp_mint])["value"]["amount"]) > 0
+        except Exception:  # noqa: BLE001 – dann bleibt die LP-Sperre unbekannt
+            lp_gesperrt = None
+            break
+        lp_gesperrt = (lp_gesperrt is not False) and not frei     # ein Pool mit LP-Tokens genügt für „nicht gesperrt“
     pcts = [100 * k["amount"] / supply if supply else 0.0 for k in hs]
     out: Dict[str, Any] = {"top1_pct": round(pcts[0], 2) if pcts else 0.0, "top10_pct": round(sum(pcts[:10]), 2),
                            "holders": len(konten), "risks": None, "top5": [round(x, 2) for x in pcts[:5]],
-                           "quelle": "rpc"}
+                           "quelle": "rpc", "lp_gesperrt_rpc": lp_gesperrt,
+                           "lp_locked_pct": None if lp_gesperrt is None else (100.0 if lp_gesperrt else 0.0)}
     if hs:
         top = hs[0]
         art = None if progs.get(top["owner"]) in (None, SYSTEM_PROGRAMM) else "PROGRAMM"
@@ -352,11 +369,17 @@ def allein(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]
             if ist_allein(h) and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
+def lp_gesperrt(h: Dict[str, Any]) -> Optional[bool]:
+    """LP gesperrt? Rugcheck-Risikoliste, sonst die Blockchain-Messung; None = unbekannt (zählt nicht)."""
+    if h.get("risks") is not None:
+        return LP_OFFEN not in h["risks"]
+    return h.get("lp_gesperrt_rpc")
+
+
 def allein_lp(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50") -> List[float]:
     """Zusatzvariante „Großhalter allein, LP gesperrt“ ab ihrem eigenen Start, mit Ausstiegsregel pol."""
     return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, ALLEIN_LP_START_TS)
-            if ist_allein(h) and h.get("risks") is not None and LP_OFFEN not in h["risks"]
-            and (r["pol"].get(pol) or {}).get("ret") is not None]
+            if ist_allein(h) and lp_gesperrt(h) is True and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
 def wal_vergleich(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], nur_allein: bool = False):
