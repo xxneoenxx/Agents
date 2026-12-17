@@ -50,7 +50,7 @@ API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # innerhalb von MAX_VERZUG_S); bleibt er leer, zählt die Messung als nicht gemessen. getTokenLargestAccounts ist auf dem
 # öffentlichen Knoten gesperrt, getProgramAccounts aber nicht – darauf beruht die Ersatzmessung unten.
 WIEDERHOLEN_S = (20, 45)
-# Ersatzmessung über die Blockchain (Ergänzung 17.12.2026 14:45 UTC): getProgramAccounts mit Filter auf den Coin liefert
+# Ersatzmessung über die Blockchain (Ergänzung 17.12.2026 14:33 UTC): getProgramAccounts mit Filter auf den Coin liefert
 # alle Token-Konten (Eigentümer und Bestand). Konten, deren Eigentümer einem Pool-/Kurvenprogramm gehört, zählen wie bei
 # Rugcheck nicht. Wird nur genutzt, wenn der Rugcheck-Bericht leer ist; die Zeile bekommt "quelle": "rpc".
 RPC_URL = "https://api.mainnet-beta.solana.com"
