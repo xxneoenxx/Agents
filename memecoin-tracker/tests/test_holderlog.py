@@ -158,8 +158,12 @@ class HolderLogTest(unittest.TestCase):
         self.assertTrue(hl.gemessen({"top1_pct": 30.0, "holders": 120}))
         self.assertTrue(hl.gemessen({"top1_pct": 30.0}))                 # alte Messungen ohne Halterzahl
         antworten = []
-        orig = hl.fetch
+        orig, orig_rpc = hl.fetch, hl.rpc_stats
         hl.fetch = lambda mint: antworten.pop(0)
+
+        def kein_rpc(mint):
+            raise RuntimeError("RPC gesperrt")
+        hl.rpc_stats = kein_rpc                                            # Ersatzmessung schlägt fehl
         try:
             with tempfile.TemporaryDirectory() as d:
                 out = d + "/holder.jsonl"
@@ -176,7 +180,7 @@ class HolderLogTest(unittest.TestCase):
                 self.assertTrue(hl.messung(out, "M3", 3.0, wartend, 300.0))
                 recs = [_json.loads(l) for l in open(out)]
         finally:
-            hl.fetch = orig
+            hl.fetch, hl.rpc_stats = orig, orig_rpc
         self.assertEqual(wartend, {})
         self.assertEqual([(r["mint"], r.get("versuch"), r.get("leer"), r.get("fehler")) for r in recs],
                          [("M1", 1, None, None), ("M2", 2, True, None), ("M3", None, None, True)])
@@ -188,6 +192,54 @@ class HolderLogTest(unittest.TestCase):
                        hl.START_TS)
         self.assertEqual(g["nicht gemessen"], [0.3])
         self.assertEqual(g["ohne Großhalter"], [])
+
+
+    def test_ersatzmessung_ueber_die_blockchain(self):
+        import base64
+        import json as _json
+        import tempfile
+
+        def konto(owner_raw, menge):
+            return {"pubkey": f"K{menge}", "account": {"data": [base64.b64encode(owner_raw + menge.to_bytes(8, "little")).decode(), "base64"]}}
+        pool, wal, w2, w3 = bytes([1]) * 32, bytes([2]) * 32, bytes([3]) * 32, bytes([4]) * 32
+        aufrufe = []
+
+        def fake_rpc(method, params, timeout=30):
+            aufrufe.append(method)
+            if method == "getAccountInfo":
+                return {"value": {"owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+                                  "data": {"parsed": {"info": {"supply": "1000"}}}}}
+            if method == "getProgramAccounts":
+                self.assertEqual(params[1]["filters"], [{"memcmp": {"offset": 0, "bytes": "MINT"}}])
+                return [konto(pool, 200), konto(wal, 600), konto(w2, 50), konto(w3, 0)]
+            if method == "getMultipleAccounts":
+                return {"value": [{"owner": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"} if e == hl.b58(pool)
+                                  else {"owner": hl.SYSTEM_PROGRAMM} for e in params[0]]}
+            raise AssertionError(method)
+        orig = hl.rpc
+        hl.rpc = fake_rpc
+        try:
+            s = hl.rpc_stats("MINT")
+        finally:
+            hl.rpc = orig
+        self.assertEqual((s["top1_pct"], s["top10_pct"], s["top5"], s["holders"]), (60.0, 65.0, [60.0, 5.0], 3))
+        self.assertEqual((s["top1_owner"], s["top1_amount"], s["top1_art"], s["quelle"]), (hl.b58(wal), 600, None, "rpc"))
+        self.assertIsNone(s["risks"])
+        self.assertEqual(hl.b58(bytes(32)), "1" * 32)
+        # leerer Rugcheck-Bericht -> Ersatzmessung wird geschrieben, ohne Wiederholung
+        orig_f, orig_s = hl.fetch, hl.rpc_stats
+        hl.fetch = lambda mint: {"topHolders": [], "totalHolders": 0}
+        hl.rpc_stats = lambda mint: {"top1_pct": 60.0, "top10_pct": 65.0, "holders": 3, "risks": None, "quelle": "rpc"}
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                wartend = {}
+                self.assertTrue(hl.messung(d + "/h.jsonl", "M9", 5.0, wartend, 10.0))
+                rec = _json.loads(open(d + "/h.jsonl").readline())
+        finally:
+            hl.fetch, hl.rpc_stats = orig_f, orig_s
+        self.assertEqual((rec["mint"], rec["top1_pct"], rec["quelle"]), ("M9", 60.0, "rpc"))
+        self.assertEqual(wartend, {})
+        self.assertTrue(hl.gemessen(rec))
 
 
 if __name__ == "__main__":

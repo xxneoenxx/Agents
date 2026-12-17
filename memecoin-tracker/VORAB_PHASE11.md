@@ -966,3 +966,13 @@ leeren Berichten keinen Wal zu. Eine Ersatzmessung über öffentliche Solana-Kno
 (getTokenLargestAccounts wird dort abgelehnt). Folge: Solange die Störung anhält, bekommen die Großhalter-Varianten
 weniger Trades; die Regeln selbst ändern sich nicht. „Großhalter allein, LP gesperrt“ zählt nur Messungen mit
 Rugcheck-Risikoliste.
+
+Ergänzung 17.12. 14:50 UTC (Technik, Großhalter-Messung): Die Rugcheck-Störung hält an (seit 13:37 UTC fast alle
+Berichte leer). Ersatz gefunden: Über getProgramAccounts (öffentlicher Solana-Knoten, mit Filter auf den Coin) lassen
+sich alle Token-Konten mit Eigentümer und Bestand lesen; Konten, deren Eigentümer einem Pool-/Kurvenprogramm gehört
+(PumpSwap, pump.fun, Raydium, Meteora, Orca), zählen wie bei Rugcheck nicht. Probe an einem Coin mit vollständigem
+Rugcheck-Bericht: größter Halter 10,52 % in beiden Messungen, Top 10 45,9 % gegen 45,7 %. Ist der Rugcheck-Bericht leer,
+schreibt holderlog ab jetzt diese Messung (Feld "quelle": "rpc"; Risikoliste, LP-Sperre und Ersteller-Angaben fehlen
+dann). Die Regeln bleiben gleich: „Großhalter 20–90 %“, „Großhalter allein“ und der Wal-Ausstieg nutzen größten Halter,
+Top 10 und Konto; „Großhalter allein, LP gesperrt“ zählt RPC-Messungen nicht (LP-Sperre unbekannt). Die
+Ergänzung von 12:40 UTC („keine Ersatzmessung möglich“) ist damit überholt.

@@ -47,9 +47,31 @@ WAL_REGELN = ("fest50", "fest50+wal", "nachziehen", "nachziehen+wal")
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
 # erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
-# innerhalb von MAX_VERZUG_S); bleibt er leer, zählt die Messung als nicht gemessen. Die Abfrage über öffentliche
-# Solana-Knoten (getTokenLargestAccounts) ist gesperrt und daher kein Ersatz.
+# innerhalb von MAX_VERZUG_S); bleibt er leer, zählt die Messung als nicht gemessen. getTokenLargestAccounts ist auf dem
+# öffentlichen Knoten gesperrt, getProgramAccounts aber nicht – darauf beruht die Ersatzmessung unten.
 WIEDERHOLEN_S = (20, 45)
+# Ersatzmessung über die Blockchain (Ergänzung 17.12.2026 14:45 UTC): getProgramAccounts mit Filter auf den Coin liefert
+# alle Token-Konten (Eigentümer und Bestand). Konten, deren Eigentümer einem Pool-/Kurvenprogramm gehört, zählen wie bei
+# Rugcheck nicht. Wird nur genutzt, wenn der Rugcheck-Bericht leer ist; die Zeile bekommt "quelle": "rpc".
+RPC_URL = "https://api.mainnet-beta.solana.com"
+TOKEN_PROGRAMME = {"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": 165,      # SPL Token (feste Kontogröße)
+                   "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": None}     # Token-2022 (Größe je nach Erweiterung)
+POOL_PROGRAMME = {
+    "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",   # PumpSwap
+    "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",   # pump.fun Bonding-Curve
+    "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",  # Raydium AMM v4
+    "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",  # Raydium CPMM
+    "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",  # Raydium CLMM
+    "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj",   # Raydium LaunchLab
+    "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",   # Meteora DLMM
+    "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",   # Meteora DAMM v2
+    "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",  # Meteora DAMM v1
+    "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",   # Meteora DBC
+    "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",   # Orca Whirlpool
+}
+POOL_AUTORITAETEN = {"5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1"}   # Raydium-AMM-v4-Autorität
+SYSTEM_PROGRAMM = "11111111111111111111111111111111"
+_B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 
 def holder_stats(rep: Dict[str, Any]) -> Dict[str, Any]:
@@ -109,6 +131,65 @@ def gemessen(h: Optional[Dict[str, Any]]) -> bool:
     return bool(h) and not h.get("fehler") and h.get("holders") != 0
 
 
+def b58(raw: bytes) -> str:
+    n = int.from_bytes(raw, "big")
+    out = ""
+    while n:
+        n, r = divmod(n, 58)
+        out = _B58[r] + out
+    return "1" * (len(raw) - len(raw.lstrip(b"\0"))) + out
+
+
+def rpc(method: str, params: List[Any], timeout: float = 30) -> Any:
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    req = urllib.request.Request(RPC_URL, data=body, headers={"Content-Type": "application/json",
+                                                              "User-Agent": "memetracker-papier/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        d = json.load(r)
+    if "result" not in d:
+        raise RuntimeError(f"RPC {method}: {str(d.get('error'))[:120]}")
+    return d["result"]
+
+
+def rpc_stats(mint: str) -> Dict[str, Any]:
+    """Größter Halter, Top 10 und Halterzahl aus allen Token-Konten des Coins (ohne Pool-Konten), über die Blockchain."""
+    import base64
+    info = rpc("getAccountInfo", [mint, {"encoding": "jsonParsed"}])["value"]
+    prog = (info or {}).get("owner")
+    if prog not in TOKEN_PROGRAMME:
+        raise RuntimeError(f"unbekanntes Token-Programm {prog}")
+    supply = float(info["data"]["parsed"]["info"]["supply"])
+    filters: List[Dict[str, Any]] = [{"memcmp": {"offset": 0, "bytes": mint}}]
+    if TOKEN_PROGRAMME[prog]:
+        filters.append({"dataSize": TOKEN_PROGRAMME[prog]})
+    accs = rpc("getProgramAccounts", [prog, {"encoding": "base64", "dataSlice": {"offset": 32, "length": 40},
+                                             "filters": filters}], timeout=45)
+    konten = []
+    for a in accs:
+        raw = base64.b64decode(a["account"]["data"][0])
+        menge = int.from_bytes(raw[32:40], "little")
+        if menge > 0:
+            konten.append({"address": a["pubkey"], "owner": b58(raw[:32]), "amount": menge})
+    konten.sort(key=lambda k: -k["amount"])
+    oben = konten[:25]
+    uniq = sorted({k["owner"] for k in oben})
+    progs: Dict[str, Optional[str]] = {}
+    if uniq:
+        vals = rpc("getMultipleAccounts", [uniq, {"encoding": "base64", "dataSlice": {"offset": 0, "length": 0}}])
+        progs = {e: (v or {}).get("owner") for e, v in zip(uniq, vals["value"])}
+    hs = [k for k in oben if k["owner"] not in POOL_AUTORITAETEN and progs.get(k["owner"]) not in POOL_PROGRAMME]
+    pcts = [100 * k["amount"] / supply if supply else 0.0 for k in hs]
+    out: Dict[str, Any] = {"top1_pct": round(pcts[0], 2) if pcts else 0.0, "top10_pct": round(sum(pcts[:10]), 2),
+                           "holders": len(konten), "risks": None, "top5": [round(x, 2) for x in pcts[:5]],
+                           "quelle": "rpc"}
+    if hs:
+        top = hs[0]
+        art = None if progs.get(top["owner"]) in (None, SYSTEM_PROGRAMM) else "PROGRAMM"
+        out.update({"top1_addr": top["address"], "top1_owner": top["owner"], "top1_art": art,
+                    "top1_insider": None, "top1_amount": top["amount"]})
+    return out
+
+
 def fetch(mint: str) -> Optional[Dict[str, Any]]:
     req = urllib.request.Request(API.format(mint), headers={"User-Agent": "memetracker-papier/1.0"})
     try:
@@ -124,6 +205,18 @@ def messung(out_f: str, mint: str, sig_ts: Any, wartend: Dict[str, Dict[str, Any
     schreiben. Gibt True zurück, wenn eine Zeile geschrieben wurde."""
     rep = fetch(mint)
     versuch = wartend.get(mint, {}).get("versuch", 0)
+    if bericht_leer(rep):
+        try:
+            stats = rpc_stats(mint)
+        except Exception as exc:  # noqa: BLE001 – Netz/Rate-Limit: dann wie bisher Rugcheck später erneut
+            print(f"rpc {mint[:8]}: {exc}", file=sys.stderr)
+            stats = None
+        if stats is not None:
+            wartend.pop(mint, None)
+            rec = {"mint": mint, "sig_ts": sig_ts, "ts": round(time.time(), 1), **stats}
+            with open(out_f, "a") as f:
+                f.write(json.dumps(rec) + "\n")
+            return True
     if rep is not None and bericht_leer(rep) and versuch < len(WIEDERHOLEN_S):
         wartend[mint] = {"faellig": start + WIEDERHOLEN_S[versuch], "versuch": versuch + 1, "sig_ts": sig_ts,
                          "start": start}
