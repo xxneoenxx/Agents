@@ -466,6 +466,7 @@ class WalTest(unittest.TestCase):
             self.assertEqual(rec["wal_raus"], [50, 0.5, 0.1])
             self.assertGreater(rec["pol"]["fest50+wal"]["ret"], 0.05)
             self.assertNotIn("wal_5", rec)
+            self.assertEqual(rec["last_seen"], 60)                          # letzter Preis 60 s nach dem Einstieg
 
 
 if __name__ == "__main__":

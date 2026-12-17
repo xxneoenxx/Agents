@@ -532,6 +532,7 @@ class Trader:
             # Gewinn seit Einstieg: Mittelkurs jetzt gegen Mittelkurs beim Einstieg (Kaufkosten stecken im Verkauf
             # über die echte Quote)
             r = info["usd"] / pos["mid_at_entry"] - 1
+            pos["last_seen"] = round(age)    # Messung 17.12.: letzter Preis (zeigt bei "kein Preis mehr", wann er fehlte)
             pos["last_r"], pos["peak_r"] = r, max(pos.get("peak_r", 0.0), r)
             for k, st in pos["pol"].items():
                 if st["held"] <= 0:
@@ -578,7 +579,8 @@ class Trader:
         self.log_f.write(json.dumps({**{k: pos[k] for k in ("id", "src", "mint", "name", "wallet", "signal_ts",
                                                              "entry_ts", "stake_sol", "liq", "impact")},
                                      **({"gefahr": pos["gefahr"]} if "gefahr" in pos else {}),
-                                     **{k: pos[k] for k in ("wal", "wal_5", "wal_raus") if pos.get(k) is not None},
+                                     **{k: pos[k] for k in ("wal", "wal_5", "wal_raus", "last_seen")
+                                        if pos.get(k) is not None},
                                      "close_ts": now, "peak_r": round(pos.get("peak_r", 0.0), 4), "pol": res}) + "\n")
         del self.state["open"][pid]
 

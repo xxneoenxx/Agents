@@ -949,3 +949,9 @@ mit gesperrter Liquidität 46 Trades, Ø +18,0 %, kein Totalverlust (14.12.–16
 11 Tr. Ø +19,9 %). Die Zahl ist klein; der Mechanismus (nur ungesperrte Liquidität kann abgezogen werden) ist aber
 bekannt. Damit gibt es heute drei neue Großhalter-Varianten (allein, allein mit LP gesperrt, Wal-Ausstieg); in der
 Schlussauswertung werden alle zusammen mit der ursprünglichen Variante gezeigt.
+
+Ergänzung 17.12. 08:15 UTC (nur Messung): Der Auto-Trader schreibt ab seinem nächsten Abschnitt je Trade zusätzlich
+"last_seen" (Sekunden nach dem Einstieg, zu denen zuletzt ein Jupiter-Preis kam). Bei Trades, die mit „kein Preis mehr“
+als Totalverlust enden, zeigt das, wann die Liquidität abgezogen wurde. Anlass: Die Totalverluste der Großhalter-Coins
+mit ungesperrter Liquidität am Morgen des 17.12. (EUCAPS, Ordinals, DOEGO) waren laut DexScreener echte Rug-Pulls
+(Liquidität jetzt 0 $); der Wal-Ausstieg kann solche Fälle nicht erkennen. An den Regeln ändert sich nichts.
