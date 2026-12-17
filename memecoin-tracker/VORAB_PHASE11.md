@@ -894,3 +894,10 @@ Jupiter-Preis“ 99 und 120 Mal je Stunde statt sonst 7–25). Er eröffnete in 
 Papier-Trades wie in den Abenden davor (56 und 47 statt 80–116). Offene Positionen wurden dadurch nicht vermehrt als
 Totalverlust geschlossen. Ab 23 UTC lieferte Jupiter wieder Preise. Die Lücke wird bei den Auswertungen erwähnt, an
 den Regeln ändert sich nichts.
+
+Ergänzung 17.12. 02:30 UTC (Technik): Die Jupiter-Preislücke kam in der Nacht ein zweites Mal, zwischen etwa
+00 und 02 UTC („kein Jupiter-Preis“ 80 und 64 Mal je Stunde, ab 02 UTC wieder 4). Der Auto-Trader eröffnete in
+diesen zwei Stunden 115 Papier-Trades statt 207 (15.12.) und 228 (16.12.) zur selben Zeit. Nur 1 Trade wurde mit
+„kein Preis mehr“ geschlossen (sonst 13–15), Verluste wurden also nicht künstlich erhöht. Um 00:27 UTC wurde
+außerdem der Container neu gestartet; alle Programme liefen nach etwa einer Minute wieder. An den Regeln ändert
+sich nichts; beide Lücken werden in der Schlussauswertung genannt.
