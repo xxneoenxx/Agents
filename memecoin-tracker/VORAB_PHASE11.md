@@ -991,3 +991,8 @@ Pump.Fun-Migrationen), kann niemand die Liquidität abziehen → „gesperrt“;
 meldete, sind auch so erkannt; die 10 von Rugcheck heute früh als ungesperrt gemeldeten Coins ohne Plattform sind
 inzwischen alle leer (Liquidität abgezogen). „Großhalter allein, LP gesperrt“ zählt damit auch Blockchain-Messungen mit
 bekannter LP-Sperre (Rugcheck-Angabe hat Vorrang, unbekannt zählt nicht). Die Regel selbst ändert sich nicht.
+
+Ergänzung 17.12. 20:46 UTC (Technik, Wallet-Beobachtung): Zweite Störung von getSignaturesForAddress bei mainnet-beta
+etwa 18:25–20:25 UTC (KOL-Runden bis 14 statt 4,5 Minuten, schnelle Fomo-Beobachtung ~110 statt 34 Sekunden). Seit etwa
+20:30 UTC wieder normal. Wie bei der ersten Störung: KOL-Quellen stiegen in dieser Zeit später ein; Migriert,
+Großhalter-Messung und Auto-Trader waren nicht betroffen. An den Regeln ändert sich nichts.
