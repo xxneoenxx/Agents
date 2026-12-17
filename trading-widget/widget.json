@@ -1,4 +1,4 @@
-{
+{"skill": "94bc71aa.68a96fd0", 
   "harness": "1.1",
   "name": "Trading-Bot",
   "prompt": "Baue mir ein Widget für iOS wo ich kompletten Einblick auf meinen trading bot habe mir Profit Benachrichtigungen und coin Namen halt so das ich alle wichtigen Sachen in dem Widget habe (früherer Wunsch zum selben Bot: zu festen Zeiten 5, 9, 12, 15, 17 und 21 Uhr deutscher Zeit zeigen, wie es läuft)",
@@ -7,7 +7,6 @@
     "style": "Equity curve terminal",
     "idea": "How much the bot is up or down",
     "hero": "Total result in euro since the start, with a trend arrow",
-    "verdict": "im Plus / im Minus",
     "archetype": "number",
     "palette": "deep sky blue ground, white ink, warm yellow accent, mint for plus, coral for minus",
     "type": "default"

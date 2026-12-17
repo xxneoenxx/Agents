@@ -68,10 +68,10 @@ const table = (ctx, d, tall) => VStack({ align: "leading", spacing: tall ? 16 : 
   fact(ctx, "Beste", d && d.top, tall), fact(ctx, "Schwächste", d && d.flop, tall),
   fact(ctx, "Mit Fomo-Gebühr", d && d.fee != null ? { eur: d.fee, n: d.trades } : null, tall));
 const row = (ctx, c, h, wide) => {
-  const f = wide ? 15 : 13, line = { align: "leading", spacing: wide ? 6 : 4, height: h, ...LEFT };
+  const f = 13, line = { align: "leading", spacing: wide ? 6 : 4, height: h, ...LEFT };
   const value = t(eur(ctx, c.eur), f, "semibold", { color: tone(c.eur), privacy: true, fixedSize: true });
   const body = wide
-    ? VStack(line, HStack({ spacing: 8, ...LEFT }, t(c.name, f, "semibold", LEFT), value), second([when(ctx, c.t), c.src].filter(Boolean).join(" · ") || " ", f, LEFT))
+    ? HStack({ spacing: 8, height: h, ...LEFT }, t(c.name, 13, "semibold", { fixedSize: true }), second([when(ctx, c.t), c.src].filter(Boolean).join(" · ") || " ", 13, LEFT), value)
     : VStack(line, t(c.name, f, "semibold", LEFT), HStack({ spacing: 0, ...LEFT }, value, second(c.t ? " · " + when(ctx, c.t) : "", f, LEFT)));
   return c.url ? Link(c.url, body) : body;
 };
@@ -112,8 +112,8 @@ widget = {
       coins(ctx, d, "", Math.floor((room - 24) / 2), false));
     if (f === "extraWide") return HStack({ ...root, align: "top", spacing: 32 },
       VStack({ align: "leading", spacing: 0, ...FULL, frameAlign: "topLeading" }, heroRegion(ctx, d), VStack({ padding: { top: 16 }, ...LEFT }, note(ctx, d)), VStack({ padding: { top: 20 }, ...LEFT }, table(ctx, d, true))),
-      VStack({ ...FULL }, coins(ctx, d, "Letzte Trades", Math.floor((room - 32) / 5), true)));
-    const xl = f === "extraLarge", top = 85 + 12 + 20 + 16 + (xl ? 66 + 16 : 0), rows = xl ? 5 : 3;
+      VStack({ ...FULL }, coins(ctx, d, "Letzte Trades", Math.floor((room - 32) / 7), true)));
+    const xl = f === "extraLarge", top = 85 + 12 + 20 + 16 + (xl ? 66 + 16 : 0), rows = xl ? 7 : 4;
     return VStack({ ...root, align: "leading", spacing: 0 },
       heroRegion(ctx, d),
       VStack({ padding: { top: 12 }, ...LEFT }, note(ctx, d)),
