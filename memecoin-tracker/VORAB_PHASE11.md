@@ -938,3 +938,14 @@ Begründung: Die Verluste der Großhalter-Coins entstehen durch schnelle Abstür
 Schnitt −55 %, dazu 28 Totalverluste von 296 Trades). Wenn der größte Halter in Teilen verkauft, kann ein früher
 Ausstieg einen Teil davon vermeiden; verkauft er alles auf einmal, hilft die Regel nicht. Welcher Fall häufiger ist,
 zeigt erst die Messung.
+
+Nachtrag 17.12. 04:55 UTC (Fortsetzung Fokus Großhalter): Zusatzvariante „Großhalter allein, LP gesperrt“, gleicher
+Start wie „Großhalter allein“ (17.12. 05:00 UTC). Regel: „Großhalter allein“ und zusätzlich ohne den Rugcheck-Hinweis
+„Large Amount of LP Unlocked“ (die Liquidität ist gesperrt oder verbrannt und kann nicht abgezogen werden). Hauptregel
+fest50, nachziehen als zweite Zeile; Bedingungen wie oben, Urteil frühestens am 23.12.
+Grundlage (nachträglich angesehen): In der Gruppe „Großhalter allein“ kamen seit 14.12. alle 28 Totalverluste ohne
+Verkaufspreis (Liquidität abgezogen) von Coins mit ungesperrter Liquidität (145 Trades, Ø +10,5 %, 19 % Totalverluste);
+mit gesperrter Liquidität 46 Trades, Ø +18,0 %, kein Totalverlust (14.12.–16.12. 06:00: 35 Tr. Ø +17,3 %; danach
+11 Tr. Ø +19,9 %). Die Zahl ist klein; der Mechanismus (nur ungesperrte Liquidität kann abgezogen werden) ist aber
+bekannt. Damit gibt es heute drei neue Großhalter-Varianten (allein, allein mit LP gesperrt, Wal-Ausstieg); in der
+Schlussauswertung werden alle zusammen mit der ursprünglichen Variante gezeigt.

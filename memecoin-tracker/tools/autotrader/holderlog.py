@@ -33,7 +33,12 @@ STUFEN = ((20.0, "bis 20 %"), (50.0, "20–50 %"), (90.0, "50–90 %"), (float("
 # Gezählt mit fest50 (Hauptregel) und zusätzlich mit nachziehen; nur Trades ab dem eigenen Start.
 ALLEIN_START_TS = 1797483600  # 17.12.2026 05:00 UTC
 ALLEIN_REST_MAX = 20.0
-# Wal-Ausstieg (Nachtrag 17.12.2026 05:00 UTC): der Auto-Trader beobachtet ab seinem Abschnitt nach 06:15 UTC den größten
+# Zusatzvariante „Großhalter allein, LP gesperrt“ (Nachtrag 17.12.2026 04:55 UTC): wie „Großhalter allein“, aber ohne den
+# Rugcheck-Hinweis „Large Amount of LP Unlocked“ (Liquidität gesperrt oder verbrannt, kann nicht abgezogen werden).
+# Gezählt mit fest50 und zusätzlich mit nachziehen; nur Trades ab dem eigenen Start.
+ALLEIN_LP_START_TS = 1797483600  # 17.12.2026 05:00 UTC (gleicher Start wie „Großhalter allein“)
+LP_OFFEN = "Large Amount of LP Unlocked"
+# Wal-Ausstieg (Nachtrag 17.12.2026 04:52 UTC): der Auto-Trader beobachtet ab seinem Abschnitt nach 06:15 UTC den größten
 # Halter während Großhalter-Positionen und führt dafür die Regeln fest50+wal und nachziehen+wal (verkaufen alles, sobald
 # der größte Halter mindestens 20 % seines Bestands abgegeben hat). Gezählt werden nur Trades mit Wal-Beobachtung, der
 # Vergleich mit fest50/nachziehen läuft auf denselben Trades.
@@ -215,6 +220,13 @@ def allein(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]
             if ist_allein(h) and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
+def allein_lp(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50") -> List[float]:
+    """Zusatzvariante „Großhalter allein, LP gesperrt“ ab ihrem eigenen Start, mit Ausstiegsregel pol."""
+    return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, ALLEIN_LP_START_TS)
+            if ist_allein(h) and LP_OFFEN not in (h.get("risks") or [])
+            and (r["pol"].get(pol) or {}).get("ret") is not None]
+
+
 def wal_vergleich(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], nur_allein: bool = False):
     """Großhalter-Trades ab WAL_START_TS mit Wal-Beobachtung: Ergebnis je Regel auf denselben Trades, Anzahl der
     Großhalter-Trades ohne Wal-Beobachtung und wie oft der größte Halter mindestens 20 % abgegeben hat."""
@@ -272,6 +284,9 @@ def auswerten(folder: str, ab: float) -> None:
     for pol in ("fest50", "nachziehen"):
         variant_line(f"Zusatzvariante Großhalter allein, Rest ≤{ALLEIN_REST_MAX:.0f} %, {pol} (ab {start} Uhr)",
                      allein(trades, holder, pol))
+    start = time.strftime('%d.%m. %H:%M', time.gmtime(ALLEIN_LP_START_TS + 3600))
+    for pol in ("fest50", "nachziehen"):
+        variant_line(f"Zusatzvariante Großhalter allein, LP gesperrt, {pol} (ab {start} Uhr)", allein_lp(trades, holder, pol))
     start = time.strftime('%d.%m. %H:%M', time.gmtime(WAL_START_TS + 3600))
     for nur_allein, nm in ((False, f"Großhalter {lo:.0f}–{hi:.0f} %"), (True, "Großhalter allein")):
         res, ohne, raus = wal_vergleich(trades, holder, nur_allein)

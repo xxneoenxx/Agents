@@ -133,5 +133,17 @@ class HolderLogTest(unittest.TestCase):
         self.assertEqual((ohne, raus), (1, 0))
 
 
+    def test_variante_allein_lp_gesperrt(self):
+        t0 = hl.ALLEIN_LP_START_TS + 100
+        trades = [trade("a", "M1", t0, 0.2), trade("b", "M2", t0 + 10, -1.0), trade("c", "M3", t0 + 20, 0.1),
+                  trade("d", "M4", hl.ALLEIN_LP_START_TS - 50, 0.4)]
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 70.0, "top10_pct": 75.0, "risks": []}],
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 80.0, "top10_pct": 81.0, "risks": [hl.LP_OFFEN]}],
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 31.0, "top10_pct": 75.0, "risks": []}],  # Rest 44 %
+                  "M4": [{"mint": "M4", "ts": hl.ALLEIN_LP_START_TS - 50, "top1_pct": 60.0, "top10_pct": 61.0}]}
+        self.assertEqual(hl.allein_lp(trades, holder), [0.2])
+        self.assertIn(-1.0, hl.allein(trades, holder))                    # „allein“ zählt M2 (LP offen) weiter mit
+
+
 if __name__ == "__main__":
     unittest.main()
