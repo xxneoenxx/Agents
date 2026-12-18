@@ -1054,3 +1054,11 @@ Regeln, vorab festgelegt:
 - **Danach:** Das Restguthaben bleibt auf dem Test-Wallet, bis der Nutzer sagt, was damit passieren soll.
 Technik: echt.py mit `--strategie grosshalter --holder auto/holder.jsonl --einsatz 10 --plaetze 4 --stopp 28`
 (mit Tests). Die bisherige Fomo-Strategie von echt.py bleibt unverändert, wird aber nicht benutzt.
+
+Ergänzung 18.12.2026 14:09 UTC (Echt-Test am Abend): Der Nutzer hat entschieden, den Echt-Test heute **nicht** zu
+starten (Möglichkeit C: weiter nur auf Papier). Anlass: Nach dem Einblick um 15 Uhr lag „Großhalter 20–90 %“ seit 12 Uhr
+bei −41 € (27 Trades) und erfüllte die dritte Bedingung nicht mehr (untere Spanne −1 %); der Trockenlauf 13:07–14:52 Uhr
+hätte bei 10 € je Trade −43 € ergeben (Abbruchgrenze nach etwa einer Stunde). Es wurde kein Geld eingezahlt und nichts
+gesendet. Die vorab festgelegten Regeln für den Echt-Test (Nachtrag 12:03 UTC) bleiben für einen späteren Termin
+gültig; neuer Start nur, wenn die Regel wieder alle drei Bedingungen erfüllt und der Nutzer es ausdrücklich will.
+Der Trockenlauf läuft bis 16:45 Uhr zu Ende und wird dann nicht neu gestartet.
