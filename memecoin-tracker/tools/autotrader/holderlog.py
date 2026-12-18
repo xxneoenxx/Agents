@@ -44,6 +44,14 @@ LP_OFFEN = "Large Amount of LP Unlocked"
 # Vergleich mit fest50/nachziehen läuft auf denselben Trades.
 WAL_START_TS = 1797488100  # 17.12.2026 06:15 UTC
 WAL_REGELN = ("fest50", "fest50+wal", "nachziehen", "nachziehen+wal")
+# Zusatzvarianten „Großhalter mit Rug-Sperre, Ausstieg nach LP“ (Nachtrag 18.12.2026 06:19 UTC, Nutzerwunsch: weiter
+# Fokus auf die Großhalter-Regel): wie „Großhalter 20–90 %“ bzw. „Großhalter allein“, aber
+#  - Rug-Sperre: kein Kauf, wenn die Liquidität nicht nachweislich gesperrt ist (offen oder unbekannt) und beim Einstieg
+#    mindestens RUG_LIQ_USD beträgt (Muster: hohe Liquidität, die der Ersteller jederzeit abziehen kann);
+#  - Ausstieg nach LP: Liquidität nicht gesperrt (bekannt offen) -> nachziehen, sonst (gesperrt oder unbekannt) -> fest50.
+# Nur Trades ab dem eigenen Start.
+PLUS_START_TS = 1797577200  # 18.12.2026 07:00 UTC
+RUG_LIQ_USD = 20000.0
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
 # erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
@@ -382,6 +390,35 @@ def allein_lp(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any
             if ist_allein(h) and lp_gesperrt(h) is True and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
+def rug_muster(r: Dict[str, Any], h: Dict[str, Any]) -> bool:
+    """Liquidität nicht nachweislich gesperrt und beim Einstieg mindestens RUG_LIQ_USD."""
+    return lp_gesperrt(h) is not True and (r.get("liq") or 0) >= RUG_LIQ_USD
+
+
+def ausstieg_nach_lp(h: Dict[str, Any]) -> str:
+    """Bekannt offene Liquidität -> nachziehen, gesperrt oder unbekannt -> fest50."""
+    return "nachziehen" if lp_gesperrt(h) is False else "fest50"
+
+
+def plus(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], nur_allein: bool = False) -> List[float]:
+    """Zusatzvariante „Großhalter (allein) mit Rug-Sperre, Ausstieg nach LP“ ab ihrem eigenen Start."""
+    lo, hi = VARIANTE_BEREICH
+    out: List[float] = []
+    for r, h in zuordnen_trades(trades, holder, PLUS_START_TS):
+        if h is None or not lo < h["top1_pct"] <= hi or (nur_allein and not ist_allein(h)) or rug_muster(r, h):
+            continue
+        ret = (r["pol"].get(ausstieg_nach_lp(h)) or {}).get("ret")
+        if ret is not None:
+            out.append(ret)
+    return out
+
+
+def rug_muster_info(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]):
+    """Nur Information: alle gemessenen Migriert-Trades ab PLUS_START_TS mit Rug-Muster (fest50)."""
+    return [r["pol"]["fest50"]["ret"] for r, h in zuordnen_trades(trades, holder, PLUS_START_TS)
+            if h is not None and rug_muster(r, h)]
+
+
 def wal_vergleich(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], nur_allein: bool = False):
     """Großhalter-Trades ab WAL_START_TS mit Wal-Beobachtung: Ergebnis je Regel auf denselben Trades, Anzahl der
     Großhalter-Trades ohne Wal-Beobachtung und wie oft der größte Halter mindestens 20 % abgegeben hat."""
@@ -452,6 +489,14 @@ def auswerten(folder: str, ab: float) -> None:
                                    for pol, xs in res.items() if xs)
             print(f"    gleiche Trades: {vergleich} | größter Halter gab ≥20 % ab: {raus}"
                   + (f" | ohne Wal-Beobachtung: {ohne}" if ohne else ""))
+    start = time.strftime('%d.%m. %H:%M', time.gmtime(PLUS_START_TS + 3600))
+    for nur_allein, nm in ((False, f"Großhalter {lo:.0f}–{hi:.0f} %"), (True, "Großhalter allein")):
+        variant_line(f"Zusatzvariante {nm} mit Rug-Sperre, Ausstieg nach LP (ab {start} Uhr)",
+                     plus(trades, holder, nur_allein))
+    xs = rug_muster_info(trades, holder)
+    if xs:
+        print(f"    Rug-Muster (LP nicht gesperrt, Liquidität ≥{RUG_LIQ_USD / 1000:.0f}k $), alle gemessenen Migriert ab "
+              f"{start} Uhr: {len(xs)} Tr., Totalverlust {sum(x <= -0.99 for x in xs)}, Summe {15 * sum(xs):+.0f} €")
 
 
 def variant_line(name: str, xs: List[float]) -> None:

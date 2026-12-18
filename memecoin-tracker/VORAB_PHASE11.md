@@ -996,3 +996,38 @@ Ergänzung 17.12. 20:46 UTC (Technik, Wallet-Beobachtung): Zweite Störung von g
 etwa 18:25–20:25 UTC (KOL-Runden bis 14 statt 4,5 Minuten, schnelle Fomo-Beobachtung ~110 statt 34 Sekunden). Seit etwa
 20:30 UTC wieder normal. Wie bei der ersten Störung: KOL-Quellen stiegen in dieser Zeit später ein; Migriert,
 Großhalter-Messung und Auto-Trader waren nicht betroffen. An den Regeln ändert sich nichts.
+
+### Nachtrag 18.12.2026 06:19 UTC: Großhalter mit Rug-Sperre und Ausstieg nach LP (Nutzerwunsch: weiter Fokus Großhalter)
+
+Zwei neue Zusatzvarianten. Sie zählen erst ab **18.12. 07:00 UTC** (8 Uhr deutscher Zeit). Alle bisherigen
+Großhalter-Varianten bleiben unverändert und werden weiter gezählt.
+Regeln (beide Varianten gleich, einmal auf „Großhalter 20–90 %“, einmal auf „Großhalter allein“):
+1. **Rug-Sperre:** kein Kauf, wenn die Liquidität nicht nachweislich gesperrt ist (Rugcheck-Hinweis „Large Amount of LP
+   Unlocked“, Blockchain-Messung „nicht gesperrt“ oder unbekannt) und die Liquidität beim Einstieg (DexScreener, wie
+   beim Signal) mindestens 20.000 $ beträgt.
+2. **Ausstieg nach LP:** Liquidität bekannt offen → nachziehen; gesperrt oder unbekannt → fest50.
+Zählweise wie bisher (jeder Coin einmal je 2 h, „verdächtige“ Trades ausgeschlossen, Messung höchstens 90 s vom
+Einstieg). Bedingungen: ≥40 Trades, Ø>0, untere Spanne >0. Urteil frühestens am 23.12. Zusätzlich (nur Information)
+zeigt holderlog ab demselben Start, wie viele gemessene Migriert-Trades das Rug-Muster hatten und was sie brachten.
+Es wird nur ausgewertet; der Auto-Trader und seine Regeln ändern sich nicht (fest50 und nachziehen laufen schon für
+jeden Trade mit).
+Grundlage (nachträglich angesehen, deshalb nur Anlass, kein Beweis), alle gemessenen Migriert-Trades seit 14.12.
+11:20 UTC, fest50, 15 € je Trade:
+- Rug-Muster (LP nicht gesperrt, Liquidität ≥20k $): Großhalter 20–90 % 5 Tr., 5 Totalverluste (−75 €; je einer am
+  14.12. und 17.12. früh, drei am 17./18.12.; größter Halter genau 30,0/40,0/50,0 %, Liquidität 38–40k $, was nach
+  einem Skript aussieht). Ohne Großhalter (≤20 %) 393 Tr., 246 Totalverluste (63 %), −3.556 € – das ist die größte
+  einzelne Verlustquelle der Quelle Migriert. Zum Vergleich LP nicht gesperrt, Liquidität <20k $: Großhalter
+  203 Tr., 17 % Totalverluste; ohne Großhalter 1.681 Tr., 27 %. Mechanismus: Nur ungesperrte Liquidität kann abgezogen
+  werden, und hohe Liquidität lässt den Coin für Filter (auch unsere Mindestliquidität) sicher aussehen.
+- Ausstieg nach LP (Großhalter 20–90 % ohne Rug-Muster), fest50 / nachziehen / nach LP:
+  14.12. 11:20–16.12. 06:00 UTC: +245 / +450 / +414 €; 16.12. 06:00–17.12. 05:00 UTC: +89 / +117 / +150 €;
+  17.12. 05:00–18.12. 06:15 UTC: +234 / +108 / +259 €. Nach LP war in zwei Zeiträumen am besten und im ersten
+  zweitbester. Coins mit offener Liquidität (fast alle „allein“, meist Pools ohne Plattform) lagen in allen drei
+  Zeiträumen mit nachziehen vorn (+287/+163/+134 € gegen fest50 +117/+102/+109 €). 57 % erreichten +50 %, im Median nach
+  278 s; Rugs kamen 135–556 s nach dem Kauf, meist bei Höchstständen von +13 bis +53 %. Coins mit gesperrter Liquidität
+  (echte Pump.Fun-Migrationen) und Großhalter laufen seltener weit; dort war fest50 zuletzt klar besser (17.12./18.12.
+  +55 € gegen −66 € bei „nicht allein“).
+Nicht eingebaut, weil nicht stabil: Tageszeit. 16.–18.12. war 8–18 Uhr klar besser als die Nacht (+338 € gegen −75 €),
+14.–16.12. waren die Nächte aber im Plus und der Tag des 14.12. im Minus.
+Mit diesen zwei gibt es elf Großhalter-Zeilen mit Bedingungen (20–90 %; allein fest50 und nachziehen; allein LP
+gesperrt fest50 und nachziehen; Wal-Ausstieg vier Zeilen; die zwei neuen). Das wird in der Schlussauswertung genannt.

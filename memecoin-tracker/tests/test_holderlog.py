@@ -271,6 +271,39 @@ class HolderLogTest(unittest.TestCase):
                           "risks": None, "lp_gesperrt_rpc": None}]}
         self.assertEqual(hl.allein_lp(trades, holder), [0.2])
 
+    def test_rug_sperre_und_ausstieg_nach_lp(self):
+        t0 = hl.PLUS_START_TS + 100
+
+        def tr(i, mint, ts, f50, nz, liq):
+            r = trade(i, mint, ts, f50)
+            r["pol"]["nachziehen"] = {"ret": nz, "exits": [[900, nz, 1.0, 0.1 * (1 + nz)]]}
+            r["liq"] = liq
+            return r
+
+        def h(mint, ts, top1, top10, **kw):
+            return [{"mint": mint, "ts": ts, "top1_pct": top1, "top10_pct": top10, "holders": 50, **kw}]
+        trades = [tr("a", "M1", t0, 0.5, 1.2, 9000),                 # LP offen, allein -> nachziehen
+                  tr("b", "M2", t0 + 10, 0.5, -0.3, 9000),           # LP gesperrt, allein -> fest50
+                  tr("c", "M3", t0 + 20, -1.0, -1.0, 40000),         # LP offen, Liquidität 40k -> Rug-Sperre
+                  tr("d", "M4", t0 + 30, 0.2, 0.4, 40000),           # LP gesperrt, 40k -> zählt (fest50)
+                  tr("e", "M5", t0 + 40, 0.1, 0.6, 9000),            # LP unbekannt -> fest50
+                  tr("f", "M6", t0 + 50, 0.3, -0.2, 9000),           # LP gesperrt, nicht allein -> fest50
+                  tr("g", "M7", t0 + 60, -0.5, 0.9, 30000),          # LP unbekannt, 30k -> Rug-Sperre
+                  tr("h", "M8", hl.PLUS_START_TS - 50, 0.5, 0.9, 9000)]  # vor dem Start
+        holder = {"M1": h("M1", t0, 80.0, 81.0, risks=[hl.LP_OFFEN]),
+                  "M2": h("M2", t0 + 10, 60.0, 62.0, risks=[]),
+                  "M3": h("M3", t0 + 20, 30.0, 33.0, risks=[hl.LP_OFFEN]),
+                  "M4": h("M4", t0 + 30, 30.0, 33.0, risks=None, lp_gesperrt_rpc=True),
+                  "M5": h("M5", t0 + 40, 70.0, 72.0, risks=None, lp_gesperrt_rpc=None),
+                  "M6": h("M6", t0 + 50, 31.0, 75.0, risks=[]),
+                  "M7": h("M7", t0 + 60, 70.0, 71.0, risks=None),
+                  "M8": h("M8", hl.PLUS_START_TS - 50, 80.0, 81.0, risks=[hl.LP_OFFEN])}
+        self.assertEqual(sorted(hl.plus(trades, holder)), sorted([1.2, 0.5, 0.2, 0.1, 0.3]))
+        self.assertEqual(sorted(hl.plus(trades, holder, nur_allein=True)), sorted([1.2, 0.5, 0.2, 0.1]))
+        self.assertEqual(sorted(hl.rug_muster_info(trades, holder)), [-1.0, -0.5])
+        self.assertEqual(hl.ausstieg_nach_lp(holder["M1"][0]), "nachziehen")
+        self.assertEqual(hl.ausstieg_nach_lp(holder["M5"][0]), "fest50")
+
 
 if __name__ == "__main__":
     unittest.main()
