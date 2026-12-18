@@ -12,6 +12,14 @@ Regeln (wie Papier-Quelle fomo/fomo-konsens/fomo-neu/fomo-schnell, Ausstieg "nac
   - Ab --bis: alles verkaufen
 Kurs für den Ausstieg: DexScreener (Jupiter als Ersatz). Kauf/Verkauf: Jupiter-Swap, signiert hier, gesendet über RPC.
 
+Strategie "grosshalter" (Nutzerwunsch 18.12.2026, Abendtest mit 40 €, Nachtrag in VORAB_PHASE11.md):
+  - Kandidaten: nur Quelle migriert (gleiche Auswahl wie der Papier-Auto-Trader)
+  - Kauf nur, wenn die laufende Großhalter-Messung (holderlog, --holder) für den Coin vorliegt (höchstens 30 s warten),
+    der größte Halter ohne Pool über 20 % und höchstens 90 % besitzt und kein Rug-Muster vorliegt (Liquidität nicht
+    nachweislich gesperrt und ≥ 20.000 $) – also Zusatzvariante „Großhalter 20–90 %“ plus Rug-Sperre
+  - Ausstieg fest50 (alles bei +50 %, Notbremse −25 %, spätestens nach 10 min)
+  - Einsatz --einsatz €, höchstens --plaetze Positionen; Honeypot-Schutz (mint_danger) und Abbruchgrenze wie oben
+
   python3 echt.py ORDNER handeln --wallet KEY.json --kol K --papiertest P --schnell F --bis TS --kauf-bis TS [--trocken]
   python3 echt.py ORDNER status --wallet KEY.json
   python3 echt.py ORDNER testtausch --wallet KEY.json        (0,002 SOL → USDC → SOL, prüft Signieren/Senden)
@@ -33,6 +41,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from autotrader import EUR_USD, MAX_IMPACT, MIN_LIQ, MIN_USD, POLICIES, SOL, Trader, decide  # noqa: E402
+import holderlog as hl  # noqa: E402
 
 RPC = "https://api.mainnet-beta.solana.com"
 JUP = "https://lite-api.jup.ag"
@@ -47,6 +56,8 @@ SLIP_BUY, SLIP_SELL, SLIP_SELL_MAX = 1000, 2500, 5000
 PRIO_MAX_LAMPORTS = 300_000
 POLICY = POLICIES["nachziehen"]
 LOCK_S = 7200
+GH_WARTEN_S = 30               # Strategie grosshalter: so lange auf die Messung von holderlog warten
+GH_HALTEN_S = 900              # Messungen so lange im Speicher halten
 
 
 def http_json(url: str, body: Optional[Dict[str, Any]] = None, timeout: float = 20) -> Any:
@@ -240,6 +251,17 @@ class Echt:
         self.cands = Trader(ta)
         self.sol_usd = 0.0
         self.sol_ts = 0.0
+        self.strategie = getattr(a, "strategie", None) or "fomo"
+        self.policy = POLICIES["fest50"] if self.strategie == "grosshalter" else POLICY
+        self.stake_eur = getattr(a, "einsatz", None) or STAKE_EUR
+        self.max_open = getattr(a, "plaetze", None) or MAX_OPEN
+        self.holder_f = getattr(a, "holder", None)
+        self.holder_off = 0
+        self.holder: Dict[str, List[Dict[str, Any]]] = {}
+        self.wartend: Dict[str, Tuple[Dict[str, Any], float]] = {}
+        # Trockenlauf mit angenommenem Guthaben (z. B. vor der Einzahlung), es wird nichts gesendet
+        sim = getattr(a, "trocken_sol", 0) if getattr(a, "trocken", False) else 0
+        self.sim_lam: Optional[int] = int(sim * 1e9) if sim else None
 
     # ------------------------------------------------------------ Hilfen
     def save(self) -> None:
@@ -261,8 +283,11 @@ class Echt:
                 self.sol_usd, self.sol_ts = p["usd"], time.time()
         return self.sol_usd
 
+    def lamports(self) -> int:
+        return self.sim_lam if self.sim_lam is not None else self.chain.balance(self.wallet.pubkey)
+
     def equity_eur(self, prices: Dict[str, float]) -> float:
-        sol = self.chain.balance(self.wallet.pubkey) / 1e9
+        sol = self.lamports() / 1e9
         usd = sol * self.sol_price()
         for pos in self.state["open"].values():
             px = prices.get(pos["mint"])
@@ -294,8 +319,54 @@ class Echt:
             return f"Token-2022-Sonderfunktion {sorted(ext & bad)}"
         return None
 
-    def maybe_buy(self, c: Dict[str, Any], now: float, prices: Dict[str, float]) -> None:
-        if c["src"] not in FOMO_SRC or len(self.state["open"]) >= MAX_OPEN or now >= self.a.kauf_bis:
+    def holder_lesen(self) -> None:
+        """Neue Zeilen der laufenden Großhalter-Messung (holderlog) einlesen; alte Messungen vergessen."""
+        if not self.holder_f or not os.path.exists(self.holder_f):
+            return
+        size = os.path.getsize(self.holder_f)
+        if size < self.holder_off:                        # Datei neu angelegt
+            self.holder_off = 0
+        if size > self.holder_off:
+            with open(self.holder_f, "rb") as f:
+                f.seek(self.holder_off)
+                data = f.read()
+            cut = data.rfind(b"\n") + 1
+            self.holder_off += cut
+            grenze = time.time() - GH_HALTEN_S
+            for line in data[:cut].splitlines():
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if rec.get("mint") and rec.get("ts", 0) >= grenze:
+                    self.holder.setdefault(rec["mint"], []).append(rec)
+        grenze = time.time() - GH_HALTEN_S
+        for m in [m for m, rs in self.holder.items() if rs[-1]["ts"] < grenze]:
+            del self.holder[m]
+
+    def gh_messung(self, c: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Messung zum Signal (höchstens MAX_VERZUG_S entfernt, wie in der Papier-Auswertung)."""
+        rs = [h for h in self.holder.get(c["mint"], []) if abs(h["ts"] - c["ts"]) <= hl.MAX_VERZUG_S]
+        return min(rs, key=lambda h: abs(h["ts"] - c["ts"])) if rs else None
+
+    @staticmethod
+    def gh_grund(h: Optional[Dict[str, Any]], liq: float) -> Optional[str]:
+        """Grund, warum die Strategie grosshalter nicht kauft (None = kaufen)."""
+        lo, hi = hl.VARIANTE_BEREICH
+        if h is None:
+            return "keine Großhalter-Messung"
+        if not hl.gemessen(h):
+            return "Großhalter-Messung leer oder fehlerhaft"
+        if not lo < h["top1_pct"] <= hi:
+            return f"größter Halter {h['top1_pct']:.1f} % (nicht 20–90 %)"
+        if hl.rug_muster({"liq": liq}, h):
+            return f"Rug-Muster: Liquidität nicht gesperrt und {liq:.0f} $"
+        return None
+
+    def maybe_buy(self, c: Dict[str, Any], now: float, prices: Dict[str, float],
+                  h: Optional[Dict[str, Any]] = None) -> None:
+        quelle_ok = c["src"] == "migriert" if self.strategie == "grosshalter" else c["src"] in FOMO_SRC
+        if not quelle_ok or len(self.state["open"]) >= self.max_open or now >= self.a.kauf_bis:
             return
         m = c["mint"]
         if self.state["lock"].get(m, 0) > now or any(p["mint"] == m for p in self.state["open"].values()):
@@ -309,14 +380,16 @@ class Echt:
             why = f"Liquidität {pr['liq']:.0f} $"
         elif c.get("tokens") is not None and c["tokens"] * pr["usd"] < MIN_USD:
             why = f"Kauf der Wallet nur {c['tokens'] * pr['usd']:.0f} $"
+        if not why and self.strategie == "grosshalter":
+            why = self.gh_grund(h, pr["liq"])
         if not why:
             why = self.mint_danger(m)
         eq = self.equity_eur(prices)
         if not why and eq < self.a.stopp:
             why = f"Konto {eq:.2f} € unter {self.a.stopp:.0f} € (Abbruchgrenze)"
-        bal = self.chain.balance(self.wallet.pubkey) / 1e9
+        bal = self.lamports() / 1e9
         sol_usd = self.sol_price()
-        stake = min(STAKE_EUR * EUR_USD / sol_usd if sol_usd else 0, bal - RESERVE_SOL)
+        stake = min(self.stake_eur * EUR_USD / sol_usd if sol_usd else 0, bal - RESERVE_SOL)
         if not why and stake * sol_usd / EUR_USD < MIN_STAKE_EUR:
             why = f"zu wenig Guthaben ({bal:.4f} SOL)"
         if why:
@@ -324,7 +397,14 @@ class Echt:
             return
         mid = dex_prices([m]).get(m) or pr["usd"]
         if self.a.trocken:
-            self.log(f"[trocken] würde kaufen {c['src']} {m[:8]} für {stake:.4f} SOL", mint=m)
+            try:                                   # Route prüfen wie beim echten Kauf, aber nichts senden
+                q = http_json(f"{JUP}/swap/v1/quote?inputMint={SOL}&outputMint={m}&amount={int(stake * 1e9)}"
+                              f"&slippageBps={SLIP_BUY}")
+                route = f"Route ok, Preis-Auswirkung {100 * float(q.get('priceImpactPct') or 0):.2f} %"
+            except Exception as exc:  # noqa: BLE001
+                route = f"keine Route ({exc})"
+            self.log(f"[trocken] würde kaufen {c['src']} {c.get('name')} {m[:8]} für {stake:.4f} SOL "
+                     f"(größter Halter {(h or {}).get('top1_pct')} %, {route})", mint=m)
             return
         lam = int(stake * 1e9)
         before = self.chain.balance(self.wallet.pubkey)
@@ -341,7 +421,8 @@ class Echt:
                                    "name": c.get("name"), "signal_ts": c["ts"], "entry_ts": time.time(),
                                    "mid_at_entry": mid, "raw": raw, "raw_start": raw, "decimals": dec,
                                    "sol_spent": spent, "sol_back": 0.0, "impact": impact, "buy_sig": res["sig"],
-                                   "st": {}, "sells": []}
+                                   "st": {}, "sells": [], "liq": pr["liq"],
+                                   "top1_pct": (h or {}).get("top1_pct"), "lp_gesperrt": hl.lp_gesperrt(h) if h else None}
         self.save()
         self.log(f"GEKAUFT {c['src']} {c.get('name')} {m[:8]}: {spent:.4f} SOL (inkl. Gebühren), "
                  f"Signal vor {time.time() - c['ts']:.0f} s", mint=m, sig=res["sig"], sol=spent)
@@ -385,7 +466,7 @@ class Echt:
     def close(self, pid: str, pos: Dict[str, Any], why: str) -> None:
         ret = pos["sol_back"] / pos["sol_spent"] - 1 if pos["sol_spent"] else None
         rec = {k: pos.get(k) for k in ("id", "mint", "src", "wallet", "name", "signal_ts", "entry_ts", "sol_spent",
-                                       "sol_back", "impact", "buy_sig", "sells")}
+                                       "sol_back", "impact", "buy_sig", "sells", "liq", "top1_pct", "lp_gesperrt")}
         rec.update({"close_ts": time.time(), "ret": ret, "why": why, "peak_r": pos["st"].get("peak")})
         self.trades_f.write(json.dumps(rec) + "\n")
         del self.state["open"][pid]
@@ -405,7 +486,7 @@ class Echt:
                     self.sell(pid, pos, 1.0, "kein Kurs")
                 continue
             r = px / pos["mid_at_entry"] - 1
-            frac = decide(POLICY, pos["st"], r, age)
+            frac = decide(self.policy, pos["st"], r, age)
             if frac > 0:
                 self.sell(pid, pos, frac, f"Regel bei {100 * r:+.0f} %")
 
@@ -417,8 +498,22 @@ class Echt:
         if missing:
             prices.update({m: v["usd"] for m, v in self.cands.jup.prices(missing).items()})
         self.step(time.time(), prices)
-        for c in self.cands.candidates(time.time()):
-            self.maybe_buy(c, time.time(), prices)
+        cands = self.cands.candidates(time.time())
+        if self.strategie == "grosshalter":
+            # Migriert-Signale warten auf die Messung von holderlog (meist schon da, höchstens GH_WARTEN_S)
+            self.holder_lesen()
+            for c in cands:
+                if c["src"] == "migriert" and c["mint"] not in self.wartend:
+                    self.wartend[c["mint"]] = (c, time.time())
+            for m, (c, seit) in list(self.wartend.items()):
+                h = self.gh_messung(c)
+                if h is None and time.time() - seit < GH_WARTEN_S:
+                    continue
+                del self.wartend[m]
+                self.maybe_buy(c, time.time(), prices, h=h)
+        else:
+            for c in cands:
+                self.maybe_buy(c, time.time(), prices)
         self.cands.save()
         if n % 20 == 0:
             self.save()
@@ -598,6 +693,12 @@ def main() -> None:
     ap.add_argument("--stopp", type=float, default=15.0)
     ap.add_argument("--minuten", type=float, default=115)
     ap.add_argument("--trocken", action="store_true")
+    ap.add_argument("--strategie", choices=["fomo", "grosshalter"], default="fomo")
+    ap.add_argument("--holder", help="holder.jsonl der laufenden Großhalter-Messung (Strategie grosshalter)")
+    ap.add_argument("--einsatz", type=float, default=STAKE_EUR, help="Einsatz je Trade in €")
+    ap.add_argument("--plaetze", type=int, default=MAX_OPEN, help="höchstens so viele offene Positionen")
+    ap.add_argument("--trocken-sol", dest="trocken_sol", type=float, default=0.0,
+                    help="nur mit --trocken: angenommenes Guthaben in SOL")
     ap.add_argument("--an")
     ap.add_argument("--als", choices=["usdc", "sol"], default="usdc")
     ap.add_argument("--simulieren", action="store_true")

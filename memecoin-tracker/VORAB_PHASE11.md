@@ -1031,3 +1031,26 @@ Nicht eingebaut, weil nicht stabil: Tageszeit. 16.–18.12. war 8–18 Uhr klar 
 14.–16.12. waren die Nächte aber im Plus und der Tag des 14.12. im Minus.
 Mit diesen zwei gibt es elf Großhalter-Zeilen mit Bedingungen (20–90 %; allein fest50 und nachziehen; allein LP
 gesperrt fest50 und nachziehen; Wal-Ausstieg vier Zeilen; die zwei neuen). Das wird in der Schlussauswertung genannt.
+
+### Nachtrag 18.12.2026 12:05 UTC: Echt-Test am Abend mit der Großhalter-Regel (Nutzerwunsch)
+
+Der Nutzer möchte die Regel heute Abend mit echtem Geld ausprobieren, vor allem um Praxiserfahrung zu sammeln.
+Echtes Geld wird erst eingesetzt, wenn er die Einzahlung gemacht und im Chat „Start“ geschrieben hat. Bis dahin läuft
+nur ein Trockenlauf (alles wie echt, aber nichts wird gesendet).
+Regeln, vorab festgelegt:
+- **Zeit:** frühestens ab 17:00 Uhr deutscher Zeit (16:00 UTC). Kein neuer Kauf nach 23:50 Uhr. Um 24:00 Uhr
+  (23:00 UTC) wird alles verkauft.
+- **Geld:** 40 € auf dem bekannten Test-Wallet (4LPY…5dh). 4 Plätze à 10 € (der letzte etwas weniger wegen der
+  Reserve von 0,012 SOL für Gebühren). Kein neuer Kauf, wenn Guthaben plus offene Positionen unter 28 € liegen.
+- **Auswahl:** Zusatzvariante „Großhalter 20–90 %“ (Quelle migriert, größter Halter ohne Pool über 20 % und höchstens
+  90 %, Messung der laufenden Großhalter-Messung, höchstens 90 s vom Signal, höchstens 30 s warten) mit Rug-Sperre
+  (kein Kauf bei nicht nachweislich gesperrter Liquidität ab 20.000 $). Jeder Coin höchstens einmal in 2 Stunden.
+- **Schutz:** kein Kauf, wenn der Ersteller Bestände einfrieren oder nachdrucken kann oder der Coin Token-2022-
+  Sonderfunktionen hat (seit dem Honeypot-Verlust am 14.12.); Pool ≥ 3.000 $.
+- **Ausstieg:** fest50 (alles bei +50 %, Notbremse −25 %, spätestens nach 10 min), Kurs von DexScreener.
+- **Vergleich:** Jeder echte Trade wird mit dem Papier-Trade desselben Coins (fest50) verglichen. Gemeldet werden
+  Einsatz, Ergebnis in €, Gebühren und der Unterschied zum Papier. Der Abend ist kein Urteil über die Regel (zu wenige
+  Trades); das Urteil bleibt beim 23.12.
+- **Danach:** Das Restguthaben bleibt auf dem Test-Wallet, bis der Nutzer sagt, was damit passieren soll.
+Technik: echt.py mit `--strategie grosshalter --holder auto/holder.jsonl --einsatz 10 --plaetze 4 --stopp 28`
+(mit Tests). Die bisherige Fomo-Strategie von echt.py bleibt unverändert, wird aber nicht benutzt.

@@ -156,5 +156,86 @@ class EchtTest(unittest.TestCase):
         self.assertEqual(self.swaps, [])
 
 
+class GrosshalterTest(unittest.TestCase):
+    """Strategie grosshalter (Abendtest 18.12.): nur migriert, Messung von holderlog, 20–90 %, Rug-Sperre, fest50."""
+    cand = EchtTest.cand
+    tearDown = EchtTest.tearDown
+
+    def setUp(self):
+        EchtTest.setUp(self)
+        self.holder_f = os.path.join(self.d.name, "holder.jsonl")
+        open(self.holder_f, "w").close()
+        self.a.strategie, self.a.holder, self.a.einsatz, self.a.plaetze = "grosshalter", self.holder_f, 10.0, 4
+        self.e = echt.Echt(self.a, chain=self.chain, wallet=FakeWallet())
+        self.e.cands.jup = FakeJup()
+        self.chain.lam = int(1.0 * 1e9)
+
+    def messung(self, mint, top1, risks=(), ts=None, **kw):
+        rec = {"mint": mint, "ts": ts or time.time() - 18, "top1_pct": top1, "top10_pct": top1 + 2, "holders": 80,
+               "risks": None if risks is None else list(risks), **kw}
+        with open(self.holder_f, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+
+    def logs(self):
+        return " ".join(json.loads(l)["msg"] for l in open(os.path.join(self.a.folder, "log.jsonl")))
+
+    def run_round(self, cands):
+        self.e.cands.candidates = lambda now: cands
+        self.e.cands.save = lambda: None
+        self.e.loop_once(1)
+
+    def test_buys_only_migriert_with_grosshalter_20_bis_90(self):
+        self.messung("A", 45.0)
+        self.messung("B", 12.0)
+        self.messung("C", 95.0)
+        self.messung("D", 60.0, ts=time.time() - 400)                        # Messung zu alt (> 90 s)
+        self.run_round([self.cand("migriert", m) for m in "ABCD"] + [self.cand("fomo", "E")])
+        self.assertEqual([p["mint"] for p in self.e.state["open"].values()], ["A"])
+        self.assertEqual(self.e.state["open"][next(iter(self.e.state["open"]))]["top1_pct"], 45.0)
+        self.assertIn("D", self.e.wartend)                                    # wartet noch auf eine Messung
+        logs = self.logs()
+        self.assertIn("größter Halter 12.0 %", logs)
+        self.assertIn("größter Halter 95.0 %", logs)
+
+    def test_waits_for_measurement_then_skips(self):
+        self.run_round([self.cand("migriert", "A")])
+        self.assertEqual(self.swaps, [])
+        self.assertIn("A", self.e.wartend)
+        self.messung("A", 50.0)                                               # Messung kommt eine Runde später
+        self.run_round([])
+        self.assertEqual(len(self.swaps), 1)
+        self.e.wartend["Z"] = (self.cand("migriert", "Z"), time.time() - echt.GH_WARTEN_S - 1)
+        self.run_round([])
+        self.assertNotIn("Z", self.e.wartend)
+        self.assertIn("keine Großhalter-Messung", self.logs())
+
+    def test_rug_sperre(self):
+        self.e.cands.jup = FakeJup(liq=40000.0)
+        self.messung("A", 30.0, risks=[echt.hl.LP_OFFEN])                     # LP offen + 40k → gesperrt
+        self.messung("B", 30.0, risks=[])                                     # LP gesperrt + 40k → kaufen
+        self.messung("C", 30.0, risks=None)                                   # LP unbekannt + 40k → gesperrt
+        self.run_round([self.cand("migriert", m) for m in "ABC"])
+        self.assertEqual([p["mint"] for p in self.e.state["open"].values()], ["B"])
+        self.assertIn("Rug-Muster", self.logs())
+
+    def test_four_places_ten_euro_and_fest50(self):
+        for m in "ABCDE":
+            self.messung(m, 70.0)
+        self.run_round([self.cand("migriert", m) for m in "ABCDE"])
+        self.assertEqual(len(self.e.state["open"]), 4)
+        self.assertAlmostEqual(self.swaps[0][2] / 1e9, 10 * echt.EUR_USD / 150.0, places=6)
+        pos = next(iter(self.e.state["open"].values()))
+        pos["mid_at_entry"] = 1.0
+        self.e.step(time.time(), {pos["mint"]: 1.55})                         # +55 % → fest50 verkauft alles
+        self.assertEqual(len(self.e.state["open"]), 3)
+        self.assertEqual(self.e.policy, echt.POLICIES["fest50"])
+
+    def test_freezable_coin_never_bought(self):
+        self.chain.freeze.add("A")
+        self.messung("A", 50.0)
+        self.run_round([self.cand("migriert", "A")])
+        self.assertEqual(self.swaps, [])
+
+
 if __name__ == "__main__":
     unittest.main()
