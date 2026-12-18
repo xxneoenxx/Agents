@@ -249,6 +249,9 @@ class Echt:
         ta = argparse.Namespace(folder=os.path.join(a.folder, "kandidaten"), kol=a.kol, papiertest=a.papiertest,
                                 vorauswahl=None, alle=False, schnell=a.schnell)
         self.cands = Trader(ta)
+        # Nur neue Signale lesen: alte Lese-Stellen (z. B. vom 14.12.) würden Gigabytes der Papiertest-Beobachtungen
+        # nachlesen – am 18.12. brach der Trockenlauf daran mit Speichermangel ab. Ältere Signale zählen ohnehin nicht.
+        self.cands.state["offsets"] = {}
         self.sol_usd = 0.0
         self.sol_ts = 0.0
         self.strategie = getattr(a, "strategie", None) or "fomo"
@@ -472,7 +475,8 @@ class Echt:
         del self.state["open"][pid]
         self.save()
         self.log(f"ZU {pos['mint'][:8]}: {pos['sol_spent']:.4f} → {pos['sol_back']:.4f} SOL "
-                 f"({100 * ret:+.1f} %)" if ret is not None else f"ZU {pos['mint'][:8]}", mint=pos["mint"], ret=ret)
+                 f"({100 * ret:+.1f} %)" if ret is not None else f"ZU {pos['mint'][:8]}", mint=pos["mint"], ret=ret,
+                 sol_spent=pos["sol_spent"], sol_back=pos["sol_back"])
 
     def step(self, now: float, prices: Dict[str, float]) -> None:
         for pid, pos in list(self.state["open"].items()):

@@ -150,6 +150,12 @@ class EchtTest(unittest.TestCase):
         logs = open(os.path.join(self.a.folder, "log.jsonl")).read()
         self.assertIn("einfrieren", logs)
 
+    def test_old_read_offsets_are_dropped(self):
+        st = os.path.join(self.a.folder, "kandidaten", "state.json")
+        json.dump({"offsets": {"obs": 5, "hold": 7}, "open": {}, "lock": {}, "recent": {}}, open(st, "w"))
+        e = echt.Echt(self.a, chain=self.chain, wallet=FakeWallet())
+        self.assertEqual(e.cands.state["offsets"], {})
+
     def test_no_buy_after_buy_deadline(self):
         self.a.kauf_bis = time.time() - 1
         self.e.maybe_buy(self.cand("fomo", "A"), time.time(), {})
