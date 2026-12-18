@@ -1032,7 +1032,7 @@ Nicht eingebaut, weil nicht stabil: Tageszeit. 16.–18.12. war 8–18 Uhr klar 
 Mit diesen zwei gibt es elf Großhalter-Zeilen mit Bedingungen (20–90 %; allein fest50 und nachziehen; allein LP
 gesperrt fest50 und nachziehen; Wal-Ausstieg vier Zeilen; die zwei neuen). Das wird in der Schlussauswertung genannt.
 
-### Nachtrag 18.12.2026 12:05 UTC: Echt-Test am Abend mit der Großhalter-Regel (Nutzerwunsch)
+### Nachtrag 18.12.2026 12:03 UTC: Echt-Test am Abend mit der Großhalter-Regel (Nutzerwunsch)
 
 Der Nutzer möchte die Regel heute Abend mit echtem Geld ausprobieren, vor allem um Praxiserfahrung zu sammeln.
 Echtes Geld wird erst eingesetzt, wenn er die Einzahlung gemacht und im Chat „Start“ geschrieben hat. Bis dahin läuft
