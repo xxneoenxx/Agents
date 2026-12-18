@@ -1,0 +1,157 @@
+{
+  "_kommentar": "Nach config.json kopieren und anpassen. Nicht eingetragene Werte behalten ihren Standard. Schlüssel mit _ werden ignoriert.",
+  "chains": [
+    "solana",
+    "base",
+    "bsc",
+    "monad"
+  ],
+  "filters": {
+    "min_liquidity_usd": 10000,
+    "min_mcap_usd": 20000,
+    "max_mcap_usd": 50000000,
+    "min_age_minutes": 15,
+    "max_age_hours": 168,
+    "min_volume_h1_usd": 5000,
+    "min_txns_h1": 40,
+    "include_bonding_curve": false
+  },
+  "gecko_new_pool_chains": [
+    "solana"
+  ],
+  "max_safety_checks": 30,
+  "safety": {
+    "max_tax_pct": 10,
+    "warn_tax_pct": 5,
+    "min_lp_locked_pct": 90,
+    "danger_lp_locked_pct": 50,
+    "max_single_holder_pct": 10,
+    "danger_single_holder_pct": 20,
+    "max_top10_pct": 30,
+    "danger_top10_pct": 45,
+    "danger_insider_pct": 20,
+    "_flach": "Verdächtig gleichmäßige Verteilung (größter Wallet < flat_max_top1_pct UND Top-10 < flat_max_top10_pct, Market Cap < flat_max_mcap_usd) gilt als Gefahr: typisch für Betreiber, die ihren Bestand auf viele Wallets verteilen. null schaltet die Prüfung ab.",
+    "flat_max_top1_pct": 2.0,
+    "flat_max_top10_pct": 15.0,
+    "flat_max_mcap_usd": 1000000,
+    "_warnzeichen": "Rug-Warnzeichen (nur Hinweis, kein Verbot): mehr als warn_buys_per_buyer Käufe pro Käufer in 1 h, Käuferanteil über warn_buyer_share, 1h-Volumen über warn_turnover_liq × Liquidität, jünger als warn_age_minutes.",
+    "warn_buys_per_buyer": 2.8,
+    "warn_buyer_share": 0.6,
+    "warn_turnover_liq": 4.0,
+    "warn_age_minutes": 120,
+    "min_holders": 150,
+    "young_minutes": 60,
+    "thin_liquidity_usd": 15000,
+    "min_liq_mcap_ratio": 0.03,
+    "wash_volume_liq_ratio": 60
+  },
+  "attention": {
+    "_kommentar": "Kaufsignale nur für Coins mit echter Aufmerksamkeit (Holder, verschiedene Käufer, echtes Volumen).",
+    "hard_min_holders": 150,
+    "min_holders": 1000,
+    "min_holders_strong": 1500,
+    "min_buyers_h1": 100,
+    "min_buyers_h1_strong": 400,
+    "min_volume_h24_usd": 100000,
+    "min_volume_h24_strong_usd": 300000,
+    "min_usd_per_buyer": 25,
+    "min_score": 50,
+    "min_score_strong": 70
+  },
+  "signals": {
+    "_kommentar": "Stand Papiertest 03.12.2026, Strategie v4 (siehe PAPIERTEST.md). min_age_minutes: jüngere Coins bekommen kein Kaufsignal. overheated_h1_pct / dumping_m5_pct: kein Kaufsignal über +x % in 1h bzw. unter y % in 5 min. market: Marktampel – fällt der Median der etablierten Coins unter red_below_h1_pct % pro Stunde, gibt es keine Kaufsignale. min_liquidity_usd: Kaufsignal erst ab dieser Liquidität.",
+    "strong": {
+      "momentum": 75,
+      "safety": 80
+    },
+    "buy": {
+      "momentum": 70,
+      "safety": 65
+    },
+    "watch": {
+      "momentum": 45,
+      "safety": 50
+    },
+    "overheated_h1_pct": 100,
+    "dumping_m5_pct": -5,
+    "min_age_minutes": 60,
+    "min_age_minutes_strong": 180,
+    "min_liquidity_usd": 25000,
+    "max_token_tax_pct": 2,
+    "market": {
+      "red_below_h1_pct": -2,
+      "green_from_h1_pct": 0,
+      "min_age_minutes": 60,
+      "min_liquidity_usd": 10000,
+      "min_markets": 15
+    }
+  },
+  "trade_plan": {
+    "_kommentar": "Handelsplan für Kaufsignale: Startbudget, Einsatz pro Trade, höchstens so viele Trades gleichzeitig, Kursziel take_profit_pct (bei +50 % verkaufen und Push „Ziel erreicht“, null = kein Ziel), Stop-Loss als Notbremse, spätestens nach max_hold_minutes verkaufen. max_entry_delay_seconds: später nicht mehr einsteigen. exit_alerts: Push/Telegram auch bei Notbremse, Rug-Alarm (Liquidität fällt seit dem Signal um rug_alert_liq_drop_pct %) und „Zeit um“ – Fomo hat für Memecoins keine automatischen Verkaufsorders.",
+    "budget_eur": 100,
+    "stake_eur": 15,
+    "max_positions": 4,
+    "take_profit_pct": 50,
+    "stop_loss_pct": 25,
+    "max_hold_minutes": 10,
+    "max_entry_delay_seconds": 60,
+    "exit_alerts": true,
+    "rug_alert_liq_drop_pct": 40
+  },
+  "news": {
+    "_kommentar": "News-Radar: Themen mit Meme-Coin-Potenzial aus Google News, CoinTelegraph, Decrypt, Wikipedia und CoinGecko. Nur Indikator, ändert keine Kaufsignale. Push/Telegram, wenn ein Thema neu heiß wird (alert_score, je Thema höchstens alle alert_repeat_hours).",
+    "enabled": true,
+    "refresh_minutes": 15,
+    "min_topic_score": 35,
+    "min_match_score": 40,
+    "alert_score": 70,
+    "fresh_ratio": 2.5,
+    "meta_min_coins": 3,
+    "alert_repeat_hours": 12,
+    "alerts_per_hour": 3
+  },
+  "wallets": {
+    "_kommentar": "Wallet-Radar: lernt, welche Wallets früh in später steigende Coins kaufen (Smart Money). Nur Indikator. Das Gedächtnis (wallets_file) wächst mit jedem Tag.",
+    "enabled": true,
+    "fetch_per_scan": 2,
+    "refetch_minutes": 4,
+    "min_liquidity_usd": 15000,
+    "min_buy_usd": 50,
+    "horizon_minutes": 30,
+    "win_pct": 10,
+    "min_buys": 3,
+    "min_win_rate": 0.55,
+    "signal_window_minutes": 10
+  },
+  "learning": {
+    "_kommentar": "Dauer-Lernen: Der Server schreibt kompakte Lerndaten (tief geprüfte Coins + Kurse) in lerndaten/JJJJ-MM-TT. Auswertung mit: python3 -m memetracker auswertung --ordner lerndaten",
+    "enabled": true,
+    "dir": "lerndaten",
+    "sample_seconds": 120,
+    "poll_seconds": 30,
+    "keep_days": 60
+  },
+  "daily_report_hour": 21,
+  "watch_interval_seconds": 30,
+  "html_report": "signale.html",
+  "state_file": ".memetracker_state.json",
+  "journal_file": ".memetracker_journal.json",
+  "signal_log": "signal_log.csv",
+  "alert_min_signal": "BUY",
+  "alert_cooldown_hours": 2,
+  "telegram": {
+    "_kommentar": "Besser als Umgebungsvariablen TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID setzen.",
+    "bot_token": "",
+    "chat_id": ""
+  },
+  "server": {
+    "_kommentar": "Für die iPhone-App (python3 -m memetracker server). public_url = deine HTTPS-Adresse, z. B. von Tailscale Funnel.",
+    "host": "127.0.0.1",
+    "port": 8080,
+    "public_url": "",
+    "push_contact": "mailto:memeradar@example.org"
+  },
+  "json_report": "signale.json",
+  "push_subscriptions": "push_subscriptions.json",
+  "server_secrets": ".memetracker_server.json"
+}

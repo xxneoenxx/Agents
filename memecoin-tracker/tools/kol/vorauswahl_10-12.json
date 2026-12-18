@@ -1,0 +1,213 @@
+{
+ "erstellt": "10.12.2026",
+ "grundlage": "hist_eval_4 (Trades vor 9.12. 17:30 UTC)",
+ "wallets": {
+  "MCJwwZtQz1ziY5Ni2K4KMBYywQQCjCVbfpdoUV4JYe9": {
+   "name": "Fr\u00fch MCJw",
+   "group": "fruehkaeufer",
+   "n": 14,
+   "Hand/Plan": 12.207608861436283,
+   "Hand/Spiegeln": -28.45324105859624,
+   "Auto/Plan": -37.05294154447587,
+   "Auto/Spiegeln": -32.70288293536788,
+   "liste": [
+    "Hand/Plan"
+   ]
+  },
+  "8Nkq8Z3bytX5hUpRY5H8HX74vusTZd35cPBUL9zKzm7b": {
+   "name": "Fr\u00fch 8Nkq",
+   "group": "fruehkaeufer",
+   "n": 13,
+   "Hand/Plan": -1.0091814917420585,
+   "Hand/Spiegeln": -16.803866525357638,
+   "Auto/Plan": -5.4611190836882,
+   "Auto/Spiegeln": -47.42394344009957,
+   "liste": [
+    "Hand/Plan"
+   ]
+  },
+  "2T5NgDDidkvhJQg8AHDi74uCFwgp25pYFMRZXBaCUNBH": {
+   "name": "Idontpaytaxes",
+   "group": "kolscan",
+   "n": 25,
+   "Hand/Plan": -1.5148387473431437,
+   "Hand/Spiegeln": -2.0075505686689654,
+   "Auto/Plan": 11.677517142921738,
+   "Auto/Spiegeln": -0.348949103453472,
+   "liste": [
+    "Hand/Plan",
+    "Hand/Spiegeln"
+   ]
+  },
+  "2DG4vs36XHf3V9czMopZufUn8ton4tuf6atuRpP4Kowr": {
+   "name": "dns",
+   "group": "kolscan",
+   "n": 25,
+   "Hand/Plan": -1.821925512616341,
+   "Hand/Spiegeln": -17.773143320276848,
+   "Auto/Plan": 6.572338089039646,
+   "Auto/Spiegeln": -7.332639614021591,
+   "liste": [
+    "Hand/Plan"
+   ]
+  },
+  "Ab2baaggUWJMsVUtCvpRjq6iBRDk2Lxr5qzicHueHxM1": {
+   "name": "leyko",
+   "group": "kolscan",
+   "n": 23,
+   "Hand/Plan": -1.8464942699781877,
+   "Hand/Spiegeln": -10.185594263534263,
+   "Auto/Plan": -9.804789066469603,
+   "Auto/Spiegeln": -7.9119754278270795,
+   "liste": [
+    "Hand/Plan"
+   ]
+  },
+  "BKFN1HDk6B4mx4WwosKv2pvUDcxZmpiDiKYV4R6J7XE4": {
+   "name": "Fr\u00fch BKFN",
+   "group": "fruehkaeufer",
+   "n": 28,
+   "Hand/Plan": -2.136283698778128,
+   "Hand/Spiegeln": -9.695220279756477,
+   "Auto/Plan": 2.5980661229615762,
+   "Auto/Spiegeln": -9.159949886451832,
+   "liste": [
+    "Hand/Plan"
+   ]
+  },
+  "6t8iK3YFwbCpgDJvfh1NJeCfjwqXzVsKPRozruDkWSaB": {
+   "name": "Fr\u00fch 6t8i",
+   "group": "fruehkaeufer",
+   "n": 14,
+   "Hand/Plan": -2.240194908740218,
+   "Hand/Spiegeln": -18.317841632867164,
+   "Auto/Plan": -9.999207501094684,
+   "Auto/Spiegeln": -53.128564003029005,
+   "liste": [
+    "Hand/Plan"
+   ]
+  },
+  "7Js5gmq57y9jG2sseKrAeJt3vbncSWSFFHDEsyJDnyVm": {
+   "name": "Yami \ud80c\udcf5",
+   "group": "kolscan",
+   "n": 29,
+   "Hand/Plan": -3.214473117689579,
+   "Hand/Spiegeln": -6.893930194057498,
+   "Auto/Plan": -1.1566722987301012,
+   "Auto/Spiegeln": 0.5875621207902858,
+   "liste": [
+    "Hand/Plan",
+    "Hand/Spiegeln"
+   ]
+  },
+  "9XLHipY2tWtSL6J5cigEWQtuyAGyrPddEZ1ohdEzyV3s": {
+   "name": "Fr\u00fch 9XLH",
+   "group": "fruehkaeufer",
+   "n": 9,
+   "Hand/Plan": -3.881580519700447,
+   "Hand/Spiegeln": -52.0367694100548,
+   "Auto/Plan": -2.0495382312980084,
+   "Auto/Spiegeln": -74.19649496023432,
+   "liste": [
+    "Hand/Plan"
+   ]
+  },
+  "6Mh2Hf45492WBML8W6h2JmrU8PPb14nBXxJoMQtjp6a8": {
+   "name": "Fr\u00fch 6Mh2",
+   "group": "fruehkaeufer",
+   "n": 13,
+   "Hand/Plan": -4.219786649831755,
+   "Hand/Spiegeln": -7.02878982992188,
+   "Auto/Plan": 2.938922194838695,
+   "Auto/Spiegeln": -27.04115450631384,
+   "liste": [
+    "Hand/Plan",
+    "Hand/Spiegeln"
+   ]
+  },
+  "J23qr98GjGJJqKq9CBEnyRhHbmkaVxtTJNNxKu597wsA": {
+   "name": "gr3g",
+   "group": "kolscan",
+   "n": 17,
+   "Hand/Plan": -29.040500278635903,
+   "Hand/Spiegeln": 19.650604903684478,
+   "Auto/Plan": -3.023551015033461,
+   "Auto/Spiegeln": 23.313725059191892,
+   "liste": [
+    "Hand/Spiegeln"
+   ]
+  },
+  "CbgtarbjHmyeN81w4m6bJezZBWVgTRMtTrzg7TuEbyZu": {
+   "name": "Fr\u00fch Cbgt",
+   "group": "fruehkaeufer",
+   "n": 30,
+   "Hand/Plan": -23.40022578510307,
+   "Hand/Spiegeln": 8.351169972740875,
+   "Auto/Plan": -20.642902178069182,
+   "Auto/Spiegeln": -20.79225377304489,
+   "liste": [
+    "Hand/Spiegeln"
+   ]
+  },
+  "6FrgeipwRH9D17FSMPqYZJE4JND68oL3h5pTTQox3k2R": {
+   "name": "Fr\u00fch 6Frg",
+   "group": "fruehkaeufer",
+   "n": 29,
+   "Hand/Plan": -8.887205252598047,
+   "Hand/Spiegeln": 3.19828265002464,
+   "Auto/Plan": -4.601926771531552,
+   "Auto/Spiegeln": -15.91347096605933,
+   "liste": [
+    "Hand/Spiegeln"
+   ]
+  },
+  "3CNGRpZKDNenxZQp4UUrbETUvxg3eNnE2rYoX6hxHW6Q": {
+   "name": "Radar 3CNG",
+   "group": "radar",
+   "n": 25,
+   "Hand/Plan": -7.141487899309754,
+   "Hand/Spiegeln": -5.197837854773622,
+   "Auto/Plan": -2.6353925279817494,
+   "Auto/Spiegeln": -4.256899638252334,
+   "liste": [
+    "Hand/Spiegeln"
+   ]
+  },
+  "As7HjL7dzzvbRbaD3WCun47robib2kmAKRXMvjHkSMB5": {
+   "name": "Otta",
+   "group": "kolscan",
+   "n": 11,
+   "Hand/Plan": -6.07419030117535,
+   "Hand/Spiegeln": -6.079378982841913,
+   "Auto/Plan": -14.396557623319675,
+   "Auto/Spiegeln": -16.037327691860664,
+   "liste": [
+    "Hand/Spiegeln"
+   ]
+  },
+  "J2iegTG1JetVeYjpCmdeh2tTCMANB1ZDRiGCf24SmgHH": {
+   "name": "fomo @midmighty",
+   "group": "fomo",
+   "n": 14,
+   "Hand/Plan": -5.8856505038853,
+   "Hand/Spiegeln": -6.267590818676155,
+   "Auto/Plan": -2.6250003296328948,
+   "Auto/Spiegeln": -3.4454608283358596,
+   "liste": [
+    "Hand/Spiegeln"
+   ]
+  },
+  "J8SWrHk7GKdvB5cCr6umYrqy9P6H2XpATCYpnXsMwCQM": {
+   "name": "Fr\u00fch J8SW",
+   "group": "fruehkaeufer",
+   "n": 29,
+   "Hand/Plan": -7.504698085091318,
+   "Hand/Spiegeln": -7.1815697036962955,
+   "Auto/Plan": 5.007913143758057,
+   "Auto/Spiegeln": -4.998326960843395,
+   "liste": [
+    "Hand/Spiegeln"
+   ]
+  }
+ }
+}
