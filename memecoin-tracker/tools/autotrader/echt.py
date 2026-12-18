@@ -99,7 +99,8 @@ class Chain:
             for v in res.get("value") or []:
                 info = v["account"]["data"]["parsed"]["info"]
                 out.append({"account": v["pubkey"], "program": prog, "mint": info["mint"],
-                            "raw": int(info["tokenAmount"]["amount"]), "decimals": info["tokenAmount"]["decimals"]})
+                            "raw": int(info["tokenAmount"]["amount"]), "decimals": info["tokenAmount"]["decimals"],
+                            "state": info.get("state")})
         return out
 
     def token_raw(self, owner: str, mint: str) -> int:
@@ -525,8 +526,8 @@ class Echt:
                   f"SOL {self.chain.balance(self.wallet.pubkey) / 1e9:.4f}", flush=True)
         if n % 100 == 50:
             known = {p["mint"] for p in self.state["open"].values()} | {USDC}
-            fremd = [t["mint"][:8] for t in self.chain.token_accounts(self.wallet.pubkey)
-                     if t["raw"] > 0 and t["mint"] not in known]
+            fremd = [t["mint"][:8] for t in self.chain.token_accounts(self.wallet.pubkey)    # eingefrorene Honeypot-
+                     if t["raw"] > 0 and t["mint"] not in known and t.get("state") != "frozen"]  # Reste vom 14.12. nicht
             if fremd:
                 self.log(f"WARNUNG: Bestand ohne offene Position (spät bestätigter Kauf?): {fremd}")
 
