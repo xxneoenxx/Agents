@@ -304,6 +304,19 @@ class HolderLogTest(unittest.TestCase):
         self.assertEqual(hl.ausstieg_nach_lp(holder["M1"][0]), "nachziehen")
         self.assertEqual(hl.ausstieg_nach_lp(holder["M5"][0]), "fest50")
 
+    def test_echt_regel(self):
+        t0 = hl.ECHT_START_TS + 100
+        trades = [trade("a", "M1", t0, 0.5), trade("b", "M2", t0 + 10, -1.0), trade("c", "M3", t0 + 20, 0.2),
+                  trade("d", "M4", hl.ECHT_START_TS - 50, 0.4)]
+        trades[1]["liq"] = 40000                                               # Rug-Muster
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 40.0, "top10_pct": 70.0, "holders": 9, "risks": []}],
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 40.0, "top10_pct": 42.0, "holders": 9,
+                          "risks": [hl.LP_OFFEN]}],
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 10.0, "top10_pct": 30.0, "holders": 9, "risks": []}],
+                  "M4": [{"mint": "M4", "ts": hl.ECHT_START_TS - 50, "top1_pct": 50.0, "top10_pct": 52.0, "holders": 9,
+                          "risks": []}]}
+        self.assertEqual(hl.echt_regel(trades, holder), [0.5])
+
 
 if __name__ == "__main__":
     unittest.main()

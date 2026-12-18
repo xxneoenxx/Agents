@@ -52,6 +52,10 @@ WAL_REGELN = ("fest50", "fest50+wal", "nachziehen", "nachziehen+wal")
 # Nur Trades ab dem eigenen Start.
 PLUS_START_TS = 1797577200  # 18.12.2026 07:00 UTC
 RUG_LIQ_USD = 20000.0
+# Zusatzvariante „Echt-Regel“ (Nachtrag 18.12.2026 19:54 UTC): genau die Regel des vorbereiteten Echt-Tests (Nachtrag
+# 18.12. 12:03 UTC) – Großhalter 20–90 % mit Rug-Sperre, Ausstieg fest50 – damit sie auf Papier mitgezählt wird.
+# Zur Information dieselbe Auswahl mit Wal-Ausstieg (fest50+wal). Nur Trades ab dem eigenen Start.
+ECHT_START_TS = 1797624000  # 18.12.2026 20:00 UTC
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
 # erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
@@ -413,6 +417,14 @@ def plus(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], 
     return out
 
 
+def echt_regel(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50") -> List[float]:
+    """Zusatzvariante „Echt-Regel“: Großhalter 20–90 % mit Rug-Sperre, Ausstieg pol, ab ECHT_START_TS."""
+    lo, hi = VARIANTE_BEREICH
+    return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, ECHT_START_TS)
+            if h is not None and lo < h["top1_pct"] <= hi and not rug_muster(r, h)
+            and (r["pol"].get(pol) or {}).get("ret") is not None]
+
+
 def rug_muster_info(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]):
     """Nur Information: alle gemessenen Migriert-Trades ab PLUS_START_TS mit Rug-Muster (fest50)."""
     return [r["pol"]["fest50"]["ret"] for r, h in zuordnen_trades(trades, holder, PLUS_START_TS)
@@ -493,6 +505,13 @@ def auswerten(folder: str, ab: float) -> None:
     for nur_allein, nm in ((False, f"Großhalter {lo:.0f}–{hi:.0f} %"), (True, "Großhalter allein")):
         variant_line(f"Zusatzvariante {nm} mit Rug-Sperre, Ausstieg nach LP (ab {start} Uhr)",
                      plus(trades, holder, nur_allein))
+    start_e = time.strftime('%d.%m. %H:%M', time.gmtime(ECHT_START_TS + 3600))
+    variant_line(f"Zusatzvariante Echt-Regel: Großhalter {lo:.0f}–{hi:.0f} % mit Rug-Sperre, fest50 (ab {start_e} Uhr)",
+                 echt_regel(trades, holder))
+    xw = echt_regel(trades, holder, "fest50+wal")
+    if xw:
+        print(f"    gleiche Auswahl mit Wal-Ausstieg (fest50+wal, nur Trades mit Wal-Beobachtung): {len(xw)} Tr., "
+              f"Summe {15 * sum(xw):+.0f} €")
     xs = rug_muster_info(trades, holder)
     if xs:
         print(f"    Rug-Muster (LP nicht gesperrt, Liquidität ≥{RUG_LIQ_USD / 1000:.0f}k $), alle gemessenen Migriert ab "

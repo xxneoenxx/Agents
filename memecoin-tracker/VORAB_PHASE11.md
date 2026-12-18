@@ -1062,3 +1062,16 @@ hätte bei 10 € je Trade −43 € ergeben (Abbruchgrenze nach etwa einer Stun
 gesendet. Die vorab festgelegten Regeln für den Echt-Test (Nachtrag 12:03 UTC) bleiben für einen späteren Termin
 gültig; neuer Start nur, wenn die Regel wieder alle drei Bedingungen erfüllt und der Nutzer es ausdrücklich will.
 Der Trockenlauf läuft bis 16:45 Uhr zu Ende und wird dann nicht neu gestartet.
+
+### Nachtrag 18.12.2026 19:54 UTC: Zusatzvariante „Echt-Regel“ (Großhalter 20–90 % mit Rug-Sperre, fest50)
+
+Damit die Regel des vorbereiteten Echt-Tests (Nachtrag 12:03 UTC) auch auf Papier mitgezählt wird, gibt es ab
+**18.12. 20:00 UTC** (21 Uhr deutscher Zeit) eine eigene Zeile: „Großhalter 20–90 %“ ohne Rug-Muster (Liquidität nicht
+nachweislich gesperrt und ≥ 20.000 $), Ausstieg fest50. Zählweise und Bedingungen wie bei den anderen
+Großhalter-Varianten (≥40 Trades, Ø>0, untere Spanne >0); Urteil frühestens am 23.12. Zur Information zeigt holderlog
+dieselbe Auswahl mit Wal-Ausstieg (fest50+wal), ohne eigene Bedingungen.
+Anlass: Die Rug-Sperre hat sich seit ihrem Start bestätigt (alle gemessenen Migriert-Trades mit Rug-Muster seit 18.12.
+07:00 UTC: 58 Trades, 35 Totalverluste, −505 €). Der zweite Teil der Variante vom Morgen, der Ausstieg nach LP
+(nachziehen bei offener Liquidität), hat dagegen bisher geschadet: „mit Rug-Sperre, Ausstieg nach LP“ steht bei −12 €
+(86 Trades), „Großhalter 20–90 %“ mit fest50 im selben Zeitraum deutlich höher. Die Variante vom Morgen läuft
+unverändert weiter. Damit sind es zwölf Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt.
