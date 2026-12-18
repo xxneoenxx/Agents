@@ -52,7 +52,7 @@ WAL_REGELN = ("fest50", "fest50+wal", "nachziehen", "nachziehen+wal")
 # Nur Trades ab dem eigenen Start.
 PLUS_START_TS = 1797577200  # 18.12.2026 07:00 UTC
 RUG_LIQ_USD = 20000.0
-# Zusatzvariante „Echt-Regel“ (Nachtrag 18.12.2026 19:54 UTC): genau die Regel des vorbereiteten Echt-Tests (Nachtrag
+# Zusatzvariante „Echt-Regel“ (Nachtrag 18.12.2026 19:53 UTC): genau die Regel des vorbereiteten Echt-Tests (Nachtrag
 # 18.12. 12:03 UTC) – Großhalter 20–90 % mit Rug-Sperre, Ausstieg fest50 – damit sie auf Papier mitgezählt wird.
 # Zur Information dieselbe Auswahl mit Wal-Ausstieg (fest50+wal). Nur Trades ab dem eigenen Start.
 ECHT_START_TS = 1797624000  # 18.12.2026 20:00 UTC

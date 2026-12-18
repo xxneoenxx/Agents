@@ -1063,7 +1063,7 @@ gesendet. Die vorab festgelegten Regeln für den Echt-Test (Nachtrag 12:03 UTC) 
 gültig; neuer Start nur, wenn die Regel wieder alle drei Bedingungen erfüllt und der Nutzer es ausdrücklich will.
 Der Trockenlauf läuft bis 16:45 Uhr zu Ende und wird dann nicht neu gestartet.
 
-### Nachtrag 18.12.2026 19:54 UTC: Zusatzvariante „Echt-Regel“ (Großhalter 20–90 % mit Rug-Sperre, fest50)
+### Nachtrag 18.12.2026 19:53 UTC: Zusatzvariante „Echt-Regel“ (Großhalter 20–90 % mit Rug-Sperre, fest50)
 
 Damit die Regel des vorbereiteten Echt-Tests (Nachtrag 12:03 UTC) auch auf Papier mitgezählt wird, gibt es ab
 **18.12. 20:00 UTC** (21 Uhr deutscher Zeit) eine eigene Zeile: „Großhalter 20–90 %“ ohne Rug-Muster (Liquidität nicht
