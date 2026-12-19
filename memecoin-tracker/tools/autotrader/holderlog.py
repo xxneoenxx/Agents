@@ -61,6 +61,12 @@ ECHT_START_TS = 1797624000  # 18.12.2026 20:00 UTC
 # Ersatzmessung über die Blockchain) zählt mit. Ausstieg fest50, zur Information dieselbe Auswahl mit fest50+wal.
 # Nur Trades ab dem eigenen Start.
 OHNE_PF_START_TS = 1797670800  # 19.12.2026 09:00 UTC
+# Zusatzvariante „Großhalter 20–90 % mit Tages-Bremse“ (Nachtrag 19.12.2026 10:22 UTC, Nutzerwunsch: eine Bremse, damit
+# ein schlechter Tag nicht immer weiter abrutscht): wie „Großhalter 20–90 %“, aber sobald die an diesem Tag (deutsche
+# Zeit) bereits geschlossenen Trades der Variante zusammen BREMSE_EUR oder mehr verloren haben, keine neuen Käufe bis
+# Mitternacht. Offene Positionen laufen normal zu Ende. Ausstieg fest50, zur Information dieselbe Regel mit fest50+wal.
+BREMSE_START_TS = 1797678000  # 19.12.2026 11:00 UTC
+BREMSE_EUR = 45.0             # drei Einsätze zu 15 €
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
 # erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
@@ -442,6 +448,37 @@ def ohne_pumpfun(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, 
             and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
+def _schluss(r: Dict[str, Any], pol: str) -> float:
+    """Zeitpunkt, an dem der Trade unter Regel pol geschlossen war (close_ts, sonst Einstieg + letzter Ausstieg)."""
+    if r.get("close_ts"):
+        return float(r["close_ts"])
+    exits = (r["pol"].get(pol) or {}).get("exits") or []
+    return r["entry_ts"] + max((float(e[0]) for e in exits), default=0.0)
+
+
+def _tag(ts: float) -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime(ts + 3600))
+
+
+def tagesbremse(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50",
+                limit_eur: float = BREMSE_EUR, stake: float = 15.0) -> List[float]:
+    """Zusatzvariante „Großhalter 20–90 % mit Tages-Bremse“ ab BREMSE_START_TS: keine neuen Käufe mehr an einem
+    (deutschen) Tag, sobald die an diesem Tag schon geschlossenen Trades der Variante zusammen ≤ −limit_eur ergeben."""
+    lo, hi = VARIANTE_BEREICH
+    rows = sorted((r for r, h in zuordnen_trades(trades, holder, BREMSE_START_TS)
+                   if h is not None and lo < h["top1_pct"] <= hi and (r["pol"].get(pol) or {}).get("ret") is not None),
+                  key=lambda r: r["entry_ts"])
+    genommen: List[Dict[str, Any]] = []
+    for r in rows:
+        t = r["entry_ts"]
+        heute = sum(stake * x["pol"][pol]["ret"] for x in genommen
+                    if _tag(x["entry_ts"]) == _tag(t) and _schluss(x, pol) <= t)
+        if heute <= -limit_eur:
+            continue
+        genommen.append(r)
+    return [r["pol"][pol]["ret"] for r in genommen]
+
+
 def rug_muster_info(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]):
     """Nur Information: alle gemessenen Migriert-Trades ab PLUS_START_TS mit Rug-Muster (fest50)."""
     return [r["pol"]["fest50"]["ret"] for r, h in zuordnen_trades(trades, holder, PLUS_START_TS)
@@ -539,6 +576,17 @@ def auswerten(folder: str, ab: float) -> None:
                   f"Summe {15 * sum(xw):+.0f} €")
     else:
         print(f"  Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % ohne Pump.Fun, fest50 (ab {start_p} Uhr): noch keine Trades")
+    start_b = time.strftime('%d.%m. %H:%M', time.gmtime(BREMSE_START_TS + 3600))
+    nm_b = f"Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % mit Tages-Bremse −{BREMSE_EUR:.0f} €, fest50 (ab {start_b} Uhr)"
+    xb = tagesbremse(trades, holder)
+    if xb:
+        variant_line(nm_b, xb)
+        xw = tagesbremse(trades, holder, "fest50+wal")
+        if xw:
+            print(f"    gleiche Bremse mit Wal-Ausstieg (fest50+wal, nur Trades mit Wal-Beobachtung): {len(xw)} Tr., "
+                  f"Summe {15 * sum(xw):+.0f} €")
+    else:
+        print(f"  {nm_b}: noch keine Trades")
     xs = rug_muster_info(trades, holder)
     if xs:
         print(f"    Rug-Muster (LP nicht gesperrt, Liquidität ≥{RUG_LIQ_USD / 1000:.0f}k $), alle gemessenen Migriert ab "

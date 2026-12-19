@@ -332,6 +332,22 @@ class HolderLogTest(unittest.TestCase):
                           "launchpad": "letsbonk"}]}
         self.assertEqual(hl.ohne_pumpfun(trades, holder), [0.5, -0.3])
 
+    def test_tagesbremse(self):
+        t0 = hl.BREMSE_START_TS + 100
+        rets = [-1.0, -1.0, -1.0, 0.5, 0.4]                 # drei Totalverluste = −45 €, danach Pause bis Mitternacht
+        trades = [trade(str(i), f"M{i}", t0 + i * 1000, x) for i, x in enumerate(rets)]
+        trades.append(trade("x", "MX", t0 + 24 * 3600, 0.3))  # nächster Tag: wieder kaufen
+        trades.append(trade("y", "MY", hl.BREMSE_START_TS - 50, -1.0))  # vor dem Start: zählt nicht
+        holder = {r["mint"]: [{"mint": r["mint"], "ts": r["entry_ts"], "top1_pct": 40.0, "top10_pct": 50.0,
+                               "holders": 9, "risks": []}] for r in trades}
+        self.assertEqual(hl.tagesbremse(trades, holder), [-1.0, -1.0, -1.0, 0.3])
+        # noch offene Verluste zählen erst, wenn sie geschlossen sind
+        trades2 = [trade("a", "A", t0, -1.0, [[5000, -1.0, 1.0, 0.0]]), trade("b", "B", t0 + 10, -1.0),
+                   trade("c", "C", t0 + 20, -1.0), trade("d", "D", t0 + 900, 0.2)]
+        holder2 = {r["mint"]: [{"mint": r["mint"], "ts": r["entry_ts"], "top1_pct": 40.0, "top10_pct": 50.0,
+                                "holders": 9, "risks": []}] for r in trades2}
+        self.assertEqual(hl.tagesbremse(trades2, holder2), [-1.0, -1.0, -1.0, 0.2])
+
 
 if __name__ == "__main__":
     unittest.main()

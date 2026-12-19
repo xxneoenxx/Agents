@@ -1088,3 +1088,21 @@ Plattform Pump.Fun bei −69 € (101 Trades, fest50), alle anderen bei +207 €
 kam der größte Teil des Rückgangs ebenfalls von Pump.Fun-Coins (−65 € von −94 €). Weil die Aufteilung aus denselben
 Daten stammt, kann sie Zufall sein; deshalb zählt nur, was ab dem Start passiert. Damit sind es dreizehn
 Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt. Bestehende Regeln bleiben unverändert.
+
+### Nachtrag 19.12.2026 10:22 UTC: Zusatzvariante „Großhalter 20–90 % mit Tages-Bremse“ (Nutzerwunsch)
+
+Der Nutzer möchte eine Bremse, damit ein schlechter Tag nicht immer weiter abrutscht. Ab **19.12. 11:00 UTC** (12 Uhr
+deutscher Zeit) gibt es dafür eine eigene Zeile: „Großhalter 20–90 %“, aber sobald die an diesem Tag (deutsche Zeit)
+schon geschlossenen Trades der Variante zusammen **45 € (drei Einsätze) oder mehr verloren** haben, gibt es bis
+Mitternacht keine neuen Käufe; offene Positionen laufen normal zu Ende. Ausstieg fest50; zur Information zeigt
+holderlog dieselbe Bremse mit Wal-Ausstieg (fest50+wal), ohne eigene Bedingungen. Zählweise und Bedingungen wie bei den
+anderen Großhalter-Varianten (≥40 Trades, Ø>0, untere Spanne >0); Urteil frühestens am 23.12.
+Anlass: Am 19.12. lag „Großhalter 20–90 %“ bis 11 Uhr bei −215 € (75 Trades, 31 % Totalverluste gegenüber 20–22 % an
+den Vortagen), während der Anteil der Totalverluste bei allen Migriert-Coins mit 28 % so hoch war wie an jedem anderen
+Tag. Kein einzelnes Merkmal (Plattform, LP, Band, Halterzahl) erklärt den Anstieg. Nachträglich gerechnet (16.–19.12.,
+nur geschlossene Trades zum Zeitpunkt der Entscheidung) hätte ein Tageslimit von −45 € fest50 von +137 € auf +189 €
+und fest50+wal von +78 € auf +185 € verbessert; Pausen nach mehreren Totalverlusten in kurzer Zeit (3 in 2–3 h) hätten
+dagegen geschadet. Das sind wenige Tage und dieselben Daten, aus denen die Regel stammt; deshalb zählt nur, was ab dem
+Start passiert. Damit sind es vierzehn Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt.
+Geprüft und verworfen (nur Hinweis, keine Variante): Eine Sperre für Coins, deren Name in den Stunden davor schon einmal
+mit Totalverlust endete, hätte geschadet (die gesperrten Trades lagen seit 16.12. bei +106 €).
