@@ -1,5 +1,6 @@
-// Trading-Bot im Stil dunkler Finanz-Karten: Ergebnis der Strategie mit Trendpfeil, Balken der letzten Trades,
-// zweite Strategie, wichtigste Meldung und die letzten Trades mit Coin-Namen. Daten: data.json aus der Bot-Sitzung (storage "data").
+// Trading-Bot im Stil dunkler Finanz-Karten: zwei Strategien gleich gezeigt (Gesamtergebnis mit Trendpfeil und was seit dem
+// letzten Stand dazukam), Balken der letzten Trades, wichtigste Meldung und die letzten Trades mit Coin-Namen.
+// Daten: data.json aus der Bot-Sitzung (storage "data"); die zweite Strategie steht unter "zweite".
 const LIME = "#8BEA4E", CORAL = "#FF8A80", TRACK = "#FFFFFF26";
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 const system = ({ ground = { light: "#FFFFFF", dark: "#1F1F1F" }, well = { light: "#F4F4F4", dark: "#2C2C2C" }, ink = { light: "#1A1A1A", dark: "#EFEFEF" }, gray = { light: "#1A1A1AB3", dark: "#EFEFEFB3" }, accent = ink, muted = { light: "#1A1A1A9E", dark: "#EFEFEF8C" } } = {}) => {
@@ -30,7 +31,6 @@ const NUMS = new Map(), numberOf = (locale, o) => { const k = locale + JSON.stri
 const eur = (ctx, v) => v == null ? "–" : numberOf(ctx.locale, { style: "currency", currency: "EUR", signDisplay: "exceptZero", minimumFractionDigits: 0, maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0 }).format(v);
 const big = (ctx, v) => v == null ? "–" : Math.abs(v) < 10000 ? eur(ctx, Math.round(v)) : numberOf(ctx.locale, { style: "currency", currency: "EUR", signDisplay: "exceptZero", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(v);
 const short = (ctx, v) => v == null ? "–" : Math.abs(v) < 1000 ? numberOf(ctx.locale, { signDisplay: "exceptZero", maximumFractionDigits: 0 }).format(v) : numberOf(ctx.locale, { signDisplay: "exceptZero", maximumFractionDigits: 1 }).format(v / 1000) + "K";
-const int = (ctx, n) => n == null ? "–" : numberOf(ctx.locale, { maximumFractionDigits: 0 }).format(n);
 const tone = v => (v > 0 ? LIME : v < 0 ? CORAL : S.ink);
 const clock = (ctx, ms) => formatOf(ctx.locale, { hour: "2-digit", minute: "2-digit", timeZone: ctx.timeZone }).format(new Date(ms));
 const date = (ctx, ms) => formatOf(ctx.locale, { day: "2-digit", month: "2-digit", timeZone: ctx.timeZone }).format(new Date(ms));
@@ -38,58 +38,60 @@ const when = (ctx, ms) => !ms ? "" : dayOf(ms, ctx.timeZone) === dayOf(ctx.now, 
 const sinceDay = (ctx, s) => { const d = dayOf(s, "UTC"); return isNaN(d) ? "Start" : formatOf(ctx.locale, { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(d * DAY)); };
 const stale = (ctx, d) => !!(d && d.at && ctx.now - d.at > 2 * 3600000);
 const own = d => !!(d && d.mode && !/^(Papier|Echt)$/.test(d.mode));
-const runText = d => (!d || d.running == null ? "Status offen" : d.running ? "läuft" : "gestoppt");
+
+// The strategies, the main one first: each with its name, total and change since the last report
+const strats = d => !d ? [{ name: "Trading-Bot", total: null, recent: null }] : [
+  { name: own(d) ? d.mode : "Bot gesamt", total: d.total, recent: d.recent, fee: d.fee },
+  ...(d.zweite ? [{ name: d.zweite.name, total: d.zweite.total, recent: d.zweite.recent, fee: d.zweite.fee }] : [])];
+const since = (ctx, d) => d && d.recentSince ? "seit " + when(ctx, d.recentSince) : "zuletzt";
 
 // Parts
-const label = (ctx, d, text, font) => stale(ctx, d)
-  ? HStack({ spacing: 4, ...LEFT, height: Math.ceil(font * 1.2) }, second("Stand", font, { fixedSize: true }), Text({ date: d.at, style: "relative", font, color: S.gray, lineLimit: 1 }))
-  : second(text, font, { ...LEFT, height: Math.ceil(font * 1.2) });
-const heroLine = (ctx, d, size) => HStack({ spacing: 6, height: Math.ceil(size * 1.2), ...LEFT },
-  t(d ? big(ctx, d.total) : "–", size, "bold", { privacy: true, contentTransition: "numericText", accentable: true, minScale: 0.75 }),
-  d && d.total ? Icon(d.total > 0 ? "arrow-up-right" : "arrow-down-right", { font: 17, weight: "bold", color: tone(d.total), label: d.total > 0 ? "im Plus" : "im Minus", privacy: true }) : null);
-const change = (ctx, d, font) => d && d.recent != null
-  ? HStack({ spacing: 4, ...LEFT }, t(eur(ctx, Math.round(d.recent)), font, "semibold", { color: tone(d.recent), privacy: true, fixedSize: true }), second(d.recentSince ? "seit " + when(ctx, d.recentSince) : "zuletzt", font, LEFT))
-  : second(d ? "Nichts Neues" : "Wartet auf Daten", font, LEFT);
+const title = (ctx, d, s, font) => second(s.name, font, { ...LEFT, height: Math.ceil(font * 1.2) });
+const value = (ctx, s, size) => HStack({ spacing: 6, height: Math.ceil(size * 1.2), ...LEFT },
+  t(big(ctx, s.total), size, "bold", { privacy: true, contentTransition: "numericText", accentable: true, minScale: 0.75 }),
+  s.total ? Icon(s.total > 0 ? "arrow-up-right" : "arrow-down-right", { font: 17, weight: "bold", color: tone(s.total), label: s.total > 0 ? "im Plus" : "im Minus", privacy: true }) : null);
+// What came since the last report; with old data its age (small: in 1 Text, as it holds 6 texts at most)
+const change = (ctx, d, s, compact) => {
+  const line = { ...LEFT, height: 16 };
+  if (s.recent == null) return second(d ? "Nichts Neues" : "Wartet auf Daten", 13, line);
+  const amount = t(eur(ctx, Math.round(s.recent)), 13, "semibold", { color: tone(s.recent), privacy: true, fixedSize: true });
+  if (stale(ctx, d)) return compact ? second("Stand ist veraltet", 13, line)
+    : HStack({ spacing: 4, ...line }, amount, muted("Stand", 13, { fixedSize: true }), Text({ date: d.at, style: "relative", font: 13, color: S.muted, lineLimit: 1 }));
+  return compact ? t(eur(ctx, Math.round(s.recent)) + " " + since(ctx, d), 13, "semibold", { color: tone(s.recent), privacy: true, minScale: 0.7, ...line })
+    : HStack({ spacing: 4, ...line }, amount, muted(since(ctx, d), 13, { ...LEFT, minScale: 0.7 }));
+};
+const block = (ctx, d, s, size, compact) => VStack({ align: "leading", spacing: 0, ...LEFT }, title(ctx, d, s, 13), value(ctx, s, size), change(ctx, d, s, compact));
 const badge = d => Icon(d && d.running === false ? "pause" : d && d.running ? "lightning" : "question", { font: 17, style: "fill", color: d && d.running === false ? CORAL : d && d.running ? LIME : S.gray,
-  width: 28, height: 28, background: S.well, clip: "circle", label: d && d.running === false ? "Bot gestoppt" : d && d.running ? "Bot läuft" : "Status offen" });
+  label: d && d.running === false ? "Bot gestoppt" : d && d.running ? "Bot läuft" : "Status offen" });
+const card = (ctx, d, s, i, n) => VStack({ align: "leading", spacing: 2, ...LEFT, padding: 12, background: S.well, cornerRadius: "concentric" },
+  HStack({ spacing: 6, ...LEFT, height: 20 }, title(ctx, d, s, 13), i === 0 ? badge(d) : null), value(ctx, s, 28), change(ctx, d, s));
+const cards = (ctx, d) => { const list = strats(d); return HStack({ spacing: 8, ...LEFT, height: 98 }, list.map((s, i) => card(ctx, d, s, i, list.length))); };
 const track = (c, max, w, h) => ZStack({ align: "bottom", clip: "capsule", width: w, height: h }, Rectangle({ fill: TRACK }),
   c ? Rectangle({ fill: tone(c.eur), height: Math.max(w, Math.min(1, Math.abs(c.eur || 0) / max) * h) }) : null);
 const bars = (d, n, w, gap, h) => {
   const list = d ? d.coins.slice(0, n).reverse() : [], max = Math.max(1, ...list.map(c => Math.abs(c.eur || 0)));
-  return ZStack({ privacy: true, label: list.length ? "Balken der letzten Trades, grün im Plus, rot im Minus" : "Noch keine Trades" },
+  return ZStack({ privacy: true, label: list.length ? "Balken der letzten Trades, grün im Plus, rot im Minus" : "Noch keine Trades", ...LEFT },
     HStack({ spacing: gap, align: "bottom", height: h }, Array.from({ length: n }, (_, i) => track(list[i - n + list.length], max, w, h))));
 };
-const twoShort = (ctx, d, font, h) => d && d.zweite ? HStack({ spacing: 6, ...LEFT, height: h }, second(d.zweite.name, font, { fixedSize: true }),
-  t(big(ctx, d.zweite.total), font, "semibold", { color: tone(d.zweite.total), privacy: true, fixedSize: true })) : null;
-const twoLine = (ctx, d) => { const z = d && d.zweite; return z ? HStack({ spacing: 6, ...LEFT, height: 18 }, t(z.name, 13, "semibold", { fixedSize: true }),
-  t(big(ctx, z.total), 13, "semibold", { color: tone(z.total), privacy: true, fixedSize: true }), muted("· Gebühr", 13, { fixedSize: true }),
-  t(big(ctx, z.fee), 13, "semibold", { color: tone(z.fee), privacy: true, ...LEFT })) : null; };
-const twoBlock = (ctx, d) => { const z = d && d.zweite; return z ? VStack({ align: "leading", spacing: 4, ...LEFT, height: 36 },
-  HStack({ spacing: 6, ...LEFT }, t(z.name, 13, "semibold", { fixedSize: true }), muted(z.since ? "seit " + sinceDay(ctx, z.since) : "", 13, LEFT),
-    t(big(ctx, z.total), 13, "semibold", { color: tone(z.total), privacy: true, fixedSize: true })),
-  second("mit Gebühr " + big(ctx, z.fee) + " · " + int(ctx, z.trades) + " Trades", 13, { ...LEFT, privacy: true })) : null; };
 const note = (ctx, d) => HStack({ align: "top", spacing: 8, ...LEFT, height: 36 },
   Icon(d && d.note ? "warning" : "check-circle", { font: 17, color: d && d.note ? LIME : S.gray, label: d && d.note ? "Meldung" : "Keine Meldung" }),
   t(d && d.note ? d.note : "Keine Meldungen", 13, "regular", { color: d && d.note ? S.ink : S.gray, lineLimit: 2, ...LEFT }));
-const topBlock = (ctx, d, text) => HStack({ align: "top", spacing: 12, ...LEFT, height: 77 },
-  VStack({ align: "leading", spacing: 0, ...LEFT }, label(ctx, d, text, 15), heroLine(ctx, d, 34), change(ctx, d, 15)),
-  VStack({ align: "trailing", spacing: 4 }, badge(d), bars(d, 7, 8, 4, 45)));
-const fact = (ctx, head, v, extra) => HStack({ spacing: 8, ...LEFT, height: 18 }, second(head + (v && v.name ? ": " + v.name : ""), 13, LEFT),
-  t(v && v.eur != null ? eur(ctx, Math.round(v.eur)) + (extra || "") : "–", 13, "semibold", { color: v ? tone(v.eur) : S.gray, privacy: true, fixedSize: true }));
+const fact = (ctx, head, v) => HStack({ spacing: 8, ...LEFT, height: 18 }, second(head + (v && v.name ? ": " + v.name : ""), 13, LEFT),
+  t(v && v.eur != null ? eur(ctx, Math.round(v.eur)) : "–", 13, "semibold", { color: v ? tone(v.eur) : S.gray, privacy: true, fixedSize: true }));
 const table = (ctx, d) => VStack({ align: "leading", spacing: 6, ...LEFT },
   fact(ctx, "Bester Trade", d && d.top), fact(ctx, "Schwächster Trade", d && d.flop),
-  fact(ctx, "Mit Fomo-Gebühr", d && d.fee != null ? { eur: d.fee } : null, d && d.trades != null ? " · " + int(ctx, d.trades) + " Trades" : ""));
+  strats(d).map(s => fact(ctx, s.name + " mit Gebühr", s.fee != null ? { eur: s.fee } : null)));
 const mark = (c, max, h) => ZStack({ align: "bottom", clip: "capsule", width: 6, height: h, privacy: true, label: c.eur > 0 ? "Gewinn" : c.eur < 0 ? "Verlust" : "Null" }, Rectangle({ fill: TRACK }),
   Rectangle({ fill: tone(c.eur), height: Math.max(6, Math.min(1, Math.abs(c.eur || 0) / max) * h) }));
 const row = (ctx, c, h, kind, max) => {
-  const value = t(eur(ctx, c.eur), 13, "semibold", { color: tone(c.eur), privacy: true, fixedSize: true });
+  const amount = t(eur(ctx, c.eur), 13, "semibold", { color: tone(c.eur), privacy: true, fixedSize: true });
   const body = kind === "one"
-    ? HStack({ spacing: 8, height: h, ...LEFT }, mark(c, max, 20), t(c.name, 13, "semibold", { fixedSize: true }), muted(when(ctx, c.t) || " ", 13, LEFT), value)
+    ? HStack({ spacing: 8, height: h, ...LEFT }, mark(c, max, 20), t(c.name, 13, "semibold", { fixedSize: true }), muted(when(ctx, c.t) || " ", 13, LEFT), amount)
     : kind === "src"
       ? HStack({ spacing: 10, height: h, ...LEFT }, mark(c, max, 30), VStack({ align: "leading", spacing: 4, ...LEFT },
-          HStack({ spacing: 8, ...LEFT }, t(c.name, 13, "semibold", LEFT), value), muted([when(ctx, c.t), c.src].filter(Boolean).join(" · ") || " ", 13, LEFT)))
+          HStack({ spacing: 8, ...LEFT }, t(c.name, 13, "semibold", LEFT), amount), muted([when(ctx, c.t), c.src].filter(Boolean).join(" · ") || " ", 13, LEFT)))
       : HStack({ spacing: 8, height: h, ...LEFT }, mark(c, max, 30), VStack({ align: "leading", spacing: 4, ...LEFT },
-          t(c.name, 13, "semibold", LEFT), HStack({ spacing: 0, ...LEFT }, value, muted(c.t ? " · " + when(ctx, c.t) : "", 13, LEFT))));
+          t(c.name, 13, "semibold", LEFT), HStack({ spacing: 0, ...LEFT }, amount, muted(c.t ? " · " + when(ctx, c.t) : "", 13, LEFT))));
   return c.url ? Link(c.url, body) : body;
 };
 const coins = (ctx, d, title, h, kind) => {
@@ -120,39 +122,29 @@ widget = {
     };
   },
   render(ctx) {
-    const f = ctx.family, d = ctx.state.d, room = ctx.height - 40, two = !!(d && d.zweite);
-    const name = d ? (own(d) ? d.mode : "Bot gesamt") : "Trading-Bot";
-    if (f === "small") return VStack({ ...root, align: "leading", spacing: 0 },
-      label(ctx, d, name, 13), heroLine(ctx, d, 28),
-      coins(ctx, d, "", room - 16 - 34 - 24, "two"));
+    const f = ctx.family, d = ctx.state.d, room = ctx.height - 40, list = strats(d);
+    const stack = compact => VStack({ align: "leading", spacing: 8, ...LEFT }, list.map(s => block(ctx, d, s, 20, compact)));
+    if (f === "small") return VStack({ ...root, align: "leading", spacing: 0 }, stack(true), Spacer({ minLength: 0 }));
     if (f === "medium") return HStack({ ...root, align: "top", spacing: 16 },
-      VStack({ align: "leading", spacing: 0, width: 150, maxHeight: "infinity", frameAlign: "topLeading" },
-        label(ctx, d, own(d) || !d ? name : "Bot seit " + sinceDay(ctx, d.since), 15), heroLine(ctx, d, 28),
-        Spacer({ minLength: 4 }),
-        two ? VStack({ align: "leading", spacing: 8, ...LEFT }, second(d.zweite.name, 15, LEFT),
-          t(big(ctx, d.zweite.total), 15, "semibold", { color: tone(d.zweite.total), privacy: true, ...LEFT }))
-          : VStack({ align: "leading", spacing: 8, ...LEFT }, change(ctx, d, 13),
-            muted((own(d) ? "seit " + sinceDay(ctx, d.since) + " · " : d ? d.mode + " · " : "") + runText(d), 13, LEFT))),
+      VStack({ align: "leading", spacing: 0, width: 150, maxHeight: "infinity", frameAlign: "topLeading" }, stack(false)),
       coins(ctx, d, "", Math.floor((room - 24) / 2), "two"));
-    const xl = f === "extraLarge", wide = f === "extraWide", text = d ? (own(d) ? d.mode : "Gesamt") + " seit " + sinceDay(ctx, d.since) : name;
-    const gap = h => VStack({ height: h }), block = xl || wide;
-    const head = [topBlock(ctx, d, text),
-      two ? gap(8) : null, two ? (block ? twoBlock(ctx, d) : twoLine(ctx, d)) : null,
-      gap(8), note(ctx, d)];
-    const top = 77 + (two ? 8 + (block ? 36 : 18) : 0) + 8 + 36;
+    const xl = f === "extraLarge", wide = f === "extraWide", gap = h => VStack({ height: h });
+    const head = [cards(ctx, d), gap(12), note(ctx, d)];
     if (wide) return HStack({ ...root, align: "top", spacing: 32 },
-      VStack({ align: "leading", spacing: 0, ...FULL, frameAlign: "topLeading" }, ...head, gap(12), table(ctx, d)),
+      VStack({ align: "leading", spacing: 0, ...FULL, frameAlign: "topLeading" }, ...head, gap(12), table(ctx, d), gap(12), bars(d, 20, 12, 4, 44)),
       VStack({ ...FULL }, coins(ctx, d, "Letzte Trades", Math.floor((room - 32) / 5), "src")));
+    const top = 98 + 12 + 36 + (xl ? 12 + 90 + 12 + 44 : 0);
     return VStack({ ...root, align: "leading", spacing: 0 }, ...head,
-      xl ? gap(12) : null, xl ? table(ctx, d) : null,
-      VStack({ padding: { top: 8 }, ...FULL }, coins(ctx, d, "Letzte Trades", Math.floor((room - top - (xl ? 78 : 0) - 8 - 32) / (xl ? 6 : 4)), "one")));
+      xl ? gap(12) : null, xl ? table(ctx, d) : null, xl ? gap(12) : null, xl ? bars(d, 20, 11, 4, 44) : null,
+      VStack({ padding: { top: 8 }, ...FULL }, coins(ctx, d, "Letzte Trades", Math.floor((room - top - 8 - 32) / (xl ? 5 : 4)), "one")));
   },
   lockScreen: {
     circular: ctx => { const d = ctx.state.d; return VStack({ spacing: 0 }, Text("Bot €", { font: 12, lineLimit: 1 }), Text(d ? short(ctx, d.total) : "–", { font: 17, weight: "semibold", lineLimit: 1, minScale: 0.6, privacy: true })); },
     rectangular: ctx => { const d = ctx.state.d, z = d && d.zweite; return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" },
       Text(z ? (own(d) ? d.mode : "Bot") + " " + big(ctx, d.total) : "Trading-Bot", { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.6, privacy: !!z }),
       Text(z ? z.name + " " + big(ctx, z.total) : d ? big(ctx, d.total) + " seit " + sinceDay(ctx, d.since) : "Wartet auf Daten", { font: 15, lineLimit: 1, minScale: 0.6, privacy: true }),
-      Text(d && d.recent != null ? eur(ctx, Math.round(d.recent)) + (d.recentSince ? " seit " + when(ctx, d.recentSince) : "") : runText(d), { font: 15, lineLimit: 1, minScale: 0.6, color: "secondary", privacy: true })); },
+      Text(!d || d.recent == null ? (d ? "Nichts Neues" : "Status offen") : since(ctx, d) + ": " + eur(ctx, Math.round(d.recent)) + (z && z.recent != null ? " / " + eur(ctx, Math.round(z.recent)) : ""),
+        { font: 15, lineLimit: 1, minScale: 0.6, color: "secondary", privacy: true })); },
     inline: ctx => { const d = ctx.state.d; return Text((own(d) ? d.mode : "Bot") + " " + (d ? big(ctx, d.total) : "wartet")); },
   },
   extraWide: ctx => widget.render(ctx),
