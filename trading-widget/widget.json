@@ -1,32 +1,33 @@
-{"skill": "94bc71aa.68a96fd0", 
-  "harness": "1.1",
-  "name": "Trading-Bot",
-  "prompt": "Baue mir ein Widget für iOS wo ich kompletten Einblick auf meinen trading bot habe mir Profit Benachrichtigungen und coin Namen halt so das ich alle wichtigen Sachen in dem Widget habe (früherer Wunsch zum selben Bot: zu festen Zeiten 5, 9, 12, 15, 17 und 21 Uhr deutscher Zeit zeigen, wie es läuft)",
-  "look": {
-    "level": 3,
-    "style": "Equity curve terminal",
-    "idea": "How much the bot is up or down",
-    "hero": "Total result in euro since the start, with a trend arrow",
-    "archetype": "number",
-    "palette": "deep sky blue ground, white ink, warm yellow accent, mint for plus, coral for minus",
-    "type": "default"
-  },
-  "hosts": [],
-  "location": false,
-  "settings": [],
-  "connector": null,
-  "feed": true,
-  "updates": [
-    {
-      "kind": "routine",
-      "origin": "asked",
-      "words": "zu festen Zeiten 5, 9, 12, 15, 17 und 21 Uhr",
-      "cron": "CRON_TZ=Europe/Berlin 51 4,8,11,14,16,20 * * *",
-      "when": "6-mal am Tag: 5, 9, 12, 15, 17 und 21 Uhr",
-      "reads": [],
-      "most": {
-        "coins": 20
-      }
-    }
-  ]
+{
+ "skill": "070e2f67.63bee5a1",
+ "harness": "1.1",
+ "name": "Trading-Bot",
+ "prompt": "Baue mir ein Widget für iOS wo ich kompletten Einblick auf meinen trading bot habe mir Profit Benachrichtigungen und coin Namen halt so das ich alle wichtigen Sachen in dem Widget habe (früherer Wunsch zum selben Bot: zu festen Zeiten 5, 9, 12, 15, 17 und 21 Uhr deutscher Zeit zeigen, wie es läuft). Das Widget soll sich aktualisieren sobald ein Einblick vom bot kam. Über die Bot-Sitzung: eine zweite Strategie unter der Hauptzahl zeigen, mit Summe, mit Gebühr und Anzahl Trades.",
+ "look": {
+  "level": 3,
+  "style": "Trade bar tracks",
+  "idea": "How much the bot strategy is up or down",
+  "hero": "Total euro of the main strategy with a trend arrow, beside capsule bars of the last trades",
+  "archetype": "chart",
+  "palette": "near-black ground, dark gray cards, white ink, lime for wins, coral for losses",
+  "type": "default"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "feed": true,
+ "updates": [
+  {
+   "kind": "routine",
+   "origin": "asked",
+   "words": "zu festen Zeiten 5, 9, 12, 15, 17 und 21 Uhr",
+   "cron": "CRON_TZ=Europe/Berlin 51 4,8,11,14,16,20 * * *",
+   "when": "6-mal am Tag: 5, 9, 12, 15, 17 und 21 Uhr",
+   "reads": [],
+   "most": {
+    "coins": 20
+   }
+  }
+ ]
 }
