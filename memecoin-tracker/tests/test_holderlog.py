@@ -317,6 +317,21 @@ class HolderLogTest(unittest.TestCase):
                           "risks": []}]}
         self.assertEqual(hl.echt_regel(trades, holder), [0.5])
 
+    def test_ohne_pumpfun(self):
+        t0 = hl.OHNE_PF_START_TS + 100
+        trades = [trade("a", "M1", t0, 0.5), trade("b", "M2", t0 + 10, -1.0), trade("c", "M3", t0 + 20, 0.2),
+                  trade("d", "M4", hl.OHNE_PF_START_TS - 50, 0.4), trade("e", "M5", t0 + 30, -0.3)]
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 40.0, "top10_pct": 70.0, "holders": 9, "risks": [],
+                          "launchpad": None, "quelle": "rpc"}],
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 40.0, "top10_pct": 80.0, "holders": 9, "risks": [],
+                          "launchpad": "Pump.Fun"}],
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 10.0, "top10_pct": 30.0, "holders": 9, "risks": []}],
+                  "M4": [{"mint": "M4", "ts": hl.OHNE_PF_START_TS - 50, "top1_pct": 50.0, "top10_pct": 52.0,
+                          "holders": 9, "risks": []}],
+                  "M5": [{"mint": "M5", "ts": t0 + 30, "top1_pct": 82.0, "top10_pct": 83.0, "holders": 9, "risks": [],
+                          "launchpad": "letsbonk"}]}
+        self.assertEqual(hl.ohne_pumpfun(trades, holder), [0.5, -0.3])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1075,3 +1075,16 @@ Anlass: Die Rug-Sperre hat sich seit ihrem Start bestätigt (alle gemessenen Mig
 (nachziehen bei offener Liquidität), hat dagegen bisher geschadet: „mit Rug-Sperre, Ausstieg nach LP“ steht bei −12 €
 (86 Trades), „Großhalter 20–90 %“ mit fest50 im selben Zeitraum deutlich höher. Die Variante vom Morgen läuft
 unverändert weiter. Damit sind es zwölf Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt.
+
+### Nachtrag 19.12.2026 07:56 UTC: Zusatzvariante „Großhalter 20–90 % ohne Pump.Fun“
+
+Ab **19.12. 09:00 UTC** (10 Uhr deutscher Zeit) gibt es eine eigene Zeile: „Großhalter 20–90 %“, aber kein Kauf, wenn
+Rugcheck als Plattform Pump.Fun nennt. Coins mit anderer oder unbekannter Plattform (auch Ersatzmessung über die
+Blockchain) zählen mit. Ausstieg fest50; zur Information zeigt holderlog dieselbe Auswahl mit Wal-Ausstieg (fest50+wal),
+ohne eigene Bedingungen. Zählweise und Bedingungen wie bei den anderen Großhalter-Varianten (≥40 Trades, Ø>0, untere
+Spanne >0); Urteil frühestens am 23.12.
+Anlass (nachträglich angesehen, daher nur ein Hinweis): Seit 17.12. 06:15 UTC lagen die Großhalter-Trades mit
+Plattform Pump.Fun bei −69 € (101 Trades, fest50), alle anderen bei +207 € (168 Trades). Am Morgen des 19.12. (4–8 UTC)
+kam der größte Teil des Rückgangs ebenfalls von Pump.Fun-Coins (−65 € von −94 €). Weil die Aufteilung aus denselben
+Daten stammt, kann sie Zufall sein; deshalb zählt nur, was ab dem Start passiert. Damit sind es dreizehn
+Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt. Bestehende Regeln bleiben unverändert.

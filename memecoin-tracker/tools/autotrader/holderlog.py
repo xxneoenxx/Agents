@@ -56,6 +56,11 @@ RUG_LIQ_USD = 20000.0
 # 18.12. 12:03 UTC) – Großhalter 20–90 % mit Rug-Sperre, Ausstieg fest50 – damit sie auf Papier mitgezählt wird.
 # Zur Information dieselbe Auswahl mit Wal-Ausstieg (fest50+wal). Nur Trades ab dem eigenen Start.
 ECHT_START_TS = 1797624000  # 18.12.2026 20:00 UTC
+# Zusatzvariante „Großhalter 20–90 % ohne Pump.Fun“ (Nachtrag 19.12.2026 07:56 UTC): wie „Großhalter 20–90 %“, aber
+# kein Kauf, wenn Rugcheck als Plattform Pump.Fun nennt (launchpad == "Pump.Fun"). Unbekannte Plattform (z. B.
+# Ersatzmessung über die Blockchain) zählt mit. Ausstieg fest50, zur Information dieselbe Auswahl mit fest50+wal.
+# Nur Trades ab dem eigenen Start.
+OHNE_PF_START_TS = 1797670800  # 19.12.2026 09:00 UTC
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
 # erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
@@ -425,6 +430,18 @@ def echt_regel(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, An
             and (r["pol"].get(pol) or {}).get("ret") is not None]
 
 
+def ist_pumpfun(h: Dict[str, Any]) -> bool:
+    return str(h.get("launchpad") or "").strip().lower() == "pump.fun"
+
+
+def ohne_pumpfun(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50") -> List[float]:
+    """Zusatzvariante „Großhalter 20–90 % ohne Pump.Fun“, Ausstieg pol, ab OHNE_PF_START_TS."""
+    lo, hi = VARIANTE_BEREICH
+    return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, OHNE_PF_START_TS)
+            if h is not None and lo < h["top1_pct"] <= hi and not ist_pumpfun(h)
+            and (r["pol"].get(pol) or {}).get("ret") is not None]
+
+
 def rug_muster_info(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]):
     """Nur Information: alle gemessenen Migriert-Trades ab PLUS_START_TS mit Rug-Muster (fest50)."""
     return [r["pol"]["fest50"]["ret"] for r, h in zuordnen_trades(trades, holder, PLUS_START_TS)
@@ -512,6 +529,16 @@ def auswerten(folder: str, ab: float) -> None:
     if xw:
         print(f"    gleiche Auswahl mit Wal-Ausstieg (fest50+wal, nur Trades mit Wal-Beobachtung): {len(xw)} Tr., "
               f"Summe {15 * sum(xw):+.0f} €")
+    start_p = time.strftime('%d.%m. %H:%M', time.gmtime(OHNE_PF_START_TS + 3600))
+    xp = ohne_pumpfun(trades, holder)
+    if xp:
+        variant_line(f"Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % ohne Pump.Fun, fest50 (ab {start_p} Uhr)", xp)
+        xw = ohne_pumpfun(trades, holder, "fest50+wal")
+        if xw:
+            print(f"    gleiche Auswahl mit Wal-Ausstieg (fest50+wal, nur Trades mit Wal-Beobachtung): {len(xw)} Tr., "
+                  f"Summe {15 * sum(xw):+.0f} €")
+    else:
+        print(f"  Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % ohne Pump.Fun, fest50 (ab {start_p} Uhr): noch keine Trades")
     xs = rug_muster_info(trades, holder)
     if xs:
         print(f"    Rug-Muster (LP nicht gesperrt, Liquidität ≥{RUG_LIQ_USD / 1000:.0f}k $), alle gemessenen Migriert ab "
