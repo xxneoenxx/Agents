@@ -67,6 +67,16 @@ OHNE_PF_START_TS = 1797670800  # 19.12.2026 09:00 UTC
 # Mitternacht. Offene Positionen laufen normal zu Ende. Ausstieg fest50, zur Information dieselbe Regel mit fest50+wal.
 BREMSE_START_TS = 1797678000  # 19.12.2026 11:00 UTC
 BREMSE_EUR = 45.0             # drei Einsätze zu 15 €
+# Zusatzvarianten nach dem Alarm am Abend des 19.12. (Nachtrag 19.12.2026 18:32 UTC, Nutzerwunsch):
+#  A) „Großhalter 20–90 % ohne Serien-Muster“: kein Kauf bei Pump.Fun-Coins, deren größter Halter 35–45 % hält und
+#     deren übrige Top 10 zusammen 28–45 % halten (Muster seit 18.12., am 19.12. 39 Trades, 12 Totalverluste, −144 €).
+#  B) „Großhalter 20–90 % mit Warte-Einstieg“: Regel warte60 des Auto-Traders (60 s warten, nur kaufen, wenn der größte
+#     Halter bis dahin nicht 20 % oder mehr abgegeben hat; Einstieg zum Preis nach dem Warten, Ausstieg wie fest50).
+# Ausstieg fest50 (bei A zur Information auch fest50+wal). Nur Trades ab dem eigenen Start.
+SERIE_START_TS = 1797706800   # 19.12.2026 19:00 UTC
+WARTE_START_TS = 1797706800   # 19.12.2026 19:00 UTC
+SERIE_TOP1 = (35.0, 45.0)
+SERIE_REST = (28.0, 45.0)
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
 # erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
@@ -479,6 +489,39 @@ def tagesbremse(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, A
     return [r["pol"][pol]["ret"] for r in genommen]
 
 
+def serien_muster(h: Dict[str, Any]) -> bool:
+    """Pump.Fun-Coin, größter Halter 35–45 %, übrige Top 10 zusammen 28–45 %."""
+    rest = float(h.get("top10_pct") or 0) - float(h["top1_pct"])
+    return (ist_pumpfun(h) and SERIE_TOP1[0] <= h["top1_pct"] <= SERIE_TOP1[1]
+            and SERIE_REST[0] <= rest <= SERIE_REST[1])
+
+
+def ohne_serie(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50") -> List[float]:
+    """Zusatzvariante A „Großhalter 20–90 % ohne Serien-Muster“, Ausstieg pol, ab SERIE_START_TS."""
+    lo, hi = VARIANTE_BEREICH
+    return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, SERIE_START_TS)
+            if h is not None and lo < h["top1_pct"] <= hi and not serien_muster(h)
+            and (r["pol"].get(pol) or {}).get("ret") is not None]
+
+
+def warte_einstieg(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]):
+    """Zusatzvariante B: Ergebnisse der Regel warte60 ab WARTE_START_TS (nur Großhalter 20–90 %), dazu die Zahl der
+    Positionen ohne Kauf und fest50 auf allen diesen Positionen zum Vergleich."""
+    lo, hi = VARIANTE_BEREICH
+    gekauft, ohne, fest = [], 0, []
+    for r, h in zuordnen_trades(trades, holder, WARTE_START_TS):
+        w = (r.get("pol") or {}).get("warte60")
+        if h is None or not lo < h["top1_pct"] <= hi or w is None:
+            continue
+        if (r["pol"].get("fest50") or {}).get("ret") is not None:
+            fest.append(r["pol"]["fest50"]["ret"])
+        if w.get("ret") is None:
+            ohne += 1
+        else:
+            gekauft.append(w["ret"])
+    return gekauft, ohne, fest
+
+
 def rug_muster_info(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]):
     """Nur Information: alle gemessenen Migriert-Trades ab PLUS_START_TS mit Rug-Muster (fest50)."""
     return [r["pol"]["fest50"]["ret"] for r, h in zuordnen_trades(trades, holder, PLUS_START_TS)
@@ -587,6 +630,27 @@ def auswerten(folder: str, ab: float) -> None:
                   f"Summe {15 * sum(xw):+.0f} €")
     else:
         print(f"  {nm_b}: noch keine Trades")
+    start_s = time.strftime('%d.%m. %H:%M', time.gmtime(SERIE_START_TS + 3600))
+    nm_s = f"Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % ohne Serien-Muster, fest50 (ab {start_s} Uhr)"
+    xs_s = ohne_serie(trades, holder)
+    if xs_s:
+        variant_line(nm_s, xs_s)
+        xw = ohne_serie(trades, holder, "fest50+wal")
+        if xw:
+            print(f"    gleiche Auswahl mit Wal-Ausstieg (fest50+wal, nur Trades mit Wal-Beobachtung): {len(xw)} Tr., "
+                  f"Summe {15 * sum(xw):+.0f} €")
+    else:
+        print(f"  {nm_s}: noch keine Trades")
+    start_w = time.strftime('%d.%m. %H:%M', time.gmtime(WARTE_START_TS + 3600))
+    nm_w = f"Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % mit Warte-Einstieg 60 s, fest50 (ab {start_w} Uhr)"
+    gek, ohne, fest = warte_einstieg(trades, holder)
+    if gek:
+        variant_line(nm_w, gek)
+    else:
+        print(f"  {nm_w}: noch keine Trades")
+    if gek or ohne:
+        print(f"    ohne Kauf (größter Halter gab in 60 s ab o. Ä.): {ohne} | fest50 auf denselben Positionen: "
+              f"{len(fest)} Tr., Summe {15 * sum(fest):+.0f} €")
     xs = rug_muster_info(trades, holder)
     if xs:
         print(f"    Rug-Muster (LP nicht gesperrt, Liquidität ≥{RUG_LIQ_USD / 1000:.0f}k $), alle gemessenen Migriert ab "

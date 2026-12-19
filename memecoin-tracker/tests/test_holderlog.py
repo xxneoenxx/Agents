@@ -348,6 +348,22 @@ class HolderLogTest(unittest.TestCase):
                                 "holders": 9, "risks": []}] for r in trades2}
         self.assertEqual(hl.tagesbremse(trades2, holder2), [-1.0, -1.0, -1.0, 0.2])
 
+    def test_ohne_serie_und_warte_einstieg(self):
+        t0 = hl.SERIE_START_TS + 100
+        trades = [trade("a", "M1", t0, 0.5), trade("b", "M2", t0 + 10, -1.0), trade("c", "M3", t0 + 20, 0.2),
+                  trade("d", "M4", hl.SERIE_START_TS - 50, 0.4)]
+        pf = {"launchpad": "Pump.Fun", "holders": 9, "risks": []}
+        holder = {"M1": [{"mint": "M1", "ts": t0, "top1_pct": 40.0, "top10_pct": 50.0, **pf}],       # Rest 10: kein Muster
+                  "M2": [{"mint": "M2", "ts": t0 + 10, "top1_pct": 40.0, "top10_pct": 78.0, **pf}],  # Muster
+                  "M3": [{"mint": "M3", "ts": t0 + 20, "top1_pct": 40.0, "top10_pct": 78.0, "holders": 9,
+                          "risks": [], "launchpad": None}],                                         # nicht Pump.Fun
+                  "M4": [{"mint": "M4", "ts": hl.SERIE_START_TS - 50, "top1_pct": 40.0, "top10_pct": 50.0, **pf}]}
+        self.assertEqual(hl.ohne_serie(trades, holder), [0.5, 0.2])
+        trades[0]["pol"]["warte60"] = {"ret": 0.3}
+        trades[1]["pol"]["warte60"] = {"ret": None, "why": "nicht gekauft"}
+        gek, ohne, fest = hl.warte_einstieg(trades, holder)
+        self.assertEqual((gek, ohne, fest), ([0.3], 1, [0.5, -1.0]))
+
 
 if __name__ == "__main__":
     unittest.main()

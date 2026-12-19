@@ -161,6 +161,15 @@ WAL_INFO = 0.05          # nur zur Information: Zeitpunkt, ab dem er mindestens 
 WAL_TAKT_S = 10
 WAL_ZUORDNUNG_S = 120    # so lange nach dem Einstieg wird auf die Messung von holderlog gewartet
 WAL_VERZUG_S = 90        # Messung höchstens so weit vom Einstieg entfernt (wie holderlog.MAX_VERZUG_S)
+# Warte-Einstieg (Nachtrag 19.12.2026, Nutzerwunsch nach dem Alarm am Abend): Für dieselben Großhalter-Positionen
+# rechnet die Zusatzregel "warte60" einen eigenen, späteren Kauf: Sie wartet WARTE_S Sekunden und kauft nur, wenn der
+# größte Halter bis dahin nicht WAL_VERKAUF oder mehr abgegeben hat (mindestens eine Bestandsabfrage ab WARTE_S − 10 s).
+# Dann wird mit demselben Einsatz zum Kaufangebot in diesem Moment gekauft und wie fest50 ausgestiegen (Zeiten und
+# Gewinn ab diesem Kauf). Hat er abgegeben, gibt es keinen Kauf (Ergebnis leer, Grund "nicht gekauft"). Kommt bis
+# WARTE_S + 60 s keine Bestandsabfrage zustande, ebenfalls kein Kauf. Die übrigen Regeln bleiben unverändert.
+WARTE_POLICY = "warte60"
+WARTE_S = 60
+POLICIES[WARTE_POLICY] = {**POLICIES["fest50"], "warte": True}
 
 
 def decide(p: Dict[str, Any], st: Dict[str, Any], r: float, age: float) -> float:
@@ -411,7 +420,8 @@ class Trader:
             "id": pid, "src": c["src"], "mint": c["mint"], "name": c.get("name"), "wallet": c.get("wallet"),
             "signal_ts": c["ts"], "entry_ts": now, "stake_sol": stake_sol, "tokens": tokens,
             "mid_at_entry": mid_usd_raw, "liq": pr["liq"], "impact": float(q.get("priceImpactPct") or 0),
-            "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES if not POLICIES[k].get("wal")}}
+            "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES
+                    if not POLICIES[k].get("wal") and not POLICIES[k].get("warte")}}
         # Messungen der Überprüfung 15.12. (erst nach dem Kaufangebot, damit der Einstiegskurs unverändert bleibt)
         self.state["open"][pid]["gefahr"] = self.safe_check(c["mint"], now, lp=False)
         seen = self.state.setdefault("buy_delay_seen", {})
@@ -474,13 +484,15 @@ class Trader:
                           "art": h.get("top1_art")}
             for k, base in WAL_POLICIES.items():
                 pos["pol"][k] = copy.deepcopy(pos["pol"][base])
+            pos["pol"][WARTE_POLICY] = {"held": 1.0, "sol_back": 0.0, "peak": 0.0, "wartet": True}
 
     def wal_pruefen(self, now: float) -> None:
         """Bestand der beobachteten Großhalter abfragen (ein RPC-Aufruf für alle) und Abgaben vermerken."""
         if now - self.last_wal < WAL_TAKT_S:
             return
         watch = [pos for pos in self.state["open"].values() if pos.get("wal") and not pos.get("wal_raus")
-                 and any(pos["pol"].get(k, {}).get("held", 0) > 0 for k in WAL_POLICIES)]
+                 and (any(pos["pol"].get(k, {}).get("held", 0) > 0 for k in WAL_POLICIES)
+                      or pos["pol"].get(WARTE_POLICY, {}).get("wartet"))]
         if not watch:
             return
         self.last_wal = now
@@ -501,6 +513,7 @@ class Trader:
                 except (KeyError, TypeError, ValueError):
                     continue
             abgabe = 1 - menge / pos["wal"]["menge0"]
+            pos["wal_geprueft"] = round(now - pos["entry_ts"])   # letzte erfolgreiche Abfrage (Sekunden nach Einstieg)
             info = [round(now - pos["entry_ts"]), round(abgabe, 3), pos.get("last_r")]
             if abgabe >= WAL_INFO and "wal_5" not in pos:
                 pos["wal_5"] = info
@@ -537,13 +550,20 @@ class Trader:
             for k, st in pos["pol"].items():
                 if st["held"] <= 0:
                     continue
+                r_k, age_k, tokens_k = r, age, pos["tokens"]
+                if POLICIES[k].get("warte"):
+                    if st.get("wartet"):
+                        self.warte_kauf(pos, st, info, age)
+                        continue
+                    # eigener Einstieg: Gewinn und Haltezeit ab dem späteren Kauf
+                    r_k, age_k, tokens_k = info["usd"] / st["mid0"] - 1, age - st["t0"], st["tokens"]
                 if st.get("pending"):
-                    st["peak"] = max(st.get("peak", 0.0), r)
+                    st["peak"] = max(st.get("peak", 0.0), r_k)
                     frac = st["pending"]                       # früherer Verkauf kam nicht zustande: erneut versuchen
                 else:
-                    frac = decide(POLICIES[k], st, r, age)
+                    frac = decide(POLICIES[k], st, r_k, age_k)
                 if frac > 0:
-                    qty = int(pos["tokens"] * st["held"] * min(1.0, frac)) if frac < 1 else int(pos["tokens"] * st["held"])
+                    qty = int(tokens_k * st["held"] * min(1.0, frac)) if frac < 1 else int(tokens_k * st["held"])
                     q = self.jup.quote(pos["mint"], SOL, qty)
                     if not q:
                         # Kein Verkaufsangebot (Netz, Rate-Limit oder wirklich unverkäuflich): bis zu 1 min weiter
@@ -563,19 +583,44 @@ class Trader:
                         self.state["delayed"].append({"id": pos["id"], "src": pos["src"], "pol": k, "qty": qty,
                                                       "mint": pos["mint"], "sol": sol, "due": now + DELAY_S,
                                                       "stake_sol": pos["stake_sol"]})
-                    st.setdefault("exits", []).append([round(age), round(r, 4), round(frac, 2), round(sol, 6)])
+                    st.setdefault("exits", []).append([round(age_k), round(r_k, 4), round(frac, 2), round(sol, 6)])
                     st["held"] = st["held"] * (1 - frac) if frac < 1 else 0.0
                     if st["held"] < 1e-6:
                         st["held"] = 0.0
             if all(st["held"] <= 0 for st in pos["pol"].values()):
                 self.close(pid, pos, now)
 
+    def warte_kauf(self, pos: Dict[str, Any], st: Dict[str, Any], info: Dict[str, Any], age: float) -> None:
+        """Regel warte60: nach WARTE_S Sekunden kaufen, wenn der größte Halter noch hält (sonst kein Kauf)."""
+        if age < WARTE_S:
+            return
+        if pos.get("wal_raus"):
+            st.update(held=0.0, wartet=False, nicht_gekauft=True,
+                      exit_why=f"nicht gekauft: größter Halter gab nach {pos['wal_raus'][0]} s ab")
+            return
+        if (pos.get("wal_geprueft") or -1) < WARTE_S - WAL_TAKT_S:
+            if age > WARTE_S + 60:
+                st.update(held=0.0, wartet=False, nicht_gekauft=True, exit_why="nicht gekauft: keine Bestandsabfrage")
+            return                                         # auf eine aktuelle Bestandsabfrage warten
+        q = self.jup.quote(SOL, pos["mint"], int(pos["stake_sol"] * 1e9))
+        if not q or int(q.get("outAmount") or 0) <= 0:
+            if age > WARTE_S + 60:
+                st.update(held=0.0, wartet=False, nicht_gekauft=True, exit_why="nicht gekauft: kein Kaufangebot")
+            return
+        st.update(wartet=False, tokens=int(q["outAmount"]), mid0=info["usd"], t0=round(age),
+                  impact=float(q.get("priceImpactPct") or 0))
+
     def close(self, pid: str, pos: Dict[str, Any], now: float) -> None:
         res = {}
         for k, st in pos["pol"].items():
+            if st.get("nicht_gekauft") or st.get("wartet"):
+                res[k] = {"ret": None, "exits": [], "why": st.get("exit_why") or "nicht gekauft"}
+                continue
             ret = (st["sol_back"] - NET_FEE_SOL) / pos["stake_sol"] - 1 if pos["stake_sol"] else None
             res[k] = {"ret": round(ret, 4) if ret is not None else None, "exits": st.get("exits", []),
                       "why": st.get("exit_why")}
+            if POLICIES.get(k, {}).get("warte"):
+                res[k].update(t0=st.get("t0"), mid0=st.get("mid0"))
         self.log_f.write(json.dumps({**{k: pos[k] for k in ("id", "src", "mint", "name", "wallet", "signal_ts",
                                                              "entry_ts", "stake_sol", "liq", "impact")},
                                      **({"gefahr": pos["gefahr"]} if "gefahr" in pos else {}),

@@ -320,7 +320,8 @@ class WalTest(unittest.TestCase):
         return {"id": f"{int(entry)}-{src}-{mint}", "src": src, "mint": mint, "name": "X", "wallet": None,
                 "signal_ts": entry, "entry_ts": entry, "stake_sol": 0.1, "liq": 9000.0, "impact": 0.0,
                 "tokens": 1000, "mid_at_entry": 1.0,
-                "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES if not POLICIES[k].get("wal")}}
+                "pol": {k: {"held": 1.0, "sol_back": 0.0, "peak": 0.0} for k in POLICIES
+                        if not POLICIES[k].get("wal") and not POLICIES[k].get("warte")}}
 
     @staticmethod
     def watch(p, konto, menge0=1000):
@@ -469,6 +470,82 @@ class WalTest(unittest.TestCase):
             self.assertGreater(rec["pol"]["fest50+wal"]["ret"], 0.05)
             self.assertNotIn("wal_5", rec)
             self.assertEqual(rec["last_seen"], 60)                          # letzter Preis 60 s nach dem Einstieg
+
+
+class WarteTest(unittest.TestCase):
+    """Warte-Einstieg (Nachtrag 19.12.): 60 s warten, nur kaufen, wenn der größte Halter noch hält."""
+
+    class Jup:
+        def __init__(self):
+            self.usd = 1.0
+
+        def prices(self, mints):
+            return {m: {"usd": self.usd, "liq": 8000.0} for m in mints}
+
+        def quote(self, a, b, amount):
+            if a == "So11111111111111111111111111111111111111112":      # Kauf: Token für den Einsatz
+                return {"outAmount": str(int(amount / 1e9 * 1000 / self.usd / 0.1)), "priceImpactPct": "0"}
+            return {"outAmount": str(int(amount * self.usd * 0.1e9 / 1000)), "priceImpactPct": "0"}
+
+    def test_zuordnen_creates_waiting_rule(self):
+        import autotrader as at
+        with tempfile.TemporaryDirectory() as d:
+            t, out = WalTest.trader(d)
+            now = time.time()
+            t.state["open"] = {"a": WalTest.pos("M1", now - 20)}
+            self.assertNotIn(at.WARTE_POLICY, t.state["open"]["a"]["pol"])
+            with open(os.path.join(out, "holder.jsonl"), "w") as f:
+                f.write(json.dumps({"mint": "M1", "ts": now - 19, "top1_pct": 60.0, "top10_pct": 62.0,
+                                    "top1_addr": "K1", "top1_amount": 600}) + "\n")
+            t.wal_lesen()
+            t.wal_zuordnen(now)
+            self.assertTrue(t.state["open"]["a"]["pol"][at.WARTE_POLICY]["wartet"])
+
+    def _run(self, wal_raus=None, geprueft=55, path=((30, 1.0), (61, 1.2), (120, 1.8))):
+        import autotrader as at
+        with tempfile.TemporaryDirectory() as d:
+            t, out = WalTest.trader(d)
+            jup = self.Jup()
+            t.jup = jup
+            t0 = time.time() - 1000
+            p = WalTest.pos("M1", t0)
+            WalTest.watch(p, "K1")
+            p["pol"][at.WARTE_POLICY] = {"held": 1.0, "sol_back": 0.0, "peak": 0.0, "wartet": True}
+            if wal_raus:
+                p["wal_raus"] = wal_raus
+            if geprueft is not None:
+                p["wal_geprueft"] = geprueft
+            t.state["open"] = {"a": p}
+            t.last_wal = t0 + 10_000                                    # keine RPC-Abfrage in diesem Test
+            for age, usd in path:
+                jup.usd = usd
+                t.step(t0 + age)
+            st = p["pol"][at.WARTE_POLICY]
+            for k, s in p["pol"].items():                               # alles andere schließen und protokollieren
+                s["held"] = 0.0
+            t.close("a", p, t0 + 2000)
+            t.log_f.flush()
+            rec = json.loads(open(os.path.join(out, "trades.jsonl")).readline())
+            return st, rec["pol"][at.WARTE_POLICY], rec["pol"]["fest50"]
+
+    def test_buys_after_wait_and_counts_from_new_price(self):
+        st, res, base = self._run()
+        self.assertEqual(st["t0"], 61)
+        self.assertAlmostEqual(st["mid0"], 1.2)
+        # ab dem späteren Kauf (1,2) bis 1,8 = +50 % -> festes Ziel, Gewinn etwa +50 % (fest50 vom Einstieg 1,0: +80 %)
+        self.assertAlmostEqual(res["ret"], 0.5, delta=0.02)
+        self.assertEqual(res["t0"], 61)
+        self.assertEqual(res["exits"][0][0], 59)                        # Haltezeit ab dem späteren Kauf
+
+    def test_no_buy_when_whale_sold(self):
+        st, res, _ = self._run(wal_raus=[40, 0.5, 0.0])
+        self.assertIsNone(res["ret"])
+        self.assertIn("nicht gekauft", res["why"])
+
+    def test_waits_for_fresh_balance_check_then_gives_up(self):
+        st, res, _ = self._run(geprueft=20, path=((61, 1.0), (100, 1.0), (125, 1.0)))
+        self.assertIsNone(res["ret"])
+        self.assertIn("keine Bestandsabfrage", res["why"])
 
 
 if __name__ == "__main__":

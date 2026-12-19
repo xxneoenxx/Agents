@@ -1106,3 +1106,26 @@ dagegen geschadet. Das sind wenige Tage und dieselben Daten, aus denen die Regel
 Start passiert. Damit sind es vierzehn Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt.
 Geprüft und verworfen (nur Hinweis, keine Variante): Eine Sperre für Coins, deren Name in den Stunden davor schon einmal
 mit Totalverlust endete, hätte geschadet (die gesperrten Trades lagen seit 16.12. bei +106 €).
+
+### Nachtrag 19.12.2026 18:32 UTC: Zusatzvarianten „ohne Serien-Muster“ und „Warte-Einstieg 60 s“ (Nutzerwunsch)
+
+Anlass: Am 19.12. um 17:42 UTC (18:42 Uhr) wurde die vereinbarte Alarmgrenze erreicht: „Großhalter 20–90 %“ lag am Tag
+bei −276 € (fest50), mit 6 Totalverlusten zwischen 17:07 und 17:18 Uhr. Der Nutzer hat beide vorgeschlagenen Varianten
+freigegeben. Beide starten am **19.12. um 19:00 UTC** (20 Uhr deutscher Zeit) und zählen nur Trades ab diesem Start;
+Bedingungen wie bei den anderen Großhalter-Varianten (≥40 Trades, Ø>0, untere Spanne >0), Urteil frühestens am 23.12.
+
+- **A) Großhalter 20–90 % ohne Serien-Muster:** kein Kauf bei Pump.Fun-Coins, bei denen der größte Halter 35–45 % und
+  die übrigen Top 10 zusammen 28–45 % halten. Nachträglich angesehen: Das Muster tauchte erst ab dem 18.12. auf
+  (20 Trades, −7 €), am 19.12. 39 Trades mit 12 Totalverlusten und −144 € (fest50). Ausstieg fest50, zur Information
+  dieselbe Auswahl mit fest50+wal.
+- **B) Großhalter 20–90 % mit Warte-Einstieg 60 s:** neue Regel „warte60“ im Papier-Auto-Trader für dieselben
+  Großhalter-Positionen: 60 s warten, nur kaufen, wenn der größte Halter bis dahin nicht 20 % oder mehr abgegeben hat
+  (mindestens eine Bestandsabfrage ab 50 s), dann mit demselben Einsatz zum Kaufangebot in diesem Moment kaufen und wie
+  fest50 aussteigen (Zeiten und Gewinn ab diesem Kauf). Sonst kein Kauf (zählt nicht als Trade, wird aber gezählt).
+  Nachträglich angesehen: Seit dem 17.12. gab der größte Halter bei 24 Trades schon in den ersten 60 s ab (8 Totalverluste,
+  −87 €), die übrigen 299 Trades mit Wal-Beobachtung lagen bei +45 €. Wie sich der spätere Einstiegskurs auswirkt, ist
+  unbekannt und wird erst gemessen. Die Regel gilt ab dem ersten Auto-Trader-Abschnitt nach 18:55 UTC.
+
+Beide Ideen stammen aus denselben Daten, die sie erklären sollen; deshalb zählt nur, was ab dem Start passiert. Damit
+sind es sechzehn Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt. Bestehende Regeln bleiben
+unverändert.
