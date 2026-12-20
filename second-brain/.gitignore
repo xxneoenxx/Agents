@@ -1,0 +1,4 @@
+# Obsidian-Ansicht (je Gerät verschieden)
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/
