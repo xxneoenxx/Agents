@@ -1129,3 +1129,24 @@ Bedingungen wie bei den anderen Großhalter-Varianten (≥40 Trades, Ø>0, unter
 Beide Ideen stammen aus denselben Daten, die sie erklären sollen; deshalb zählt nur, was ab dem Start passiert. Damit
 sind es sechzehn Großhalter-Zeilen mit Bedingungen; das wird in der Schlussauswertung genannt. Bestehende Regeln bleiben
 unverändert.
+
+### Nachtrag 20.12.2026 08:08 UTC: Zusatzvariante „Großhalter 20–90 % nur werktags 8–20 Uhr“ (Frage des Nutzers)
+
+Anlass: Der Nutzer fragt, ob der Einbruch von „Großhalter 20–90 %“ (16.–18.12.: +193, +19, +140 €; Sa 19.12.: −312 €;
+So 20.12. bis 9 Uhr: rund −77 €, fest50) am Wochenende liegen könnte. Die nachträgliche Aufteilung (gleiche Daten, also
+nur Hinweis, kein Beleg):
+- Trefferquote (+50 % erreicht) Mi–Fr 46/39/45 %, Sa/So 30/36 %; Totalverluste Mi–Fr 7/22/20 %, Sa/So 30/25 %.
+- Anteil Pump.Fun unter den Großhalter-Trades am 18.12. 30 %, am Wochenende 57–58 %.
+- Auch im ganzen Markt (alle Migriert, fest50) mehr Totalverluste am Wochenende (30/31 % statt 26–28 %).
+- Nach Tageszeit (deutsche Zeit): Mi–Fr 8–20 Uhr zusammen +401 €, nachts (20–8 Uhr) −50 €; am Wochenende fast alle
+  Blöcke im Minus, am stärksten 4–8 Uhr (−244 €).
+
+Zusatzvariante: wie „Großhalter 20–90 %“, aber nur Käufe Montag bis Freitag zwischen 8 und 20 Uhr deutscher Zeit (UTC+1).
+Ausstieg fest50, zur Information fest50+wal auf derselben Auswahl und die übrigen Großhalter-Trades im selben Zeitraum
+(nachts). Start Montag 21.12.2026 8:00 Uhr (07:00 UTC); nur Trades ab dann zählen. Bedingungen wie bei den anderen
+Zeilen (≥40 Trades, Ø>0, untere Spanne >0).
+
+Grenze dieses Tests: Bis zur Schlussauswertung am 23.12. liegen nur Werktage (Mo–Mi) im Messzeitraum. Geprüft wird damit
+nur der Tageszeit-Teil (tagsüber gegen nachts an Werktagen) und ob die Regel an Werktagen wieder trägt. Der
+Wochenend-Teil wäre erst am 26./27.12. messbar; das wird in der Schlussauswertung so genannt. Damit sind es siebzehn
+Großhalter-Zeilen mit Bedingungen. Bestehende Regeln bleiben unverändert.

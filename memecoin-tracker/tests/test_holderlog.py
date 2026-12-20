@@ -364,6 +364,20 @@ class HolderLogTest(unittest.TestCase):
         gek, ohne, fest = hl.warte_einstieg(trades, holder)
         self.assertEqual((gek, ohne, fest), ([0.3], 1, [0.5, -1.0]))
 
+    def test_nur_werktags(self):
+        t0 = hl.WERKTAG_START_TS              # Mo 21.12. 8:00 deutsche Zeit
+        trades = [trade("a", "M1", t0 + 60, 0.5),                  # Mo 8:01 -> drin
+                  trade("b", "M2", t0 + 12 * 3600 + 60, -1.0),     # Mo 20:01 -> draußen
+                  trade("c", "M3", t0 + 4 * 86400 + 3600, 0.2),    # Fr 9:00 -> drin
+                  trade("d", "M4", t0 + 5 * 86400 + 3600, 0.4),    # Sa 9:00 -> draußen
+                  trade("e", "M5", t0 - 3600, 0.3)]                # vor dem Start
+        holder = {f"M{i}": [{"mint": f"M{i}", "ts": tr["entry_ts"], "top1_pct": 40.0, "top10_pct": 50.0,
+                             "holders": 9, "risks": []}] for i, tr in enumerate(trades, 1)}
+        self.assertTrue(hl.werktag_tags(t0))
+        self.assertFalse(hl.werktag_tags(t0 - 1))
+        self.assertEqual(hl.nur_werktags(trades, holder), [0.5, 0.2])
+        self.assertEqual(hl.nur_werktags(trades, holder, drinnen=False), [-1.0, 0.4])
+
 
 if __name__ == "__main__":
     unittest.main()

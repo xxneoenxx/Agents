@@ -77,6 +77,12 @@ SERIE_START_TS = 1797706800   # 19.12.2026 19:00 UTC
 WARTE_START_TS = 1797706800   # 19.12.2026 19:00 UTC
 SERIE_TOP1 = (35.0, 45.0)
 SERIE_REST = (28.0, 45.0)
+# Zusatzvariante „Großhalter 20–90 % nur werktags tagsüber“ (Nachtrag 20.12.2026 08:15 UTC, Frage des Nutzers, ob der
+# Einbruch am Wochenende liegt): wie „Großhalter 20–90 %“, aber nur Käufe Montag bis Freitag zwischen 8 und 20 Uhr
+# deutscher Zeit (UTC+1). Ausstieg fest50, zur Information dieselbe Auswahl mit fest50+wal und die übrigen
+# Großhalter-Trades im selben Zeitraum (nachts). Nur Trades ab dem eigenen Start (Montag 21.12. 8 Uhr).
+WERKTAG_START_TS = 1797836400  # 21.12.2026 07:00 UTC = 8 Uhr deutscher Zeit
+WERKTAG_STUNDEN = (8, 20)
 API = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 # Leere Rugcheck-Berichte (Ergänzung 17.12.2026 12:45 UTC): Seit dem 17.12. ~10 UTC liefert Rugcheck für neue Coins oft
 # erst nach Minuten Halter und Pool. Ein leerer Bericht wird bis zu zweimal neu abgefragt (nach 20 und 45 s, also noch
@@ -522,6 +528,22 @@ def warte_einstieg(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str
     return gekauft, ohne, fest
 
 
+def werktag_tags(ts: float) -> bool:
+    """Montag bis Freitag, 8 bis 20 Uhr deutscher Zeit (UTC+1)."""
+    t = time.gmtime(ts + 3600)
+    return t.tm_wday < 5 and WERKTAG_STUNDEN[0] <= t.tm_hour < WERKTAG_STUNDEN[1]
+
+
+def nur_werktags(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]], pol: str = "fest50",
+                 drinnen: bool = True) -> List[float]:
+    """Zusatzvariante „Großhalter 20–90 % nur werktags 8–20 Uhr“, Ausstieg pol, ab WERKTAG_START_TS.
+    drinnen=False liefert zur Information die übrigen Großhalter-Trades im selben Zeitraum."""
+    lo, hi = VARIANTE_BEREICH
+    return [r["pol"][pol]["ret"] for r, h in zuordnen_trades(trades, holder, WERKTAG_START_TS)
+            if h is not None and lo < h["top1_pct"] <= hi and werktag_tags(r["entry_ts"]) == drinnen
+            and (r["pol"].get(pol) or {}).get("ret") is not None]
+
+
 def rug_muster_info(trades: List[Dict[str, Any]], holder: Dict[str, List[Dict[str, Any]]]):
     """Nur Information: alle gemessenen Migriert-Trades ab PLUS_START_TS mit Rug-Muster (fest50)."""
     return [r["pol"]["fest50"]["ret"] for r, h in zuordnen_trades(trades, holder, PLUS_START_TS)
@@ -651,6 +673,23 @@ def auswerten(folder: str, ab: float) -> None:
     if gek or ohne:
         print(f"    ohne Kauf (größter Halter gab in 60 s ab o. Ä.): {ohne} | fest50 auf denselben Positionen: "
               f"{len(fest)} Tr., Summe {15 * sum(fest):+.0f} €")
+    start_t = time.strftime('%d.%m. %H:%M', time.gmtime(WERKTAG_START_TS + 3600))
+    nm_t = (f"Zusatzvariante Großhalter {lo:.0f}–{hi:.0f} % nur werktags {WERKTAG_STUNDEN[0]}–{WERKTAG_STUNDEN[1]} Uhr, "
+            f"fest50 (ab {start_t} Uhr)")
+    xt = nur_werktags(trades, holder)
+    if xt:
+        variant_line(nm_t, xt)
+        xw = nur_werktags(trades, holder, "fest50+wal")
+        if xw:
+            print(f"    gleiche Auswahl mit Wal-Ausstieg (fest50+wal, nur Trades mit Wal-Beobachtung): {len(xw)} Tr., "
+                  f"Summe {15 * sum(xw):+.0f} €")
+    else:
+        print(f"  {nm_t}: noch keine Trades")
+    xn = nur_werktags(trades, holder, drinnen=False)
+    if xn:
+        print(f"    übrige Großhalter-Trades im selben Zeitraum (außerhalb Mo–Fr {WERKTAG_STUNDEN[0]}–"
+              f"{WERKTAG_STUNDEN[1]} Uhr): {len(xn)} Tr., Totalverlust {sum(x <= -0.99 for x in xn)}, "
+              f"Summe {15 * sum(xn):+.0f} €")
     xs = rug_muster_info(trades, holder)
     if xs:
         print(f"    Rug-Muster (LP nicht gesperrt, Liquidität ≥{RUG_LIQ_USD / 1000:.0f}k $), alle gemessenen Migriert ab "
