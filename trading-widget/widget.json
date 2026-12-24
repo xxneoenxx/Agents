@@ -1,13 +1,13 @@
 {
- "skill": "070e2f67.c8810170",
+ "skill": "e73a1e9e.469534bb",
  "harness": "1.1",
  "name": "Trading-Bot",
- "prompt": "Baue mir ein Widget für iOS wo ich kompletten Einblick auf meinen trading bot habe mir Profit Benachrichtigungen und coin Namen halt so das ich alle wichtigen Sachen in dem Widget habe (früherer Wunsch zum selben Bot: zu festen Zeiten 5, 9, 12, 15, 17 und 21 Uhr deutscher Zeit zeigen, wie es läuft). Das Widget soll sich aktualisieren sobald ein Einblick vom bot kam. Die Strategie Allein + Wal-Ausstieg genauso wie die Großhalter-Strategie von der Anzeige her: dass auch das Gesamtplus dasteht und was wir in der halben Stunde am Plus gemacht haben oder wo wir gerade stehen.",
+ "prompt": "Baue mir ein Widget für iOS wo ich kompletten Einblick auf meinen trading bot habe mir Profit Benachrichtigungen und coin Namen halt so das ich alle wichtigen Sachen in dem Widget habe (früherer Wunsch zum selben Bot: zu festen Zeiten 5, 9, 12, 15, 17 und 21 Uhr deutscher Zeit zeigen, wie es läuft). Das Widget soll sich aktualisieren sobald ein Einblick vom bot kam. Die Strategien Neuer Ansatz (an der Stelle von Halter) und Allein + Wal-Ausstieg von der Anzeige her gleich: dass auch das Gesamtplus dasteht und was wir in der halben Stunde am Plus gemacht haben oder wo wir gerade stehen. Die Strategie Weiterlaufen (bei +50 % entscheiden, ob verkauft wird oder der Coin weiterläuft) bitte mit ins Widget einbauen. Für alle 6 Strategien zusammen das Gesamtplus und noch extra dazu, wie viel wir an dem Tag Plus gemacht haben, also ein Tagesplus. Das möchte ich beides noch haben. Dazu eine kleine, gedämpfte Zeile für die zwei neuen Papier-Varianten (ohne Muster, 60 s warten), wo Platz ist; fehlt sie in den Daten, erscheint nichts.",
  "look": {
   "level": 3,
   "style": "Trade bar tracks",
-  "idea": "How much each bot strategy is up or down",
-  "hero": "Two equal strategy cards, each with its total in euro, a trend arrow and the change since the last report",
+  "idea": "How much the bot is up in total and today",
+  "hero": "The total of all six strategies beside what today brought, then three equal strategy cards with total, trend arrow and change",
   "archetype": "number",
   "palette": "near-black ground, dark gray cards, white ink, lime for wins, coral for losses",
   "type": "default"
