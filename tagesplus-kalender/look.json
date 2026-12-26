@@ -1,0 +1,15 @@
+{
+ "level": 3,
+ "use": "personal",
+ "core": "the plus or minus of each day of the month in euro, the month total, today's plus, how many days were in plus",
+ "asked": "like the photo: a dark month calendar, each day a green tile with its amount, the record and the total profit below",
+ "theme": false,
+ "build": "pushups",
+ "things": ["wall calendar", "trading ledger", "day tile", "bar of a chart", "receipt", "scoreboard"],
+ "ideas": [
+  {"name": "Day tiles", "body": "a month grid of rounded dark tiles, a tile turns lime for a day in plus and coral for a day in minus, day number above its amount", "holds": "each tile one day and its euro, the month total as the hero above the grid, today's tile with a ring", "detail": "no logo, no week numbers, no single trades", "own": false, "ground": "#111111 #262626 #8BEA4E #FF8A80 #FFFFFF, dark twin the same", "type": "default", "rows": "no rows: a 7 column grid, Monday first", "fit": 5, "calm": false},
+  {"name": "Day bars", "body": "one thin bar per day on a common base line, lime up, coral down, the day numbers under the base", "holds": "bar height the day's euro, the month total big at the top left, the best day labelled", "detail": "no amounts on each bar", "own": false, "ground": "#0E1410 #1C2A20 #8BEA4E #FF8A80 #F2F2F2", "type": "default", "rows": "no rows", "fit": 3, "calm": false},
+  {"name": "Ledger strip", "body": "a narrow receipt with one line per day, date at the left, amount at the right, a running total at the foot", "holds": "each line a day, the foot the month", "detail": "only the last days fit, the rest on pages", "own": false, "ground": "#F4F1EA #FFFFFF #1E7B34 #B3261E #1A1A1A, dark twin #161616", "type": "default", "rows": "date, amount", "fit": 2, "calm": false},
+  {"name": "Plain month", "body": "white card, ink numbers, gray day numbers, one green for plus and one red for minus in the text only", "holds": "the month total on top, each day's amount in the grid as colored text", "detail": "no tiles, no fills", "own": false, "ground": "#FFFFFF #F2F2F2 #1E7B34 #B3261E #1A1A1A, dark twin #1C1C1E", "type": "default", "rows": "a 7 column grid of text", "fit": 4, "calm": true}
+ ]
+}

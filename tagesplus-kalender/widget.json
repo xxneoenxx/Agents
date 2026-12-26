@@ -1,0 +1,36 @@
+{"skill": "fdf2773c.ca2d3426", "harness": "1.1", 
+ "name": "Tagesplus-Kalender",
+ "prompt": "Baue mir bitte noch ein Widget, wo ich halt meine täglichen Siege sehe, also was ich am Tag plus gemacht habe. Genau, für jeden Tag im Monat. (Wie auf dem Foto: ein dunkler Monatskalender, jeder Tag mit seinem Betrag; Daten vom Trading-Bot wie beim ersten Widget, zu dem der Wunsch war: Das Widget soll sich aktualisieren sobald ein Einblick vom bot kam.)",
+ "look": {
+  "level": 3,
+  "style": "Day tiles",
+  "idea": "What each day of the month brought",
+  "hero": "The month's plus in euro beside today's, over a calendar of day tiles, lime in plus and coral in minus, each with its amount",
+  "archetype": "tiles",
+  "palette": "near-black ground, dark gray wells, deep green and deep red tiles, lime and coral amounts, white ink",
+  "type": "default"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "feed": true,
+ "updates": [
+  {
+   "kind": "routine",
+   "origin": "asked",
+   "words": "Das Widget soll sich aktualisieren sobald ein Einblick vom bot kam",
+   "cron": "CRON_TZ=Europe/Berlin 12 * * * *",
+   "when": "jede Stunde (der Bot schickt alle 30 Minuten)",
+   "reads": [],
+   "most": {
+    "tage": 62
+   }
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  }
+ ]
+}
